@@ -31,6 +31,7 @@ try {
     pollMs,
     intervalMs: intervalHours * 60 * 60_000,
     signal: abortController.signal,
+    logger: console,
   }
   if (process.argv.includes('--once')) {
     const result = await runGuruFilingDiscoveryOnce(options)

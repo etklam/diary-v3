@@ -22,6 +22,9 @@ export const RATE_LIMIT_POLICIES = {
   researchGeneration: { name: 'research_generation', limit: 6, windowMs: minute },
   articleTranslationQueue: { name: 'article_translation_queue', limit: 30, windowMs: minute },
   publicArticleSearchIp: { name: 'public_article_search', limit: 60, windowMs: minute },
+  // Public catalogue reads are unauthenticated and join-heavy, so they share a
+  // generous per-IP budget instead of being unbounded.
+  publicReadIp: { name: 'public_read', limit: 240, windowMs: minute },
 } as const satisfies Record<string, { name: string; limit: number; windowMs: number }>
 
 export type RateLimitPolicyName = keyof typeof RATE_LIMIT_POLICIES

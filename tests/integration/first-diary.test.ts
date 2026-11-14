@@ -31,7 +31,8 @@ beforeEach(async () => {
     config: {
       jwtSecret: 'test-only-first-diary-secret-with-over-32-characters',
       nodeEnv: 'test',
-      trustProxy: false,
+      // Trust the forwarded header so a test can present two client sources.
+      trustProxy: true,
       webOrigin: 'http://127.0.0.1',
     },
   })
@@ -151,6 +152,34 @@ describe('first diary through real HTTP and PostgreSQL', () => {
     expect(limited.status).toBe(429)
     expect(limited.headers.get('retry-after')).toBe('60')
     expect((await limited.json()).data.code).toBe('AUTH_RATE_LIMITED')
+  })
+
+  it('keeps one source from spending another source account login allowance', async () => {
+    const email = `${randomUUID()}@example.test`
+    const attacker = new BrowserSession(baseUrl)
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const response = await attacker.post('/api/auth/login', { email, password: 'wrong-password' }, false, {
+        'x-forwarded-for': '198.51.100.10',
+      })
+      expect(response.status).toBe(401)
+    }
+    expect(
+      (
+        await attacker.post('/api/auth/login', { email, password: 'wrong-password' }, false, {
+          'x-forwarded-for': '198.51.100.10',
+        })
+      ).status,
+    ).toBe(429)
+    // A different source keeps its own allowance for the same account, so an
+    // unauthenticated third party cannot lock the owner out of the login form.
+    const other = new BrowserSession(baseUrl)
+    expect(
+      (
+        await other.post('/api/auth/login', { email, password: 'wrong-password' }, false, {
+          'x-forwarded-for': '198.51.100.11',
+        })
+      ).status,
+    ).toBe(401)
   })
 
   it('rejects bcrypt truncation at the UTF-8 boundary instead of accepting indistinguishable passwords', async () => {

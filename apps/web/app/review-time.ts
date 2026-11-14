@@ -25,6 +25,14 @@ export function accountTimeChoices(value: string, timezone: string) {
     .filter(instant => accountLocalTime(instant, timezone) === value)
     .sort()
 }
+/**
+ * Resolve a `datetime-local` wall-clock value in the account timezone to a UTC
+ * instant. A spring-forward gap has no such wall clock, so the caller rejects
+ * the value instead of persisting a guessed instant.
+ */
+export function accountTimeInstant(value: string, timezone: string): string | undefined {
+  return accountTimeChoices(value.slice(0, 16), timezone)[0]
+}
 export function accountReviewPreset(now: Date, timezone: string, days: number) {
   const date = new Date(`${accountLocalTime(now.toISOString(), timezone).slice(0, 10)}T00:00:00Z`)
   date.setUTCDate(date.getUTCDate() + days)

@@ -107,6 +107,13 @@ export function isUniqueViolation(error: unknown, constraint?: string): boolean 
   return direct || (candidate.cause !== undefined && isUniqueViolation(candidate.cause, constraint))
 }
 
+export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
+  if (!error || typeof error !== 'object') return false
+  const candidate = error as { code?: unknown; constraint?: unknown; cause?: unknown }
+  const direct = candidate.code === '23503' && (!constraint || candidate.constraint === constraint)
+  return direct || (candidate.cause !== undefined && isForeignKeyViolation(candidate.cause, constraint))
+}
+
 export function instant(value: Date | string): string {
   return (value instanceof Date ? value : new Date(value)).toISOString()
 }

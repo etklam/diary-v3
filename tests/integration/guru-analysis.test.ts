@@ -297,6 +297,7 @@ function publicApp() {
     now: () => clock,
     fail,
     validationError,
+    consumePublicRead: async () => {},
     parseJson: async () => {
       throw new Error('unused')
     },

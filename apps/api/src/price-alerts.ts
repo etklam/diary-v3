@@ -1,13 +1,14 @@
 import { serializedIdSchema, type ErrorCode } from '@diary/contracts'
 import {
   createPriceAlertRequestSchema,
+  PRICE_ALERT_MAX_ITEMS,
   PRICE_ALERT_MOVING_AVG_PERIODS,
   updatePriceAlertRequestSchema,
   priceAlertListResponseSchema,
   toPriceAlertResponse,
 } from '@diary/contracts/price-alerts'
 import { priceAlerts, type Database } from '@diary/db'
-import { and, desc, eq } from 'drizzle-orm'
+import { and, count, desc, eq } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
@@ -44,6 +45,11 @@ export function registerPriceAlertRoutes(
   app.post('/api/stocks/alerts', async c => {
     const userId = owner(c)
     const input = await parseJson(c, createPriceAlertRequestSchema)
+    // The list endpoint only returns the newest 100 alerts, and the checker
+    // quotes every untriggered symbol, so the cap has to hold at the write.
+    const [owned] = await db.select({ total: count() }).from(priceAlerts).where(eq(priceAlerts.userId, userId))
+    if (Number(owned?.total ?? 0) >= PRICE_ALERT_MAX_ITEMS)
+      return fail(409, 'PRICE_ALERT_LIMIT_REACHED', `At most ${PRICE_ALERT_MAX_ITEMS} price alerts are allowed`)
     const timestamp = now()
     const [row] = await db
       .insert(priceAlerts)

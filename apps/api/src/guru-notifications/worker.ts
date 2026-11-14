@@ -20,6 +20,9 @@ import {
 const EVENT_LOCK = 'guru-notification-event-consumer'
 const CONSENSUS_LOCK = 'guru-notification-consensus-consumer'
 const FAILURE_BACKOFF_MS = 60_000
+// A permanently failing event must not block every later one. After this many
+// attempts the delivery is retired with its last error instead of retried.
+const MAX_DELIVERY_ATTEMPTS = 5
 const MOVES_PER_EVENT = 50
 
 type EventType =
@@ -383,12 +386,14 @@ async function recordFailure(db: Database, input: { table: 'event' | 'consensus'
         .from(guruNotificationEventDeliveries)
         .where(eq(guruNotificationEventDeliveries.eventId, input.id))
         .limit(1)
+      const attempts = (previous?.attemptCount ?? 0) + 1
+      const retired = attempts >= MAX_DELIVERY_ATTEMPTS
       await tx
         .insert(guruNotificationEventDeliveries)
-        .values({ eventId: input.id, attemptCount: 1, nextAttemptAt, lastError, processedAt: null })
+        .values({ eventId: input.id, attemptCount: attempts, nextAttemptAt, lastError, processedAt: null })
         .onConflictDoUpdate({
           target: guruNotificationEventDeliveries.eventId,
-          set: { attemptCount: (previous?.attemptCount ?? 0) + 1, nextAttemptAt, lastError, processedAt: null },
+          set: { attemptCount: attempts, nextAttemptAt, lastError, processedAt: retired ? input.now : null },
         })
       return
     }
@@ -398,12 +403,14 @@ async function recordFailure(db: Database, input: { table: 'event' | 'consensus'
       .from(guruNotificationConsensusDeliveries)
       .where(eq(guruNotificationConsensusDeliveries.snapshotId, input.id))
       .limit(1)
+    const attempts = (previous?.attemptCount ?? 0) + 1
+    const retired = attempts >= MAX_DELIVERY_ATTEMPTS
     await tx
       .insert(guruNotificationConsensusDeliveries)
-      .values({ snapshotId: input.id, attemptCount: 1, nextAttemptAt, lastError, processedAt: null })
+      .values({ snapshotId: input.id, attemptCount: attempts, nextAttemptAt, lastError, processedAt: null })
       .onConflictDoUpdate({
         target: guruNotificationConsensusDeliveries.snapshotId,
-        set: { attemptCount: (previous?.attemptCount ?? 0) + 1, nextAttemptAt, lastError, processedAt: null },
+        set: { attemptCount: attempts, nextAttemptAt, lastError, processedAt: retired ? input.now : null },
       })
   })
 }

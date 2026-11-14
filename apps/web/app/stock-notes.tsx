@@ -15,6 +15,7 @@ import { Markdown } from './markdown'
 import './trade-plan.css'
 import './evidence.css'
 import { formatInstantIn } from './market-display'
+import { accountLocalTime, accountTimeInstant } from './review-time'
 
 type Form = { title: string; content: string; date: string; original: StockNoteResponse | null }
 export function StockNotes({ symbol }: { symbol: string }) {
@@ -138,7 +139,7 @@ export function StockNotes({ symbol }: { symbol: string }) {
     setForm({
       title: note?.title ?? '',
       content: note?.content ?? '',
-      date: (note?.date ?? new Date().toISOString()).slice(0, 16),
+      date: accountLocalTime(note?.date ?? new Date().toISOString(), timezone),
       original: note,
     })
     setTimeout(() => editor.current?.querySelector('input')?.focus(), 0)
@@ -150,8 +151,12 @@ export function StockNotes({ symbol }: { symbol: string }) {
       ? stockNoteCreateRequestSchema.safeParse({
           title: form.title,
           content: form.content,
+          // The field edits account-local wall clock; an unchanged value keeps the
+          // stored instant so its seconds and DST occurrence survive.
           date:
-            form.original && form.date === form.original.date.slice(0, 16) ? form.original.date : form.date + ':00Z',
+            form.original && form.date === accountLocalTime(form.original.date, timezone)
+              ? form.original.date
+              : accountTimeInstant(form.date, timezone),
         })
       : null
     if (!remove && !parsed?.success) {

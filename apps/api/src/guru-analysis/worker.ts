@@ -28,6 +28,7 @@ export interface GuruAnalysisWorkerOptions {
   transport?: AiTransport
   leaseMs?: number
   signal?: AbortSignal
+  logger?: { error?(message: string, context: Record<string, unknown>): void }
 }
 
 export type GuruAnalysisWorkerResult =
@@ -540,7 +541,14 @@ async function effectiveTemplate(db: Database, run: GuruAnalysisRun) {
 export async function runGuruAnalysisWorker(options: GuruAnalysisWorkerOptions & { intervalMs?: number }) {
   const intervalMs = options.intervalMs ?? 1_000
   while (!options.signal?.aborted) {
-    await runGuruAnalysisOnce(options)
+    try {
+      await runGuruAnalysisOnce(options)
+    } catch (error) {
+      options.logger?.error?.('Guru analysis worker cycle failed', {
+        operation: 'guru_analysis_worker',
+        errorName: error instanceof Error ? error.name : 'Error',
+      })
+    }
     if (options.signal?.aborted) break
     await new Promise<void>(resolve => setTimeout(resolve, intervalMs))
   }

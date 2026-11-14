@@ -4,6 +4,7 @@ import type { ResearchStudioService } from './service.js'
 export type ResearchWorkerOptions = {
   pollMs?: number
   signal?: AbortSignal
+  logger?: { error?(message: string, context: Record<string, unknown>): void }
 }
 
 export async function runResearchWorker(
@@ -14,7 +15,16 @@ export async function runResearchWorker(
   if (!Number.isInteger(pollMs) || pollMs < 250 || pollMs > 60_000)
     throw new RangeError('Research worker poll interval must be 250–60000 ms')
   while (!options.signal?.aborted) {
-    await service.runOnce()
+    try {
+      await service.runOnce()
+    } catch (error) {
+      // A transient database fault must not end the loop: the next poll
+      // re-claims the same work instead of waiting for a supervisor restart.
+      options.logger?.error?.('Research worker cycle failed', {
+        operation: 'research_worker',
+        errorName: error instanceof Error ? error.name : 'Error',
+      })
+    }
     if (options.signal?.aborted) break
     try {
       await delay(pollMs, undefined, { signal: options.signal })

@@ -812,6 +812,9 @@ export function registerGuruResearchRoutes(app: Hono<AppEnv>, { db, fail, valida
               query.symbol ? ilike(guruHoldingChanges.ticker, query.symbol) : undefined,
             ),
           )
+          // Offset pagination needs a total order. The JS sort below only
+          // stabilises ties, so the row order here must be deterministic.
+          .orderBy(asc(guruHoldingChanges.id))
       : []
     const securityIds = [
       ...new Set(changes.flatMap(row => (row.change.securityId === null ? [] : [row.change.securityId]))),
@@ -890,7 +893,8 @@ export function registerGuruResearchRoutes(app: Hono<AppEnv>, { db, fail, valida
         (a, b) =>
           b.periodEnd.localeCompare(a.periodEnd) ||
           a.guru.name.localeCompare(b.guru.name) ||
-          a.company.localeCompare(b.company),
+          a.company.localeCompare(b.company) ||
+          (a.ticker ?? '').localeCompare(b.ticker ?? ''),
       )
     const total = items.length
     const offset = (query.page - 1) * query.limit

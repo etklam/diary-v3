@@ -166,6 +166,7 @@ export interface GuruFilingDiscoveryWorkerOptions {
   now?: () => Date
   signal?: AbortSignal
   filingsPerManagerRun?: number
+  logger?: { error?(message: string, context: Record<string, unknown>): void }
 }
 
 export type GuruFilingDiscoveryResult =
@@ -344,7 +345,17 @@ export async function runGuruFilingDiscoveryWorker(options: GuruFilingDiscoveryW
   if (!Number.isInteger(pollMs) || pollMs < 250 || pollMs > 60_000)
     throw new Error('GURU_SEC_DISCOVERY_POLL_MS_INVALID')
   while (!options.signal?.aborted) {
-    const result = await runGuruFilingDiscoveryOnce(options)
-    if (result.status === 'idle') await sleep(pollMs, options.signal).catch(() => undefined)
+    try {
+      const result = await runGuruFilingDiscoveryOnce(options)
+      if (result.status === 'idle') await sleep(pollMs, options.signal).catch(() => undefined)
+    } catch (error) {
+      // A failed claim or mapping refresh leaves a manager lease to expire, so
+      // the loop backs off and retries instead of ending the process.
+      options.logger?.error?.('Guru filing discovery cycle failed', {
+        operation: 'guru_discovery_worker',
+        errorName: error instanceof Error ? error.name : 'Error',
+      })
+      await sleep(pollMs, options.signal).catch(() => undefined)
+    }
   }
 }

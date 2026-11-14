@@ -67,6 +67,47 @@ describe('position sizing frozen formula', () => {
     expect(overBudget.summary?.overBudgetAmount).toBe(386)
   })
 
+  it('rounds exact share counts instead of floating-point remainders', () => {
+    const cases = [
+      { capital: 1_100, stockPrice: 1.1, shares: 1_000 },
+      { capital: 1_350, stockPrice: 1.35, shares: 1_000 },
+      { capital: 2_025, stockPrice: 1.08, shares: 1_875 },
+      { capital: 0.3, stockPrice: 0.1, shares: 3 },
+      { capital: 2.3, stockPrice: 0.1, shares: 23 },
+    ]
+    for (const row of cases) {
+      const output = calculatePositionSizing({
+        capital: row.capital,
+        stockPrice: row.stockPrice,
+        ratios: [100],
+        reserveCashPercent: 0,
+        roundingMode: 'down',
+      })
+      expect({ capital: row.capital, price: row.stockPrice, shares: output.results[0]?.shares }).toEqual({
+        capital: row.capital,
+        price: row.stockPrice,
+        shares: row.shares,
+      })
+    }
+  })
+
+  it('does not report a budget overrun when the exact total equals the budget', () => {
+    const output = calculatePositionSizing({
+      capital: 500.58,
+      stockPrice: 2.06,
+      ratios: [100],
+      reserveCashPercent: 0,
+      roundingMode: 'down',
+    })
+    expect(output.results[0]?.shares).toBe(243)
+    expect(output.summary).toMatchObject({
+      totalInvested: 500.58,
+      isOverBudget: false,
+      overBudgetAmount: 0,
+      unallocatedCash: 0,
+    })
+  })
+
   it('returns an explicit empty result for zero inputs and rejects unsafe values', () => {
     expect(
       calculatePositionSizing({

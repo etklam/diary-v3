@@ -16,6 +16,7 @@ import { readRotationMonitor } from '../rotation-monitor.js'
 import { runRotationBatch } from '../rotation-batch.js'
 import { createSecEdgarService, type SecEdgarService } from '../sec-edgar/service.js'
 import { createPostgresSecSharedScheduler } from '../sec-edgar/postgres-scheduler.js'
+import { RATE_LIMIT_POLICIES } from '../rate-limit/index.js'
 import type { SurfaceContext } from './context.js'
 
 interface MarketSurfaceDependencies {
@@ -61,6 +62,7 @@ export function registerMarketSurface(
 
   app.get('/api/market/rotation-monitor', async c => {
     c.header('Cache-Control', 'no-store')
+    await consume(c, RATE_LIMIT_POLICIES.publicReadIp, 'ip', clientIp(c))
     const query = marketRotationMonitorQuerySchema.safeParse(c.req.query())
     if (!query.success) return validationError(query.error)
     const snapshot = await readRotationMonitor(db, query.data.scope, now().toISOString().slice(0, 10))

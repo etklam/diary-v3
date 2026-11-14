@@ -33,6 +33,7 @@ export interface AiWorkerOptions {
   transport?: Parameters<typeof generateAiAnalysis>[1]
   leaseMs?: number
   signal?: AbortSignal
+  logger?: { error?(message: string, context: Record<string, unknown>): void }
 }
 
 export type AiWorkerResult =
@@ -253,12 +254,21 @@ export async function runAiWorker(options: AiWorkerOptions & { intervalMs?: numb
   const intervalMs = options.intervalMs ?? 1_000
   let lastMaintenance = 0
   while (!options.signal?.aborted) {
-    const maintenanceNow = (options.now ?? (() => new Date()))()
-    if (maintenanceNow.getTime() - lastMaintenance >= 60_000) {
-      await purgeExpiredAiReportBodies(options.db, maintenanceNow)
-      lastMaintenance = maintenanceNow.getTime()
+    try {
+      const maintenanceNow = (options.now ?? (() => new Date()))()
+      if (maintenanceNow.getTime() - lastMaintenance >= 60_000) {
+        await purgeExpiredAiReportBodies(options.db, maintenanceNow)
+        lastMaintenance = maintenanceNow.getTime()
+      }
+      await runAiReportOnce(options)
+    } catch (error) {
+      // Claim, reaper and maintenance failures are transient; the loop must
+      // survive them rather than exit the worker process.
+      options.logger?.error?.('AI report worker cycle failed', {
+        operation: 'ai_worker',
+        errorName: error instanceof Error ? error.name : 'Error',
+      })
     }
-    await runAiReportOnce(options)
     if (options.signal?.aborted) break
     await new Promise<void>(resolve => setTimeout(resolve, intervalMs))
   }

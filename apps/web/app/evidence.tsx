@@ -16,6 +16,7 @@ import { useSessionState, signInPath } from './session'
 import './trade-plan.css'
 import './evidence.css'
 import { formatInstantIn } from './market-display'
+import { accountLocalTime, accountTimeInstant } from './review-time'
 
 type Capture = { symbol: string; body: z.infer<typeof webEvidenceRequestSchema> }
 type EvidenceSource = { title: string; path: string }
@@ -81,6 +82,8 @@ export function Evidence({
   const [sourceUrl, setSourceUrl] = useState('')
   const [date, setDate] = useState('')
   const [timezone, setTimezone] = useState('UTC')
+  const [timezoneResolved, setTimezoneResolved] = useState(false)
+  const dateEdited = useRef(false)
   const [records, setRecords] = useState<StockTimelineRecord[] | null>(null)
   const [attempt, reload] = useState(0)
   const [readError, setReadError] = useState<Failure | null>(null)
@@ -101,10 +104,15 @@ export function Evidence({
   const captureId = `evidence-capture-${fixedSymbol ?? 'diary'}`
 
   useEffect(() => {
-    setDate(new Date().toISOString().slice(0, 16))
     if (source) setSourceUrl(new URL(source.path, location.origin).href)
     return () => request.current?.abort()
   }, [])
+  // The capture time is typed as account-local wall clock, so seed it in the
+  // account timezone once that resolves and never overwrite a typed value.
+  useEffect(() => {
+    if (dateEdited.current) return
+    setDate(accountLocalTime(new Date().toISOString(), timezone))
+  }, [timezone])
 
   useEffect(() => {
     if (!collapsed) return
@@ -132,6 +140,7 @@ export function Evidence({
           return
         }
         setTimezone(user.data.data.timezone)
+        setTimezoneResolved(true)
         const parsed = stockSymbolTimelineResponseSchema.safeParse(result.data)
         if (parsed.success) setRecords(parsed.data.records)
         else setReadError(apiFailure(result.error, translate.current('failed')))
@@ -142,6 +151,22 @@ export function Evidence({
     return () => controller.abort()
   }, [fixedSymbol, attempt, session.authenticated])
 
+  // A diary-attached capture loads no symbol timeline, but its timestamp is
+  // still shown in the account timezone, so the account is read either way.
+  useEffect(() => {
+    if (fixedSymbol || timezoneResolved || session.authenticated !== true) return
+    const controller = new AbortController()
+    api
+      .GET('/api/auth/me', { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted || !result.response.ok || !result.data) return
+        setTimezone(result.data.data.timezone)
+        setTimezoneResolved(true)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [fixedSymbol, timezoneResolved, session.authenticated])
+
   async function capture() {
     if (request.current) return
     if (!submission.current) {
@@ -151,7 +176,7 @@ export function Evidence({
         sourceType,
         sourceTitle: sourceTitle.trim() || null,
         sourceUrl: sourceUrl.trim() || null,
-        occurredAt: date.length === 16 ? date + ':00Z' : date + 'Z',
+        occurredAt: accountTimeInstant(date, timezone),
         idempotencyKey: crypto.randomUUID(),
       })
       if (!company.success || !body.success) {
@@ -342,6 +367,7 @@ export function Evidence({
                     value={date}
                     onChange={event => {
                       markDirty()
+                      dateEdited.current = true
                       setDate(event.target.value)
                     }}
                   />

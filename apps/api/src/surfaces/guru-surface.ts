@@ -1,5 +1,6 @@
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import { RATE_LIMIT_POLICIES } from '../rate-limit/index.js'
 import { registerGuruAnalysisRoutes } from '../guru-analysis/routes.js'
 import { registerGuruComparisonRoutes } from '../guru-comparison-routes.js'
 import { registerGuruConsensusRoutes } from '../guru-consensus-routes.js'
@@ -19,12 +20,16 @@ import type { SurfaceContext } from './context.js'
  * `tests/unit/api-route-order.test.ts` asserts the literal-before-slug
  * relationship directly, not just the frozen order.
  */
-export function registerGuruSurface(app: Hono<AppEnv>, { db, now }: SurfaceContext) {
+export function registerGuruSurface(app: Hono<AppEnv>, { db, now, consume, clientIp }: SurfaceContext) {
+  // The catalogue and its analysis pages are public and join-heavy, so they
+  // carry the shared public-read budget rather than none at all.
+  const consumePublicRead = (context: Context<AppEnv>) =>
+    consume(context, RATE_LIMIT_POLICIES.publicReadIp, 'ip', clientIp(context))
   registerGuruResearchRoutes(app, { db, fail, validationError })
   registerGuruConsensusRoutes(app, { db, fail, validationError })
   registerGuruComparisonRoutes(app, { db, now, fail, validationError })
   registerGuruNotificationRoutes(app, { db, now, fail, validationError, parseJson })
-  registerGuruAnalysisRoutes(app, { db, now, fail, validationError, parseJson })
+  registerGuruAnalysisRoutes(app, { db, now, fail, validationError, parseJson, consumePublicRead })
   // Must stay last: see the ordering constraint above.
-  registerGuruRoutes(app, { db, now, fail, validationError })
+  registerGuruRoutes(app, { db, now, fail, validationError, consumePublicRead })
 }

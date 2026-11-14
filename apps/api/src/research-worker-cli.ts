@@ -40,7 +40,7 @@ try {
     )
   } else {
     console.log(JSON.stringify({ operation: 'research_worker_started', workerId, pollMs }))
-    await runResearchWorker(service, { pollMs, signal: abortController.signal })
+    await runResearchWorker(service, { pollMs, signal: abortController.signal, logger: console })
   }
 } catch {
   console.error(

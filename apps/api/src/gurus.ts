@@ -30,6 +30,7 @@ type GuruRoutesDependencies = {
   now: () => Date
   fail: (status: number, code: ErrorCode, message: string) => never
   validationError: (error: import('zod').ZodError) => never
+  consumePublicRead: (context: Context<AppEnv>) => Promise<void>
 }
 
 type AnalyticsRow = typeof guruQuarterAnalytics.$inferSelect
@@ -175,7 +176,7 @@ function latestRecord<T extends { managerId: bigint }>(rows: readonly T[]) {
 }
 
 export function registerGuruRoutes(app: Hono<AppEnv>, dependencies: GuruRoutesDependencies) {
-  const { db, now, fail, validationError } = dependencies
+  const { db, now, fail, validationError, consumePublicRead } = dependencies
 
   async function adminSafeUserId(context: Context<AppEnv>): Promise<bigint | undefined> {
     const session = context.get('user')
@@ -189,6 +190,7 @@ export function registerGuruRoutes(app: Hono<AppEnv>, dependencies: GuruRoutesDe
   }
 
   app.get('/api/gurus', async context => {
+    await consumePublicRead(context)
     const parsed = guruDirectoryQuerySchema.safeParse(context.req.query())
     if (!parsed.success) return validationError(parsed.error)
     const query = parsed.data
@@ -375,6 +377,7 @@ export function registerGuruRoutes(app: Hono<AppEnv>, dependencies: GuruRoutesDe
   })
 
   app.get('/api/gurus/:slug', async context => {
+    await consumePublicRead(context)
     const slug = context.req.param('slug')
     const userId = await adminSafeUserId(context)
     context.header('Vary', 'Cookie, Authorization, X-API-Key', { append: true })

@@ -15,6 +15,18 @@ export type DatabaseTx = Parameters<Parameters<Database['transaction']>[0]>[0]
 
 export function createDatabase(url: string) {
   const pool = new Pool({ connectionString: url })
+  // An idle client error (server restart, failover, pg_terminate_backend) is
+  // emitted on the pool itself. Without a listener Node raises it as an
+  // unhandled 'error' event and terminates the process, so a single database
+  // blip would restart the API instead of discarding one connection.
+  pool.on('error', error => {
+    console.error(
+      JSON.stringify({
+        operation: 'database_idle_client_error',
+        errorName: error instanceof Error ? error.name : 'Error',
+      }),
+    )
+  })
   return { db: drizzle(pool, { schema }), pool }
 }
 

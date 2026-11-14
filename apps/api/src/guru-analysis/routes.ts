@@ -39,6 +39,7 @@ type Dependencies = {
   fail: (status: number, code: ErrorCode, message: string) => never
   validationError: (error: z.ZodError) => never
   parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  consumePublicRead: (context: Context<AppEnv>) => Promise<void>
 }
 
 type RunRow = typeof guruAnalysisRuns.$inferSelect
@@ -87,7 +88,7 @@ function contextFacts(value: unknown) {
 }
 
 export function registerGuruAnalysisRoutes(app: Hono<AppEnv>, dependencies: Dependencies) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail, validationError, parseJson, consumePublicRead } = dependencies
 
   async function providerNames(runs: readonly RunRow[]) {
     const ids = [...new Set(runs.flatMap(run => (run.providerConfigVersionId ? [run.providerConfigVersionId] : [])))]
@@ -132,6 +133,7 @@ export function registerGuruAnalysisRoutes(app: Hono<AppEnv>, dependencies: Depe
   }
 
   app.get('/api/gurus/:slug/analysis', async context => {
+    await consumePublicRead(context)
     context.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60')
     const [guru] = await db
       .select()

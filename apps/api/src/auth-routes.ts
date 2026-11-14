@@ -125,7 +125,10 @@ export function registerAuthRoutes(
     const ip = clientIp(c, config.trustProxy)
     await consumeRateLimit(c, RATE_LIMIT_POLICIES.loginIp, 'ip', ip)
     const input = await parseJson(c, loginRequestSchema)
-    await consumeRateLimit(c, RATE_LIMIT_POLICIES.loginAccount, 'account', input.email.trim().toLowerCase())
+    // Scope the per-account allowance to the source as well. A shared bucket
+    // let an unauthenticated third party spend another account's allowance and
+    // lock its owner out of the login form; guessing stays bounded per source.
+    await consumeRateLimit(c, RATE_LIMIT_POLICIES.loginAccount, 'account', `${input.email.trim().toLowerCase()}|${ip}`)
     const user = await findUserByEmail(input.email)
     if (!user || !(await bcrypt.compare(input.password, user.password))) {
       fail(401, 'AUTH_LOGIN_INVALID_CREDENTIALS', 'Invalid email or password')
@@ -187,7 +190,7 @@ export function registerAuthRoutes(
     const ip = clientIp(c, config.trustProxy)
     await consumeRateLimit(c, RATE_LIMIT_POLICIES.loginIp, 'ip', ip)
     const input = await parseJson(c, nativeLoginRequestSchema)
-    await consumeRateLimit(c, RATE_LIMIT_POLICIES.loginAccount, 'account', input.email.trim().toLowerCase())
+    await consumeRateLimit(c, RATE_LIMIT_POLICIES.loginAccount, 'account', `${input.email.trim().toLowerCase()}|${ip}`)
     const user = await findUserByEmail(input.email)
     if (!user || !(await bcrypt.compare(input.password, user.password))) {
       fail(401, 'AUTH_LOGIN_INVALID_CREDENTIALS', 'Invalid email or password')

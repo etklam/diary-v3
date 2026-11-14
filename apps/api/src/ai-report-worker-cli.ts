@@ -26,7 +26,7 @@ try {
     )
   } else {
     console.log(JSON.stringify({ operation: 'ai_report_worker_started', workerId, intervalMs }))
-    await runAiWorker({ db: database.db, workerId, intervalMs, signal: abortController.signal })
+    await runAiWorker({ db: database.db, workerId, intervalMs, signal: abortController.signal, logger: console })
   }
 } catch (error) {
   console.error(JSON.stringify({ operation: 'ai_report_worker', status: 'failed', errorCode: safeAiErrorCode(error) }))

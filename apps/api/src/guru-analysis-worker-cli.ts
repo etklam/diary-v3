@@ -16,7 +16,7 @@ process.once('SIGINT', () => abortController.abort())
 process.once('SIGTERM', () => abortController.abort())
 
 try {
-  const options = { db: database.db, workerId, intervalMs, signal: abortController.signal }
+  const options = { db: database.db, workerId, intervalMs, signal: abortController.signal, logger: console }
   if (process.argv.includes('--once')) {
     // Invalidation runs first so a rebuilt quarter is never generated against stale input.
     const invalidation = await runPendingGuruAnalysisInvalidationOnce(database.db)

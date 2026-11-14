@@ -65,11 +65,45 @@ function validateInput(input: PositionSizingInput) {
     throw new RangeError('Unknown position sizing rounding mode')
 }
 
-function calculateShares(amount: number, price: number, mode: PositionSizingRounding): number {
-  if (price <= 0) return 0
-  const raw = amount / price
-  const shares = mode === 'down' ? Math.floor(raw) : mode === 'up' ? Math.ceil(raw) : Math.round(raw)
-  return Math.max(0, shares)
+/**
+ * Money and price inputs are scaled to integer millionths before any division.
+ * Binary floating point turns an exact budget into a fraction of a share:
+ * `1100 / 1.1` is `999.9999999999999`, which floors to 999 shares, and
+ * `243 * 2.06` is `500.58000000000004`, which reports a false budget overrun.
+ */
+const UNIT_SCALE = 6
+const UNIT_FACTOR = 10n ** BigInt(UNIT_SCALE)
+const PERCENT_DIVISOR = 100n * UNIT_FACTOR
+
+function toUnits(value: number): bigint {
+  return BigInt(Math.round(value * Number(UNIT_FACTOR)))
+}
+
+function fromUnits(units: bigint): number {
+  return Number(units) / Number(UNIT_FACTOR)
+}
+
+function floorDiv(numerator: bigint, denominator: bigint): bigint {
+  const quotient = numerator / denominator
+  return numerator % denominator !== 0n && numerator < 0n !== denominator < 0n ? quotient - 1n : quotient
+}
+
+function roundHalfUp(numerator: bigint, denominator: bigint): bigint {
+  const quotient = numerator / denominator
+  return (numerator % denominator) * 2n >= denominator ? quotient + 1n : quotient
+}
+
+/** Apply a percentage to a scaled amount without leaving integer arithmetic. */
+function percentOf(amount: bigint, percent: number): bigint {
+  return roundHalfUp(amount * toUnits(percent), PERCENT_DIVISOR)
+}
+
+function calculateShares(amount: bigint, price: bigint, mode: PositionSizingRounding): number {
+  if (price <= 0n) return 0
+  const whole = amount / price
+  const shares =
+    mode === 'down' ? whole : mode === 'up' ? whole + (amount % price > 0n ? 1n : 0n) : roundHalfUp(amount, price)
+  return Number(shares > 0n ? shares : 0n)
 }
 
 /** Frozen source formula: reserve first, split by ratio, round whole shares. */
@@ -84,34 +118,47 @@ export function calculatePositionSizing(input: PositionSizingInput): PositionSiz
   const ratioValidation = validatePositionSizingRatios(ratios)
   if (!ratioValidation.isValid) warnings.push(`Strategy ratios total ${ratioValidation.sum.toFixed(1)}%, not 100%`)
 
-  const reservedCash = capital * (reserveCashPercent / 100)
-  const availableCapital = capital - reservedCash
+  const capitalUnits = toUnits(capital)
+  const priceUnits = toUnits(stockPrice)
+  const reservedUnits = percentOf(capitalUnits, reserveCashPercent)
+  const availableUnits = capitalUnits - reservedUnits
   const results: PositionSizingBatch[] = []
   let cumulativeShares = 0
-  let cumulativeAmount = 0
+  let cumulativeUnits = 0n
 
   for (const [index, ratio] of ratios.entries()) {
-    const amount = (availableCapital * ratio) / 100
-    let shares = calculateShares(amount, stockPrice, roundingMode)
+    const amountUnits = percentOf(availableUnits, ratio)
+    let shares = calculateShares(amountUnits, priceUnits, roundingMode)
     if (index === ratios.length - 1 && roundingMode === 'up') {
-      const maxShares = Math.floor((availableCapital - cumulativeAmount) / stockPrice)
+      // The frozen formula leaves a negative allowance unadjusted, which is
+      // what lets an up-rounded batch report the budget overrun it caused.
+      const maxShares = Number(floorDiv(availableUnits - cumulativeUnits, priceUnits))
       if (shares > maxShares && maxShares >= 0) {
         shares = maxShares
         warnings.push('Final batch shares were adjusted to avoid exceeding the budget')
       }
     }
-    const actualAmount = shares * stockPrice
+    const actualUnits = BigInt(shares) * priceUnits
     cumulativeShares += shares
-    cumulativeAmount += actualAmount
-    results.push({ ratio, amount, shares, actualAmount, cumulativeShares, cumulativeAmount })
+    cumulativeUnits += actualUnits
+    results.push({
+      ratio,
+      amount: fromUnits(amountUnits),
+      shares,
+      actualAmount: fromUnits(actualUnits),
+      cumulativeShares,
+      cumulativeAmount: fromUnits(cumulativeUnits),
+    })
   }
 
   const totalShares = cumulativeShares
-  const totalInvested = cumulativeAmount
+  const totalInvested = fromUnits(cumulativeUnits)
+  const availableCapital = fromUnits(availableUnits)
+  const reservedCash = fromUnits(reservedUnits)
   const avgPrice = totalShares > 0 ? totalInvested / totalShares : 0
-  const isOverBudget = totalInvested > availableCapital
-  const overBudgetAmount = isOverBudget ? totalInvested - availableCapital : 0
-  const unallocatedCash = Math.max(0, availableCapital - totalInvested)
+  const isOverBudget = cumulativeUnits > availableUnits
+  const overBudgetAmount = isOverBudget ? fromUnits(cumulativeUnits - availableUnits) : 0
+  const unallocatedCash = isOverBudget ? 0 : fromUnits(availableUnits - cumulativeUnits)
   const totalRemainingCash = reservedCash + unallocatedCash
 
   if (stockPrice > availableCapital)

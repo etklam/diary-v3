@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, ne } from 'drizzle-orm'
 import {
   articleTranslationAiProfiles,
   articleTranslationJobs,
@@ -235,10 +235,19 @@ async function claimNextJob(db: Database, workerId: string, now: Date, leaseMs: 
       }
     }
 
+    // An open edge circuit breaker means the provider is unavailable, not that
+    // its queued jobs failed. Leaving them queued lets the breaker close and the
+    // work resume instead of failing every queued translation at once.
+    const edgeBlocked = runtime.edgeDisabledUntil !== null && runtime.edgeDisabledUntil > now
     const [job] = await tx
       .select()
       .from(articleTranslationJobs)
-      .where(eq(articleTranslationJobs.status, 'queued'))
+      .where(
+        and(
+          eq(articleTranslationJobs.status, 'queued'),
+          edgeBlocked ? ne(articleTranslationJobs.provider, 'edge') : undefined,
+        ),
+      )
       .orderBy(asc(articleTranslationJobs.queuedAt), asc(articleTranslationJobs.id))
       .limit(1)
       .for('update', { skipLocked: true })
