@@ -103,7 +103,9 @@ let exempt = 0
 const seen = new Set()
 
 for (const file of cssFiles(appDir)) {
-  const name = relative(appDir, file)
+  // Normalise separators so the "<file>::<selector>" exemption keys match on
+  // Windows as well as on POSIX.
+  const name = relative(appDir, file).replaceAll('\\', '/')
   const css = readFileSync(file, 'utf8')
   let offset = 0
   for (const block of css.split('}')) {

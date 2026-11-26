@@ -122,6 +122,18 @@
   text-align: left;
 }
 
+.holdings-workspace .holdings-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  border-right: 1px solid var(--rule);
+  background: var(--surface);
+}
+
+.holdings-workspace .holdings-table thead th:first-child {
+  background: var(--surface-sunken);
+}
+
 .holdings-table th {
   white-space: normal;
 }

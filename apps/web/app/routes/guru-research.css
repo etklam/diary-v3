@@ -1,7 +1,7 @@
 .guru-research-page {
   width: min(1240px, 100%);
   margin: 0 auto;
-  padding: var(--space-8) var(--page-gutter) var(--space-12);
+  padding: var(--space-4) 0 var(--space-10);
 }
 
 .guru-research-heading {
@@ -43,7 +43,7 @@
 
 .guru-research-tabs a[aria-current='page'] {
   border-color: var(--action);
-  background: var(--tint-action);
+  background: var(--action-tint);
   color: var(--action);
 }
 

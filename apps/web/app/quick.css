@@ -336,7 +336,7 @@
     bottom: var(--mobile-diary-navigation-space, 76px);
     z-index: var(--z-sticky);
     margin: 0 calc(-1 * var(--page-gutter));
-    padding: var(--space-2) var(--page-gutter) max(var(--space-2), env(safe-area-inset-bottom));
+    padding: var(--space-2) var(--page-gutter);
     background: var(--canvas);
   }
 
@@ -354,6 +354,12 @@
      would only add height there. */
   .quick-submit-shortcut {
     display: none;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 767px) {
+  .editor .quick-composer .quick-submit {
+    position: static;
   }
 }
 

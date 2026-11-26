@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
 import { diaryListQuerySchema } from '@diary/contracts/diary-list'
 import { diarySummaryListResponseSchema } from '@diary/contracts/diary-summary'
 import {
@@ -10,9 +10,10 @@ import {
   diarySavedViewUpdateRequestSchema,
 } from '@diary/contracts/diary-saved-view'
 import type { z } from 'zod'
-import { api, Disclosure, DisclosureSummary, useUi } from '../ui'
+import { api, Disclosure, DisclosureSummary, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { getSessionRevision, signInPath, useSessionState } from '../session'
+import { diaryCopy } from '../diary-copy'
 import { diaryListCopy } from '../diary-list-copy'
 import { diaryLibraryCopy, type DiaryLibraryCopy } from '../diary-library-copy'
 import '../diary-list.css'
@@ -74,6 +75,8 @@ function SearchSnippetView({ snippet, c }: { snippet: SearchSnippet; c: DiaryLib
 
 export default function DiaryListPage() {
   const { locale, t } = useUi()
+  const confirm = useConfirm()
+  const location = useLocation()
   const session = useSessionState()
   const c = diaryListCopy[locale]
   const libraryCopy = diaryLibraryCopy[locale]
@@ -446,6 +449,13 @@ export default function DiaryListPage() {
   }
   async function deleteSelectedView() {
     if (!selectedView || savedViewPending) return
+    const ok = await confirm({
+      title: libraryCopy.remove,
+      body: selectedView.name,
+      confirm: libraryCopy.remove,
+      tone: 'danger',
+    })
+    if (!ok) return
     const selectedId = selectedView.id
     setSavedViewPending(true)
     setSavedViewNotice(null)
@@ -512,6 +522,11 @@ export default function DiaryListPage() {
           </Link>
         </div>
       </header>
+      {location.state?.deleted && (
+        <p className="diary-library-deleted" role="status">
+          {diaryCopy[locale].deleted}
+        </p>
+      )}
       <section className="diary-library-view-toolbar" aria-label={libraryCopy.savedViews}>
         <div className="diary-library-view-select">
           <label>
@@ -605,7 +620,7 @@ export default function DiaryListPage() {
                 onClick={() => setSavedViewEditor(null)}
                 disabled={savedViewPending}
               >
-                {c.reset}
+                {t('cancel')}
               </button>
             </div>
           </form>

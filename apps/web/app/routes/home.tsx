@@ -203,7 +203,7 @@ export default function Home() {
               <h3>{tool.name[locale]}</h3>
               <p>{tool.purpose[locale]}</p>
               <span className="tool-card-go">
-                {c.use} <Icon name="compass" size={14} />
+                {c.use} <Icon name="chevronRight" size={14} />
               </span>
             </Link>
           ))}

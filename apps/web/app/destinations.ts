@@ -138,6 +138,11 @@ export function destinations(locale: Locale): Destination[] {
     { path: '/', label: c.overview, icon: 'home' },
     { path: '/diaries', label: c.diaryLibrary, icon: 'book' },
     { path: '/diaries/quick', label: c.diaryLibrary, icon: 'pen' },
+    {
+      path: '/diaries/new',
+      label: locale === 'en' ? 'Write a full diary' : locale === 'zh-CN' ? '写完整日记' : '寫完整日記',
+      icon: 'pen',
+    },
     { path: '/timeline', label: c.timeline, icon: 'timeline' },
     { path: '/calendar', label: c.calendar, icon: 'calendar' },
     { path: '/reviews', label: c.reviewQueue, icon: 'check' },
@@ -240,5 +245,5 @@ export function matchScore(label: string, query: string): number | null {
 /** A plausible ticker, which the company page can be opened with directly. */
 export function symbolCandidate(query: string): string | null {
   const trimmed = query.trim().toUpperCase()
-  return /^[A-Z][A-Z.-]{0,9}$/.test(trimmed) ? trimmed : null
+  return /^(?:[A-Z][A-Z.-]{0,9}|\d{1,6}\.[A-Z]{1,4})$/.test(trimmed) ? trimmed : null
 }

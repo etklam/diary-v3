@@ -51,7 +51,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        <meta name="theme-color" content="#f9fafd" />
+        <meta name="theme-color" content="#f8f6f1" />
         <link
           rel="preload"
           as="font"
@@ -71,7 +71,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem('diary-theme');if(t==='dark'||t==='light'||t==='system')document.documentElement.dataset.theme=t;var m=localStorage.getItem('diary-market-color');if(m==='cn'||m==='cb')document.documentElement.dataset.marketColor=m;var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelector('meta[name="theme-color"]').content=d?'#111219':'#f9fafd'}catch{}`,
+            __html: `try{var t=localStorage.getItem('diary-theme');if(t==='dark'||t==='light'||t==='system')document.documentElement.dataset.theme=t;var m=localStorage.getItem('diary-market-color');if(m==='cn'||m==='cb')document.documentElement.dataset.marketColor=m;var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelector('meta[name="theme-color"]').content=d?'#131210':'#f8f6f1'}catch{}`,
           }}
         />
         <Meta />

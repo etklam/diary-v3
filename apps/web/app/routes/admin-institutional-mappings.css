@@ -129,7 +129,7 @@
 .admin-mapping-table td > strong + span {
   color: var(--muted);
   font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-normal);
   overflow-wrap: anywhere;
 }
 
@@ -193,7 +193,7 @@
 
 .admin-mapping-detail h3 {
   margin-bottom: var(--space-3);
-  font-size: var(--text-md);
+  font-size: var(--text-base);
 }
 
 .admin-mapping-detail-hint {
@@ -342,7 +342,7 @@
   align-items: flex-start;
   gap: var(--space-3) !important;
   max-width: 78ch;
-  font-weight: var(--weight-regular) !important;
+  font-weight: var(--weight-normal) !important;
   line-height: var(--leading-normal);
 }
 

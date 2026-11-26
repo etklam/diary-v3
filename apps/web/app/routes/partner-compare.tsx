@@ -119,7 +119,6 @@ export default function PartnerCompare() {
   const query = params.toString()
   useEffect(() => {
     const controller = new AbortController()
-    setData(null)
     setError(null)
     api
       .GET('/api/partners/compare', {
@@ -129,18 +128,26 @@ export default function PartnerCompare() {
       .then(result => {
         if (controller.signal.aborted) return
         const parsed = partnerCompareResponseSchema.safeParse(result.data)
-        if (!result.response.ok || !parsed.success) setError(apiFailure(result.error, translate.current('failed')))
-        else setData(parsed.data)
+        if (!result.response.ok || !parsed.success) {
+          if ([401, 403, 404].includes(result.response.status)) setData(null)
+          setError(apiFailure(result.error, translate.current('failed')))
+        } else setData(parsed.data)
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
   }, [partnerId, limit, attempt])
-  // Focus revalidation re-runs the bounded query, so revoked sharing drops already-rendered content.
+  // A new partner or page size is a different comparison: clear the previous
+  // selection rather than leave its rows under the new control while the next
+  // query is in flight. Revalidation (attempt) deliberately keeps the screen.
+  useEffect(() => {
+    setData(null)
+  }, [partnerId, limit])
+  // Focus revalidation re-runs the bounded query without wiping the screen,
+  // so revoked sharing drops already-rendered content while active sessions keep scroll.
   useEffect(() => {
     const focused = () => {
-      setData(null)
       refresh(value => value + 1)
     }
     window.addEventListener('focus', focused)

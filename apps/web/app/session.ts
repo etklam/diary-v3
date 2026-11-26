@@ -259,6 +259,7 @@ function isDecorativeRead(input: Parameters<typeof fetch>[0], init: Parameters<t
 const fetchSession: typeof fetch = async (input, init) => {
   const url = input instanceof Request ? input.url : String(input)
   const pathname = new URL(url, 'http://local.invalid').pathname
+  const method = (init?.method ?? (input instanceof Request ? input.method : 'GET')).toUpperCase()
   const decorative = isDecorativeRead(input, init)
   // A remounted private surface must not refill from cookies while logout is in flight.
   const privatePath =
@@ -267,17 +268,19 @@ const fetchSession: typeof fetch = async (input, init) => {
     pathname.startsWith('/api/alerts') ||
     pathname.startsWith('/api/achievements') ||
     pathname === '/api/auth/me' ||
+    pathname === '/api/auth/logout-all' ||
     pathname.startsWith('/api/portfolio/') ||
     pathname.startsWith('/api/blog/admin') ||
+    (method !== 'GET' && method !== 'HEAD' && pathname.startsWith('/api/blog')) ||
+    pathname.startsWith('/api/gurus/notifications') ||
+    /^\/api\/gurus\/[^/]+\/follow(?:\/|$)/.test(pathname) ||
+    /^\/api\/stocks\/[^/]+\/guru-watch(?:\/|$)/.test(pathname) ||
+    /^\/api\/stocks\/[^/]+\/(?:timeline|evidence|notes|thesis|hub)(?:\/|$)/.test(pathname) ||
     /^\/api\/(?:ai|diaries|v2\/diaries|discipline|partners|api-keys|admin|trade-plans|user|stats|reviews|timeline)(?:\/|$)/.test(
       pathname,
     ) ||
     /^\/api\/stocks\/(?:holdings|portfolio|exposure|attention|prices|watchlist|timeline|alerts)(?:\/|$)/.test(pathname)
-  if (
-    locallySignedOut &&
-    (privatePath || /^\/api\/stocks\/[^/]+\/(?:timeline|evidence|notes|thesis|hub)(?:\/|$)/.test(pathname))
-  )
-    return invalidatedSessionResponse()
+  if (locallySignedOut && privatePath) return invalidatedSessionResponse()
   // In-flight private reads are discarded when the identity they were issued
   // under ends — not on every session event. Confirming the session the
   // document already loaded under advances the revision without changing the

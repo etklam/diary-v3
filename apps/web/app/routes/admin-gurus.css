@@ -111,7 +111,7 @@
 .admin-guru-slug {
   display: block;
   margin-top: var(--space-1);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-normal);
   overflow-wrap: anywhere;
 }
 
@@ -250,13 +250,13 @@
 
 .admin-guru-optional {
   margin-inline-start: var(--space-2);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-normal);
 }
 
 .admin-guru-form .field-hint {
   margin: 0;
   font-size: var(--text-xs);
-  font-weight: var(--weight-regular);
+  font-weight: var(--weight-normal);
 }
 
 .admin-guru-checks {

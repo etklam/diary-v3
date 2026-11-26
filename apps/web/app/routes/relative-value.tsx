@@ -92,6 +92,7 @@ const copy = {
     invalidPrices: 'Both current prices must be positive finite numbers.',
     invalidTargets: 'Enter positive numbers only; prefixes, zero, and negative values are rejected.',
     tooMany: `Use at most ${maxGeneratedPricePoints} points per direction.`,
+    invalidStep: 'Enter a whole number of points and a positive price step.',
     copy: 'Copy Markdown',
     copied: 'Copied.',
     copyFailed: 'Copy failed. Select the text and copy it manually.',
@@ -156,6 +157,7 @@ const copy = {
     invalidPrices: '兩個目前價格都必須是有限正數。',
     invalidTargets: '只可輸入正數；不接受前綴、零或負數。',
     tooMany: `每個方向最多 ${maxGeneratedPricePoints} 點。`,
+    invalidStep: '點數須為正整數，價格步幅須為正數。',
     copy: '複製 Markdown',
     copied: '已複製。',
     copyFailed: '複製失敗，請選取文字後手動複製。',
@@ -220,6 +222,7 @@ const copy = {
     invalidPrices: '两个当前价格都必须是有限正数。',
     invalidTargets: '只可输入正数；不接受前缀、零或负数。',
     tooMany: `每个方向最多 ${maxGeneratedPricePoints} 点。`,
+    invalidStep: '点数须为正整数，价格步幅须为正数。',
     copy: '复制 Markdown',
     copied: '已复制。',
     copyFailed: '复制失败，请选择文字后手动复制。',
@@ -232,6 +235,12 @@ const copy = {
     historyRows: '共同日期',
   },
 } satisfies Record<Locale, Record<string, string>>
+
+const rangeCopy = {
+  en: { '1mo': '1 month', '3mo': '3 months', '6mo': '6 months', '1y': '1 year', '5y': '5 years', max: 'All' },
+  'zh-TW': { '1mo': '1 個月', '3mo': '3 個月', '6mo': '6 個月', '1y': '1 年', '5y': '5 年', max: '全部' },
+  'zh-CN': { '1mo': '1 个月', '3mo': '3 个月', '6mo': '6 个月', '1y': '1 年', '5y': '5 年', max: '全部' },
+} satisfies Record<Locale, Record<RelativeHistoryRange, string>>
 
 const presets = [
   ['^GSPC', 'SPY'],
@@ -707,7 +716,7 @@ export default function RelativeValue() {
           )}
           {targetMode === 'automatic' && (!validCount || stepValue === null) && (
             <p className="market-error" role="alert">
-              {c.tooMany}
+              {!validCount && countValue > maxGeneratedPricePoints ? c.tooMany : c.invalidStep}
             </p>
           )}
           {!result && primaryPrice && comparisonPrice && !targetError && (
@@ -771,7 +780,7 @@ export default function RelativeValue() {
               >
                 {relativeHistoryRanges.map(value => (
                   <option key={value} value={value}>
-                    {value}
+                    {rangeCopy[locale][value]}
                   </option>
                 ))}
               </select>

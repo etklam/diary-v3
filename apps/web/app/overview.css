@@ -9,7 +9,7 @@
   gap: var(--space-8);
   margin-bottom: var(--space-2);
   padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 2px solid var(--rule-strong);
 }
 
 .overview-header > div:first-child {
@@ -25,7 +25,9 @@
 
 .overview-header h1 {
   margin-bottom: var(--space-2);
+  font-family: var(--font-serif);
   font-size: 2rem;
+  font-weight: var(--weight-semibold);
   letter-spacing: -0.02em;
 }
 
@@ -423,25 +425,5 @@
 
   .overview-error button {
     align-self: flex-start;
-  }
-}
-
-@media (max-width: 400px) {
-  .overview-action-list > li {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 12px;
-    padding-top: 12px;
-    padding-bottom: 12px;
-  }
-
-  .overview-action-list > li > a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    align-self: center;
-    min-height: 44px;
-    min-width: 44px;
   }
 }

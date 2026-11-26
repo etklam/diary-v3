@@ -206,7 +206,13 @@ export default function GuruOverviewPage() {
                 {data.latestMoves.map(move => (
                   <article className="guru-move-row" key={move.positionKey}>
                     <div>
-                      <strong>{move.ticker ?? move.company}</strong>
+                      <strong>
+                        {move.ticker ? (
+                          <Link to={`/stocks/${encodeURIComponent(move.ticker)}`}>{move.ticker}</Link>
+                        ) : (
+                          move.company
+                        )}
+                      </strong>
                       <span>{move.company}</span>
                     </div>
                     <span className={`guru-action-pill is-${move.action.toLowerCase()}`}>
@@ -318,7 +324,7 @@ export default function GuruOverviewPage() {
           </section>
 
           <section className="guru-panel guru-ai-panel" aria-labelledby="guru-ai-title">
-            <p className="guru-eyebrow">Diary-v3 research</p>
+            <p className="guru-eyebrow">Trade basic</p>
             <h2 id="guru-ai-title">{c.aiSummary}</h2>
             <p>
               {data.aiSummaryState === 'NOT_GENERATED'

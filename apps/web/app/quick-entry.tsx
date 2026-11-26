@@ -42,7 +42,11 @@ export function CaptureChoices({ mobile = false, onNavigate }: { mobile?: boolea
       >
         {t('quick')}
       </Link>
-      {!mobile && (
+      {mobile ? (
+        <Link className="button secondary" to="/diaries/new" onClick={navigate}>
+          {c.write}
+        </Link>
+      ) : (
         <Disclosure
           ref={disclosure}
           className="quick-capture-disclosure"

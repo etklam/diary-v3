@@ -235,6 +235,7 @@ a.secondary {
   border: 1px solid transparent;
   border-radius: var(--radius-control);
   background: var(--action);
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.14);
   color: var(--on-action);
   font-size: var(--text-sm);
   font-weight: var(--weight-semibold);
@@ -267,6 +268,7 @@ button:active,
 a.secondary {
   border-color: var(--control);
   background: var(--surface);
+  box-shadow: none;
   color: var(--text);
 }
 
@@ -286,6 +288,7 @@ a.secondary:active {
 .quiet-button {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--action);
 }
 
@@ -301,6 +304,7 @@ button.danger-button,
 .button.danger-button {
   border-color: var(--negative);
   background: var(--surface);
+  box-shadow: none;
   color: var(--negative);
 }
 
@@ -314,8 +318,11 @@ button:disabled,
 .button[aria-disabled='true'] {
   background: var(--action);
   opacity: 0.5;
-  /* Buttons here are disabled while a submit is in flight, not to signal
-     invalid input, so the waiting cursor is the honest one. */
+  cursor: not-allowed;
+}
+
+button.is-pending:disabled,
+.button.is-pending {
   cursor: wait;
 }
 
@@ -1428,6 +1435,7 @@ button.is-pending::after,
 .desktop-nav a[aria-current='page'],
 .mobile-menu-dialog nav a[aria-current='page'] {
   background: var(--selected);
+  box-shadow: inset 2px 0 0 var(--action);
   color: var(--action-strong);
   font-weight: var(--weight-semibold);
 }
@@ -1798,9 +1806,10 @@ main:focus-visible {
   max-width: 240px;
 }
 
-.title-input {
-  font-size: var(--text-lg);
-  font-weight: var(--weight-medium);
+.editor .title-input {
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
 }
 
 .editor-footer {
@@ -1826,11 +1835,13 @@ main:focus-visible {
 .diary-reading header {
   margin-bottom: var(--space-8);
   padding-bottom: var(--space-6);
-  border-bottom: 1px solid var(--rule);
+  border-bottom: 2px solid var(--rule-strong);
 }
 
 .diary-reading h1 {
   margin-top: var(--space-3);
+  font-family: var(--font-serif);
+  font-weight: var(--weight-semibold);
 }
 
 .diary-content {
@@ -2441,6 +2452,32 @@ dialog::backdrop {
 
   .mobile-menu-dialog {
     display: none !important;
+  }
+}
+
+@media (pointer: fine) and (min-width: 768px) {
+  button,
+  .button,
+  a.secondary {
+    min-height: 38px;
+    padding: 7px 14px;
+  }
+
+  .button-compact {
+    min-height: 32px;
+    padding: 4px 10px;
+  }
+
+  input,
+  select,
+  textarea {
+    min-height: 38px;
+    padding: 7px 11px;
+  }
+
+  .quick-capture-disclosure > summary {
+    width: 38px;
+    min-height: 38px;
   }
 }
 

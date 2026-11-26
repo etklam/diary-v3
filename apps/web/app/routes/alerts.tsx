@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { alertCreateRequestSchema, alertListResponseSchema, type AlertResponse } from '@diary/contracts/alerts'
 import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contracts/diary-summary'
-import { ActionButton, api, useUi } from '../ui'
+import { ActionButton, api, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath } from '../session'
 import { reminderCopy, type ReminderDraft } from '../alert-fields'
@@ -86,6 +86,7 @@ const copy = {
 }
 export default function Alerts() {
   const { locale, t } = useUi(),
+    confirm = useConfirm(),
     c = copy[locale],
     rc = reminderCopy[locale]
   const [rows, setRows] = useState<AlertResponse[] | null>(null),
@@ -164,8 +165,17 @@ export default function Alerts() {
       })
     return () => controller.abort()
   }, [diaryAttempt])
-  async function dismiss(id: string) {
+  async function dismiss(id: string, confirmSeries = false, message = '') {
     if (pending) return
+    if (confirmSeries) {
+      const ok = await confirm({
+        title: c.series,
+        body: message,
+        confirm: c.series,
+        tone: 'danger',
+      })
+      if (!ok) return
+    }
     const controller = new AbortController()
     mutation.current = controller
     setPending(id)
@@ -429,7 +439,7 @@ export default function Alerts() {
                             className="quiet-button"
                             pending={pending === row.id}
                             disabled={pending !== null}
-                            onClick={() => void dismiss(row.id)}
+                            onClick={() => void dismiss(row.id, root, row.message)}
                           >
                             {root ? c.series : c.dismiss}
                           </ActionButton>

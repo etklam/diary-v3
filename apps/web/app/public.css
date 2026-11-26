@@ -712,7 +712,10 @@
 .home-hero h1 {
   max-width: 15ch;
   margin-bottom: var(--space-5);
+  font-family: var(--font-serif);
   font-size: clamp(2.25rem, 5vw, 3.625rem);
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.02em;
   line-height: 1.12;
 }
 
@@ -745,6 +748,7 @@
   gap: var(--space-5);
   padding: var(--space-5) var(--space-6);
   border: 1px solid var(--rule);
+  border-top: 2px solid var(--action);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
@@ -835,7 +839,9 @@
 .public-section > h2 {
   max-width: 22ch;
   margin-bottom: var(--space-8);
+  font-family: var(--font-serif);
   font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: var(--weight-semibold);
 }
 
 .home-tools {
@@ -983,7 +989,9 @@
 
 .public-reading h1 {
   max-width: 18ch;
+  font-family: var(--font-serif);
   font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: var(--weight-semibold);
 }
 
 .public-reading .public-section h2 {

@@ -9,6 +9,7 @@ import { FailureNotice, invalidField } from '../api-error'
 import { signInPath } from '../session'
 import { TimelineModeSwitch } from '../timeline-mode-switch'
 import { Icon, type IconName } from '../icons'
+import { ledgerEmotions } from '../ledger-copy'
 import { formatAmount, formatQuantity } from '../market-display'
 import '../timeline.css'
 
@@ -153,7 +154,13 @@ function TradeBody({
       </h3>
       <Meta kind="TRADE" c={c} time={time}>
         {event.strategy && <li>{event.strategy}</li>}
-        {event.emotion && <li>{event.emotion}</li>}
+        {event.emotion && (
+          <li>
+            {Object.hasOwn(ledgerEmotions[locale], event.emotion)
+              ? ledgerEmotions[locale][event.emotion as keyof typeof ledgerEmotions.en]
+              : event.emotion}
+          </li>
+        )}
       </Meta>
       {event.notesExcerpt && <p className="timeline-excerpt">{event.notesExcerpt}</p>}
       {/* A trade can sit on a different day than the judgment that produced it,
@@ -178,7 +185,7 @@ function ReviewBody({
   return (
     <>
       <h3>
-        <Link to={`/diaries/${event.diaryId}`}>{event.title}</Link>
+        <Link to={`/diaries/${event.diaryId}/review`}>{event.title}</Link>
       </h3>
       <Meta kind="REVIEW" c={c} time={time}>
         <li className={event.outcome ? `timeline-outcome timeline-outcome-${event.outcome.toLowerCase()}` : undefined}>
@@ -319,7 +326,6 @@ export default function TimelinePage() {
             <span className="timeline-filter-range" data-testid="timeline-filter-range">
               {rangeSummary}
             </span>
-            <Icon name="chevronDown" size={15} aria-hidden="true" className="timeline-filter-caret" />
           </DisclosureSummary>
           <form key={params.toString()} onSubmit={filter}>
             <label>
@@ -404,9 +410,16 @@ export default function TimelinePage() {
           {!timeline.error && timeline.events.length === 0 && (
             <div className="empty-state timeline-empty">
               <p>{c.empty}</p>
-              <Link className="button secondary" to="/diaries/quick">
-                {t('quick')}
-              </Link>
+              <div className="actions">
+                {hasDateFilter && (
+                  <button type="button" className="secondary" onClick={clearDates}>
+                    {c.clear}
+                  </button>
+                )}
+                <Link className="button secondary" to="/diaries/quick">
+                  {t('quick')}
+                </Link>
+              </div>
             </div>
           )}
         </>

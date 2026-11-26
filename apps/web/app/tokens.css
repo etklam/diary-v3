@@ -101,57 +101,58 @@
      -0.04em floor and headings never go below -0.015em. */
   --tracking-title: -0.015em;
   --tracking-figure: -0.01em;
+  --tracking-wide: 0.06em; /* uppercase micro-labels, table headers */
 
   /* --- Light theme: ink on paper ---------------------------------------- */
   color-scheme: light;
 
-  --canvas: oklch(0.985 0.004 277); /* page */
-  --surface: oklch(1 0 0); /* bounded regions, forms, dialogs */
-  --surface-sunken: oklch(0.968 0.006 277); /* table headers, inset wells */
-  --surface-raised: oklch(1 0 0); /* overlays — carries --shadow-pop */
-  --muted-surface: oklch(0.957 0.008 277); /* sidebar, context panels */
+  --canvas: oklch(0.976 0.008 84); /* archival warm paper */
+  --surface: oklch(0.996 0.003 85); /* bounded regions, forms, dialogs */
+  --surface-sunken: oklch(0.956 0.009 82); /* table headers, inset wells */
+  --surface-raised: oklch(0.998 0.002 85); /* overlays — carries --shadow-pop */
+  --muted-surface: oklch(0.946 0.011 82); /* sidebar, context panels */
 
-  --text: oklch(0.265 0.022 277);
-  --muted: oklch(0.505 0.022 277); /* secondary text; passes 4.5:1 everywhere */
-  --faint: oklch(0.62 0.018 277); /* disabled and decorative only — never prose */
+  --text: oklch(0.225 0.012 75);
+  --muted: oklch(0.46 0.014 75); /* secondary text; passes 4.5:1 everywhere */
+  --faint: oklch(0.585 0.012 78); /* disabled and decorative only — never prose */
 
-  --rule: oklch(0.905 0.008 277); /* the hairline this system is built on */
-  --rule-strong: oklch(0.815 0.012 277); /* divider between major regions */
+  --rule: oklch(0.885 0.012 80); /* the hairline this system is built on */
+  --rule-strong: oklch(0.78 0.015 78); /* divider between major regions */
   --border: var(--rule); /* compatibility role for route CSS */
   --border-strong: var(--rule-strong);
-  --control: oklch(0.655 0.016 277); /* input and secondary-button edge, ≥3:1 */
+  --control: oklch(0.605 0.016 78); /* input and secondary-button edge, ≥3:1 */
 
-  --action: oklch(0.455 0.148 277);
-  --action-hover: oklch(0.4 0.148 277);
-  --action-strong: oklch(0.355 0.14 277);
-  --on-action: oklch(0.99 0.004 277);
-  --action-tint: oklch(0.455 0.148 277 / 0.09);
-  --selected: oklch(0.455 0.148 277 / 0.11);
-  --focus: oklch(0.455 0.148 277);
-  --focus-halo: oklch(0.455 0.148 277 / 0.16);
+  --action: oklch(0.265 0.03 242); /* deep Prussian ink charcoal */
+  --action-hover: oklch(0.34 0.04 242);
+  --action-strong: oklch(0.205 0.025 242);
+  --on-action: oklch(0.988 0.004 85);
+  --action-tint: oklch(0.265 0.03 242 / 0.07);
+  --selected: oklch(0.265 0.03 242 / 0.09);
+  --focus: oklch(0.365 0.068 242);
+  --focus-halo: oklch(0.365 0.068 242 / 0.16);
 
-  --negative: oklch(0.505 0.175 25);
-  --danger: oklch(0.505 0.175 25);
-  --negative-tint: oklch(0.505 0.175 25 / 0.08);
+  --negative: oklch(0.48 0.165 24);
+  --danger: oklch(0.48 0.165 24);
+  --negative-tint: oklch(0.48 0.165 24 / 0.08);
 
   /* Financial direction. Reserved for market movement; never decoration, and
      never drawn from the locale, brand or status roles. */
-  --market-up: oklch(0.5 0.125 150);
-  --market-down: oklch(0.515 0.175 25);
-  --market-flat: oklch(0.525 0.016 277);
+  --market-up: oklch(0.475 0.125 150);
+  --market-down: oklch(0.49 0.175 25);
+  --market-flat: oklch(0.485 0.014 78);
 
   /* Chart series. No green and no red, so a series can never read as
      gain or loss, and none of them collide with the ink action colour. */
-  --series-1: oklch(0.5 0.11 215);
-  --series-2: oklch(0.5 0.15 320);
-  --series-3: oklch(0.52 0.115 75);
+  --series-1: oklch(0.475 0.11 215);
+  --series-2: oklch(0.475 0.145 325);
+  --series-3: oklch(0.49 0.115 72);
 
   /* Status tints for badges and category marks. */
-  --tint-info: oklch(0.455 0.148 277 / 0.12);
-  --tint-info-text: oklch(0.42 0.12 255);
-  --tint-warn: oklch(0.52 0.115 75 / 0.16);
-  --tint-warn-text: oklch(0.455 0.095 70);
-  --tint-neutral: oklch(0.505 0.022 277 / 0.12);
+  --tint-info: oklch(0.38 0.06 235 / 0.1);
+  --tint-info-text: oklch(0.35 0.075 238);
+  --tint-warn: oklch(0.54 0.115 72 / 0.14);
+  --tint-warn-text: oklch(0.415 0.095 68);
+  --tint-neutral: oklch(0.46 0.014 75 / 0.1);
 
   /* --- Space ------------------------------------------------------------- */
   --space-1: 4px;
@@ -179,10 +180,10 @@
      lifted by a shadow: no panel, toolbar, table or nav item floats. Shadow is
      spent only on surfaces that genuinely sit above the page — dialogs,
      popovers, sticky edges. */
-  --backdrop: oklch(0.2 0.02 277 / 0.5);
-  --shadow-pop: 0 1px 2px oklch(0.265 0.022 277 / 0.07), 0 6px 12px oklch(0.265 0.022 277 / 0.09);
+  --backdrop: oklch(0.18 0.01 78 / 0.5);
+  --shadow-pop: 0 1px 2px oklch(0.22 0.012 75 / 0.08), 0 8px 20px oklch(0.22 0.012 75 / 0.1);
   --shadow-2: var(--shadow-pop);
-  --shadow-sticky: 0 1px 0 oklch(0.265 0.022 277 / 0.07);
+  --shadow-sticky: 0 1px 0 oklch(0.22 0.012 75 / 0.08);
 
   /* --- Motion ------------------------------------------------------------
      State feedback only: hover, focus, selection, disclosure, overlay entry.
@@ -221,102 +222,102 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --canvas: oklch(0.185 0.013 277);
-  --surface: oklch(0.232 0.015 277);
-  --surface-sunken: oklch(0.205 0.013 277);
-  --surface-raised: oklch(0.26 0.016 277);
-  --muted-surface: oklch(0.158 0.012 277);
+  --canvas: oklch(0.172 0.008 78);
+  --surface: oklch(0.214 0.009 78);
+  --surface-sunken: oklch(0.19 0.008 78);
+  --surface-raised: oklch(0.244 0.01 78);
+  --muted-surface: oklch(0.146 0.007 78);
 
-  --text: oklch(0.935 0.008 277);
-  --muted: oklch(0.735 0.016 277);
-  --faint: oklch(0.6 0.015 277);
+  --text: oklch(0.935 0.009 84);
+  --muted: oklch(0.735 0.012 80);
+  --faint: oklch(0.585 0.011 78);
 
-  --rule: oklch(0.335 0.017 277);
-  --rule-strong: oklch(0.44 0.02 277);
-  --control: oklch(0.555 0.02 277);
+  --rule: oklch(0.315 0.01 78);
+  --rule-strong: oklch(0.42 0.012 78);
+  --control: oklch(0.555 0.013 78);
 
-  --action: oklch(0.785 0.115 283);
-  --action-hover: oklch(0.845 0.09 283);
-  --action-strong: oklch(0.865 0.085 283);
-  --on-action: oklch(0.21 0.06 280);
-  --action-tint: oklch(0.785 0.115 283 / 0.14);
-  --selected: oklch(0.785 0.115 283 / 0.16);
-  --focus: oklch(0.785 0.115 283);
-  --focus-halo: oklch(0.785 0.115 283 / 0.24);
+  --action: oklch(0.865 0.032 82);
+  --action-hover: oklch(0.925 0.02 84);
+  --action-strong: oklch(0.955 0.014 84);
+  --on-action: oklch(0.175 0.01 78);
+  --action-tint: oklch(0.865 0.032 82 / 0.12);
+  --selected: oklch(0.865 0.032 82 / 0.14);
+  --focus: oklch(0.825 0.048 80);
+  --focus-halo: oklch(0.825 0.048 80 / 0.22);
 
   --negative: oklch(0.745 0.14 25);
   --danger: oklch(0.745 0.14 25);
   --negative-tint: oklch(0.745 0.14 25 / 0.14);
 
-  --market-up: oklch(0.8 0.15 155);
+  --market-up: oklch(0.8 0.145 155);
   --market-down: oklch(0.745 0.14 25);
-  --market-flat: oklch(0.72 0.014 277);
+  --market-flat: oklch(0.725 0.012 80);
 
-  --series-1: oklch(0.76 0.105 215);
-  --series-2: oklch(0.76 0.12 320);
-  --series-3: oklch(0.82 0.11 80);
+  --series-1: oklch(0.765 0.105 215);
+  --series-2: oklch(0.765 0.12 325);
+  --series-3: oklch(0.82 0.11 78);
 
-  --tint-info: oklch(0.785 0.115 283 / 0.16);
-  --tint-info-text: oklch(0.83 0.09 255);
-  --tint-warn: oklch(0.82 0.11 80 / 0.16);
-  --tint-warn-text: oklch(0.85 0.08 75);
-  --tint-neutral: oklch(0.735 0.016 277 / 0.14);
+  --tint-info: oklch(0.74 0.065 230 / 0.16);
+  --tint-info-text: oklch(0.84 0.055 228);
+  --tint-warn: oklch(0.8 0.105 76 / 0.16);
+  --tint-warn-text: oklch(0.86 0.085 75);
+  --tint-neutral: oklch(0.735 0.012 80 / 0.13);
 
-  --backdrop: oklch(0.1 0.01 277 / 0.66);
-  --shadow-pop: 0 1px 2px oklch(0.12 0.01 277 / 0.5), 0 6px 12px oklch(0.12 0.01 277 / 0.45);
+  --backdrop: oklch(0.1 0.008 78 / 0.68);
+  --shadow-pop: 0 1px 2px oklch(0.08 0.006 78 / 0.55), 0 8px 20px oklch(0.08 0.006 78 / 0.45);
   --shadow-2: var(--shadow-pop);
-  --shadow-sticky: 0 1px 0 oklch(0.12 0.01 277 / 0.5);
+  --shadow-sticky: 0 1px 0 oklch(0.08 0.006 78 / 0.5);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
 
-    --canvas: oklch(0.185 0.013 277);
-    --surface: oklch(0.232 0.015 277);
-    --surface-sunken: oklch(0.205 0.013 277);
-    --surface-raised: oklch(0.26 0.016 277);
-    --muted-surface: oklch(0.158 0.012 277);
+    --canvas: oklch(0.172 0.008 78);
+    --surface: oklch(0.214 0.009 78);
+    --surface-sunken: oklch(0.19 0.008 78);
+    --surface-raised: oklch(0.244 0.01 78);
+    --muted-surface: oklch(0.146 0.007 78);
 
-    --text: oklch(0.935 0.008 277);
-    --muted: oklch(0.735 0.016 277);
-    --faint: oklch(0.6 0.015 277);
+    --text: oklch(0.935 0.009 84);
+    --muted: oklch(0.735 0.012 80);
+    --faint: oklch(0.585 0.011 78);
 
-    --rule: oklch(0.335 0.017 277);
-    --rule-strong: oklch(0.44 0.02 277);
-    --control: oklch(0.555 0.02 277);
+    --rule: oklch(0.315 0.01 78);
+    --rule-strong: oklch(0.42 0.012 78);
+    --control: oklch(0.555 0.013 78);
 
-    --action: oklch(0.785 0.115 283);
-    --action-hover: oklch(0.845 0.09 283);
-    --action-strong: oklch(0.865 0.085 283);
-    --on-action: oklch(0.21 0.06 280);
-    --action-tint: oklch(0.785 0.115 283 / 0.14);
-    --selected: oklch(0.785 0.115 283 / 0.16);
-    --focus: oklch(0.785 0.115 283);
-    --focus-halo: oklch(0.785 0.115 283 / 0.24);
+    --action: oklch(0.865 0.032 82);
+    --action-hover: oklch(0.925 0.02 84);
+    --action-strong: oklch(0.955 0.014 84);
+    --on-action: oklch(0.175 0.01 78);
+    --action-tint: oklch(0.865 0.032 82 / 0.12);
+    --selected: oklch(0.865 0.032 82 / 0.14);
+    --focus: oklch(0.825 0.048 80);
+    --focus-halo: oklch(0.825 0.048 80 / 0.22);
 
     --negative: oklch(0.745 0.14 25);
     --danger: oklch(0.745 0.14 25);
     --negative-tint: oklch(0.745 0.14 25 / 0.14);
 
-    --market-up: oklch(0.8 0.15 155);
+    --market-up: oklch(0.8 0.145 155);
     --market-down: oklch(0.745 0.14 25);
-    --market-flat: oklch(0.72 0.014 277);
+    --market-flat: oklch(0.725 0.012 80);
 
-    --series-1: oklch(0.76 0.105 215);
-    --series-2: oklch(0.76 0.12 320);
-    --series-3: oklch(0.82 0.11 80);
+    --series-1: oklch(0.765 0.105 215);
+    --series-2: oklch(0.765 0.12 325);
+    --series-3: oklch(0.82 0.11 78);
 
-    --tint-info: oklch(0.785 0.115 283 / 0.16);
-    --tint-info-text: oklch(0.83 0.09 255);
-    --tint-warn: oklch(0.82 0.11 80 / 0.16);
-    --tint-warn-text: oklch(0.85 0.08 75);
-    --tint-neutral: oklch(0.735 0.016 277 / 0.14);
+    --tint-info: oklch(0.74 0.065 230 / 0.16);
+    --tint-info-text: oklch(0.84 0.055 228);
+    --tint-warn: oklch(0.8 0.105 76 / 0.16);
+    --tint-warn-text: oklch(0.86 0.085 75);
+    --tint-neutral: oklch(0.735 0.012 80 / 0.13);
 
-    --backdrop: oklch(0.1 0.01 277 / 0.66);
-    --shadow-pop: 0 1px 2px oklch(0.12 0.01 277 / 0.5), 0 6px 12px oklch(0.12 0.01 277 / 0.45);
+    --backdrop: oklch(0.1 0.008 78 / 0.68);
+    --shadow-pop: 0 1px 2px oklch(0.08 0.006 78 / 0.55), 0 8px 20px oklch(0.08 0.006 78 / 0.45);
     --shadow-2: var(--shadow-pop);
-    --shadow-sticky: 0 1px 0 oklch(0.12 0.01 277 / 0.5);
+    --shadow-sticky: 0 1px 0 oklch(0.08 0.006 78 / 0.5);
   }
 }
 
@@ -329,13 +330,13 @@
    --------------------------------------------------------------------------- */
 
 :root[data-market-color='cn'] {
-  --market-up: oklch(0.515 0.175 25);
-  --market-down: oklch(0.5 0.125 150);
+  --market-up: oklch(0.49 0.175 25);
+  --market-down: oklch(0.475 0.125 150);
 }
 
 :root[data-market-color='cb'] {
-  --market-up: oklch(0.47 0.15 235);
-  --market-down: oklch(0.52 0.135 55);
+  --market-up: oklch(0.455 0.15 235);
+  --market-down: oklch(0.49 0.135 55);
 }
 
 :root[data-theme='dark'][data-market-color='cn'] {

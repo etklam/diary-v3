@@ -18,7 +18,12 @@ export function createSocketServer(
   const now = dependencies.now ?? (() => new Date())
   const allowed = (origin: string | undefined) =>
     allowedSocketOrigin(origin, dependencies.webOrigin, dependencies.production)
-  let revocationEpoch = 0
+  // Revocation is tracked per user against a single monotonic counter. A
+  // handshake records the counter before authentication starts, so a revoke
+  // that lands while that handshake is pending is detected, while a revoke for
+  // a different account never invalidates this one.
+  let revocationSeq = 0
+  const userRevokedAtSeq = new Map<string, number>()
   const io = new Server(httpServer, {
     serveClient: false,
     path: '/socket.io/',
@@ -27,13 +32,14 @@ export function createSocketServer(
     allowRequest: (request, callback) => callback(null, allowed(request.headers.origin)),
   })
   io.use(async (socket, next) => {
-    const epoch = revocationEpoch
+    const handshakeSeq = revocationSeq
     try {
       const token = websocketAccessToken(socket.handshake)
       if (!token) return next(new Error('Authentication required'))
       const session = await dependencies.authenticate(token)
-      if (epoch !== revocationEpoch || session.expiresAt <= now()) return next(new Error('Invalid token'))
-      socket.data = { session, token, epoch }
+      if ((userRevokedAtSeq.get(session.id) ?? 0) > handshakeSeq || session.expiresAt <= now())
+        return next(new Error('Invalid token'))
+      socket.data = { session, token, handshakeSeq }
       next()
     } catch {
       next(new Error('Invalid token'))
@@ -42,7 +48,7 @@ export function createSocketServer(
   io.on('connection', socket => {
     const session = socket.data.session as SocketSession
     // A revoke may commit after middleware resolved but before registration.
-    if (socket.data.epoch !== revocationEpoch || session.expiresAt <= now()) {
+    if ((userRevokedAtSeq.get(session.id) ?? 0) > socket.data.handshakeSeq || session.expiresAt <= now()) {
       socket.disconnect(true)
       return
     }
@@ -81,7 +87,8 @@ export function createSocketServer(
     })
   })
   function revokeUser(userId: string) {
-    revocationEpoch++
+    revocationSeq++
+    userRevokedAtSeq.set(userId, revocationSeq)
     io.in(`user:${userId}`).disconnectSockets(true)
   }
   function emitToUser(
@@ -89,9 +96,12 @@ export function createSocketServer(
     ...[event, payload]: ['alert:triggered', AlertHint] | ['price-alert:triggered', PriceAlertHint]
   ) {
     let emitted = false
-    for (const socket of io.sockets.sockets.values()) {
+    const room = io.sockets.adapter.rooms.get(`user:${userId}`)
+    if (!room) return false
+    for (const socketId of room) {
+      const socket = io.sockets.sockets.get(socketId)
+      if (!socket) continue
       const session = socket.data.session as SocketSession
-      if (session.id !== userId) continue
       if (session.expiresAt <= now()) {
         socket.disconnect(true)
         continue

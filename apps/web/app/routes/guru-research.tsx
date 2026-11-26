@@ -160,7 +160,7 @@ function HoldingTable({
           <tbody>
             {rows.map(row => (
               <tr key={row.positionKey}>
-                <td>{row.ticker ?? '—'}</td>
+                <td>{row.ticker ? <Link to={`/stocks/${encodeURIComponent(row.ticker)}`}>{row.ticker}</Link> : '—'}</td>
                 <td>{row.company}</td>
                 <td>{row.sector ?? '—'}</td>
                 <td>{row.securityType ?? row.quantityType}</td>
@@ -193,7 +193,13 @@ function HoldingTable({
           <article className="guru-research-card" key={row.positionKey}>
             <header>
               <div>
-                <strong>{row.ticker ?? row.company}</strong>
+                <strong>
+                  {row.ticker ? (
+                    <Link to={`/stocks/${encodeURIComponent(row.ticker)}`}>{row.ticker}</Link>
+                  ) : (
+                    row.company
+                  )}
+                </strong>
                 <span>{row.ticker ? row.company : row.quantityType}</span>
               </div>
               <span className={`guru-action-pill is-${row.action.toLowerCase()}`}>{row.action.replace('_', ' ')}</span>
@@ -276,13 +282,51 @@ export default function GuruResearchPage() {
   const [minWeight, setMinWeight] = useState('')
   const [minChangePercent, setMinChangePercent] = useState('')
   const [sort, setSort] = useState<'rank' | 'weight' | 'value' | 'change'>('rank')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [debouncedGuru, setDebouncedGuru] = useState('')
+  const [debouncedSector, setDebouncedSector] = useState('')
+  const [debouncedMinWeight, setDebouncedMinWeight] = useState('')
+  const [debouncedMinChange, setDebouncedMinChange] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const [knownSectors, setKnownSectors] = useState<string[]>([])
+  const [knownSecurityTypes, setKnownSecurityTypes] = useState<string[]>([])
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(search)
+      setDebouncedGuru(guruFilter)
+      setDebouncedSector(sector)
+      setDebouncedMinWeight(minWeight)
+      setDebouncedMinChange(minChangePercent)
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [search, guruFilter, sector, minWeight, minChangePercent])
+
+  useEffect(() => {
+    setPortfolioData(null)
+    setChangesData(null)
+    setHistoryData(null)
+    setFilingsData(null)
+    setActivityData(null)
+  }, [slug, mode, period])
+
+  // Filter options describe one manager's holdings portfolio. A different
+  // manager must not inherit the previous option list or its selected filters,
+  // but a period or tab change keeps them so the dropdowns stay populated.
+  useEffect(() => {
+    setKnownSectors([])
+    setKnownSecurityTypes([])
+    setSector('')
+    setDebouncedSector('')
+    setSecurityType('')
+  }, [slug])
 
   const researchQuery = useMemo(
     () =>
       guruResearchQuerySchema.parse({
         ...(period ? { period } : {}),
-        ...(search ? { search } : {}),
-        ...(sector ? { sector } : {}),
+        ...(debouncedSearch ? { search: debouncedSearch } : {}),
+        ...(debouncedSector ? { sector: debouncedSector } : {}),
         ...(securityType ? { securityType } : {}),
         ...(quantityType ? { quantityType } : {}),
         ...(['NEW', 'STRONG_ADD', 'ADD', 'UNCHANGED', 'REDUCE', 'STRONG_REDUCE', 'EXIT'].includes(action)
@@ -293,25 +337,35 @@ export default function GuruResearchPage() {
         ...(action === '__reduced__' ? { reducedOnly: 'true' } : {}),
         sort,
       }),
-    [action, period, quantityType, search, sector, securityType, sort],
+    [action, debouncedSearch, debouncedSector, period, quantityType, securityType, sort],
   )
 
   useEffect(() => {
     const controller = new AbortController()
     setFailure(null)
+    // Clear any indicator left by a request that this effect aborts, including
+    // a tab switch into a mode that never sets it.
+    setRefreshing(false)
     if (mode === 'activity') {
-      setActivityData(null)
-      const query = guruActivityQuerySchema.parse({
-        ...(search ? { symbol: search } : {}),
-        ...(sector ? { sector } : {}),
+      const parsedQuery = guruActivityQuerySchema.safeParse({
+        ...(debouncedSearch ? { symbol: debouncedSearch } : {}),
+        ...(debouncedSector ? { sector: debouncedSector } : {}),
         ...(period ? { period } : {}),
-        ...(guruFilter ? { guru: guruFilter } : {}),
+        ...(debouncedGuru ? { guru: debouncedGuru } : {}),
         ...(action ? { action } : {}),
-        ...(minWeight ? { minWeight } : {}),
-        ...(minChangePercent ? { minChangePercent } : {}),
+        ...(debouncedMinWeight ? { minWeight: debouncedMinWeight } : {}),
+        ...(debouncedMinChange ? { minChangePercent: debouncedMinChange } : {}),
       })
+      // A free-text threshold that fails validation is a filter error, not an
+      // empty result: say so, otherwise a period change leaves the reset
+      // effect's null data spinning forever with no way to retry.
+      if (!parsedQuery.success) {
+        setFailure({ message: copy.invalidFilter, fields: [] })
+        return
+      }
+      setRefreshing(true)
       void api
-        .GET('/api/gurus/activity', { params: { query }, signal: controller.signal })
+        .GET('/api/gurus/activity', { params: { query: parsedQuery.data }, signal: controller.signal })
         .then(response => {
           const parsed = guruActivityResponseSchema.safeParse(response.data)
           if (controller.signal.aborted) return
@@ -321,9 +375,11 @@ export default function GuruResearchPage() {
         .catch(error => {
           if (!controller.signal.aborted) setFailure(apiFailure(error, copy.failed))
         })
+        .finally(() => {
+          if (!controller.signal.aborted) setRefreshing(false)
+        })
     } else if (mode === 'portfolio' || mode === 'changes') {
-      if (mode === 'portfolio') setPortfolioData(null)
-      else setChangesData(null)
+      setRefreshing(true)
       if (mode === 'portfolio')
         void api
           .GET('/api/gurus/{slug}/portfolio', {
@@ -334,10 +390,28 @@ export default function GuruResearchPage() {
             if (controller.signal.aborted) return
             const parsed = guruPortfolioResponseSchema.safeParse(response.data)
             if (!response.response.ok || !parsed.success) setFailure(apiFailure(response.error, copy.failed))
-            else setPortfolioData(parsed.data.data)
+            else {
+              setPortfolioData(parsed.data.data)
+              setKnownSectors(prev =>
+                [
+                  ...new Set([...prev, ...parsed.data.data.holdings.flatMap(row => (row.sector ? [row.sector] : []))]),
+                ].sort(),
+              )
+              setKnownSecurityTypes(prev =>
+                [
+                  ...new Set([
+                    ...prev,
+                    ...parsed.data.data.holdings.flatMap(row => (row.securityType ? [row.securityType] : [])),
+                  ]),
+                ].sort(),
+              )
+            }
           })
           .catch(error => {
             if (!controller.signal.aborted) setFailure(apiFailure(error, copy.failed))
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setRefreshing(false)
           })
       else
         void api
@@ -353,6 +427,9 @@ export default function GuruResearchPage() {
           })
           .catch(error => {
             if (!controller.signal.aborted) setFailure(apiFailure(error, copy.failed))
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setRefreshing(false)
           })
     } else if (mode === 'history') {
       setHistoryData(null)
@@ -386,16 +463,15 @@ export default function GuruResearchPage() {
     action,
     attempt,
     copy.failed,
-    guruFilter,
-    minChangePercent,
-    minWeight,
+    copy.invalidFilter,
+    debouncedGuru,
+    debouncedMinChange,
+    debouncedMinWeight,
+    debouncedSearch,
+    debouncedSector,
     mode,
     period,
     researchQuery,
-    search,
-    sector,
-    securityType,
-    quantityType,
     slug,
   ])
 
@@ -498,6 +574,11 @@ export default function GuruResearchPage() {
             />
           </label>
         </form>
+        {refreshing && (
+          <p className="guru-muted" role="status">
+            {copy.loading}
+          </p>
+        )}
         {activityData!.items.length === 0 ? (
           <p className="guru-muted">{copy.empty}</p>
         ) : (
@@ -505,10 +586,18 @@ export default function GuruResearchPage() {
             {activityData!.items.map((row, index) => (
               <article key={`${row.guru.slug}:${row.periodEnd}:${row.ticker}:${row.action}:${index}`}>
                 <div>
-                  <strong>{row.guru.name}</strong>
+                  <strong>
+                    <Link to={`/gurus/${encodeURIComponent(row.guru.slug)}`}>{row.guru.name}</Link>
+                  </strong>
                   <span>{row.periodEnd}</span>
                 </div>
-                <strong>{row.ticker ?? row.company}</strong>
+                <strong>
+                  {row.ticker ? (
+                    <Link to={`/stocks/${encodeURIComponent(row.ticker)}`}>{row.ticker}</Link>
+                  ) : (
+                    row.company
+                  )}
+                </strong>
                 <span>{row.company}</span>
                 <span className={`guru-action-pill is-${row.action.toLowerCase()}`}>
                   {row.action.replace('_', ' ')}
@@ -625,7 +714,7 @@ export default function GuruResearchPage() {
               {copy.sector}
               <select value={sector} onChange={event => setSector(event.currentTarget.value)}>
                 <option value="">{copy.all}</option>
-                {[...new Set(portfolioRows.flatMap(row => (row.sector ? [row.sector] : [])))].sort().map(value => (
+                {knownSectors.map(value => (
                   <option key={value}>{value}</option>
                 ))}
               </select>
@@ -634,11 +723,9 @@ export default function GuruResearchPage() {
               {copy.securityType}
               <select value={securityType} onChange={event => setSecurityType(event.currentTarget.value)}>
                 <option value="">{copy.all}</option>
-                {[...new Set(portfolioRows.flatMap(row => (row.securityType ? [row.securityType] : [])))]
-                  .sort()
-                  .map(value => (
-                    <option key={value}>{value}</option>
-                  ))}
+                {knownSecurityTypes.map(value => (
+                  <option key={value}>{value}</option>
+                ))}
               </select>
             </label>
             <label>
@@ -668,6 +755,11 @@ export default function GuruResearchPage() {
               </select>
             </label>
           </div>
+          {refreshing && (
+            <p className="guru-muted" role="status">
+              {copy.loading}
+            </p>
+          )}
           {quarter?.status === 'READY' && portfolioRows.length === 0 ? (
             <p className="guru-muted">{copy.empty}</p>
           ) : (
@@ -688,7 +780,13 @@ export default function GuruResearchPage() {
                   {rows.map(row => (
                     <article key={`${title}:${row.positionKey}`}>
                       <div>
-                        <strong>{row.ticker ?? row.company}</strong>
+                        <strong>
+                          {row.ticker ? (
+                            <Link to={`/stocks/${encodeURIComponent(row.ticker)}`}>{row.ticker}</Link>
+                          ) : (
+                            row.company
+                          )}
+                        </strong>
                         <span>{row.company}</span>
                       </div>
                       <span className={`guru-action-pill is-${row.action.toLowerCase()}`}>

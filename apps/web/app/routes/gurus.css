@@ -2,7 +2,7 @@
 .guru-overview-page {
   width: min(1240px, 100%);
   margin: 0 auto;
-  padding: var(--space-8) var(--page-gutter) var(--space-12);
+  padding: var(--space-4) 0 var(--space-10);
 }
 
 .gurus-hero {

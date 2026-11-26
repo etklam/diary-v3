@@ -64,6 +64,7 @@ const copy: Record<OverviewLocale, OverviewCopy> = {
     upcoming: 'Upcoming',
     unscheduled: 'Unscheduled',
     review: 'Review',
+    open: 'Open record',
     diary: 'Diary',
     thesis: 'Investment thesis',
     reviewed: 'Reviewed',
@@ -161,6 +162,7 @@ const copy: Record<OverviewLocale, OverviewCopy> = {
     upcoming: '即將到期',
     unscheduled: '未排程',
     review: '複盤',
+    open: '開啟記錄',
     diary: '日記',
     thesis: '投資論點',
     reviewed: '已複盤',
@@ -257,6 +259,7 @@ const copy: Record<OverviewLocale, OverviewCopy> = {
     upcoming: '即将到期',
     unscheduled: '未排程',
     review: '复盘',
+    open: '打开记录',
     diary: '日记',
     thesis: '投资论点',
     reviewed: '已复盘',
@@ -446,10 +449,7 @@ function PortfolioSection({
   return (
     <section className="overview-section overview-side-section" aria-labelledby="overview-portfolio-title">
       <header className="overview-section-header">
-        <h2 id="overview-portfolio-title">
-          <Icon name="briefcase" />
-          {c.portfolio}
-        </h2>
+        <h2 id="overview-portfolio-title">{c.portfolio}</h2>
         <Link to="/stocks">{c.viewAll}</Link>
       </header>
       <FailureSection
@@ -530,10 +530,7 @@ function WatchlistSection({
   return (
     <section className="overview-section overview-side-section" aria-labelledby="overview-watchlist-title">
       <header className="overview-section-header">
-        <h2 id="overview-watchlist-title">
-          <Icon name="star" />
-          {c.watchlist}
-        </h2>
+        <h2 id="overview-watchlist-title">{c.watchlist}</h2>
         <Link to="/stocks/watchlist">{c.viewAll}</Link>
       </header>
       <FailureSection
@@ -633,10 +630,7 @@ function WorkspaceAttentionSection({
     return (
       <section className="overview-section" aria-labelledby="overview-attention-title">
         <header className="overview-section-header">
-          <h2 id="overview-attention-title">
-            <Icon name="bell" />
-            {c.attention}
-          </h2>
+          <h2 id="overview-attention-title">{c.attention}</h2>
           <div className="overview-section-links">
             <Link to="/reviews">{c.reviewQueue}</Link>
             <Link to="/stocks">{c.portfolio}</Link>
@@ -650,10 +644,7 @@ function WorkspaceAttentionSection({
   return (
     <section className="overview-section" aria-labelledby="overview-attention-title">
       <header className="overview-section-header">
-        <h2 id="overview-attention-title">
-          <Icon name="bell" />
-          {c.attention}
-        </h2>
+        <h2 id="overview-attention-title">{c.attention}</h2>
         <div className="overview-section-links">
           <Link to="/reviews">{c.reviewQueue}</Link>
           <Link to="/stocks">{c.portfolio}</Link>
@@ -795,10 +786,7 @@ function WorkspaceRecentSection({
   return (
     <section className="overview-section" aria-labelledby="overview-recent-title">
       <header className="overview-section-header">
-        <h2 id="overview-recent-title">
-          <Icon name="book" />
-          {c.recent}
-        </h2>
+        <h2 id="overview-recent-title">{c.recent}</h2>
         <Link to="/diaries">{c.diaryLibrary}</Link>
       </header>
       <FailureSection state={state} retry={retry} copy={c} errorId="overview-recent-error" label={tx(c, 'recent')} />

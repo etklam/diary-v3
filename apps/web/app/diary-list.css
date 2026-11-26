@@ -86,6 +86,14 @@
   align-items: center;
 }
 
+.diary-library-deleted {
+  margin: 0 0 var(--space-4);
+}
+
+.diary-library-filter-chips:empty {
+  display: none;
+}
+
 .diary-filter-chip {
   display: inline-flex;
   align-items: center;

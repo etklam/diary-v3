@@ -394,11 +394,11 @@
 }
 
 .execution-selected-list li[data-status='changed'] > p {
-  color: var(--tint-warning-text);
+  color: var(--tint-warn-text);
 }
 
 .execution-selected-list li[data-status='missing'] > p {
-  color: var(--tint-danger-text);
+  color: var(--danger);
 }
 
 .execution-history,

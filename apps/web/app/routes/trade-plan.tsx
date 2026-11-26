@@ -442,6 +442,7 @@ function ExecutionComparison({
   const [loading, setLoading] = useState(false)
   const [pending, setPending] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
+  const pickerSnapshot = useRef<{ selectedIds: string[]; removedRelationIds: string[] } | null>(null)
   const [error, setError] = useState<Failure | null>(null)
   const [notice, setNotice] = useState('')
   const acceptedRevision = useRef(-1)
@@ -609,6 +610,26 @@ function ExecutionComparison({
       setPickerOpen(false)
     } else if (result.failure) setError(result.failure)
     setPending(false)
+  }
+
+  function openPicker() {
+    pickerSnapshot.current = { selectedIds: [...selectedIds], removedRelationIds: [...removedRelationIds] }
+    setCandidatePage(1)
+    setPickerOpen(true)
+  }
+
+  function cancelPicker() {
+    if (pickerSnapshot.current) {
+      setSelectedIds(pickerSnapshot.current.selectedIds)
+      setRemovedRelationIds(pickerSnapshot.current.removedRelationIds)
+      pickerSnapshot.current = null
+    }
+    setPickerOpen(false)
+  }
+
+  function confirmPicker() {
+    pickerSnapshot.current = null
+    setPickerOpen(false)
   }
 
   function toggleCandidate(candidate: TradePlanExecutionCandidate) {
@@ -795,10 +816,7 @@ function ExecutionComparison({
                   type="button"
                   className="secondary"
                   disabled={pending || !comparison.baseline}
-                  onClick={() => {
-                    setCandidatePage(1)
-                    setPickerOpen(true)
-                  }}
+                  onClick={openPicker}
                 >
                   {c.executionSelect}
                 </button>
@@ -811,10 +829,7 @@ function ExecutionComparison({
                   type="button"
                   className="secondary"
                   disabled={pending || !comparison.baseline}
-                  onClick={() => {
-                    setCandidatePage(1)
-                    setPickerOpen(true)
-                  }}
+                  onClick={openPicker}
                 >
                   {c.executionSelect}
                 </button>
@@ -939,12 +954,12 @@ function ExecutionComparison({
         aria-labelledby="execution-picker-title"
         onCancel={event => {
           event.preventDefault()
-          setPickerOpen(false)
+          cancelPicker()
         }}
       >
         <header className="plan-dialog-header">
           <h2 id="execution-picker-title">{c.executionCandidates}</h2>
-          <button type="button" className="secondary" onClick={() => setPickerOpen(false)}>
+          <button type="button" className="secondary" onClick={cancelPicker}>
             {c.executionClose}
           </button>
         </header>
@@ -1001,10 +1016,10 @@ function ExecutionComparison({
           </nav>
         )}
         <footer className="plan-dialog-footer">
-          <button type="button" className="secondary" onClick={() => setPickerOpen(false)}>
+          <button type="button" className="secondary" onClick={cancelPicker}>
             {c.pickerCancel}
           </button>
-          <button type="button" onClick={() => setPickerOpen(false)}>
+          <button type="button" onClick={confirmPicker}>
             {c.pickerSelect}
           </button>
         </footer>

@@ -337,6 +337,7 @@ function SnippetManager({
   onClose: () => void
 }) {
   const { locale } = useUi(),
+    confirm = useConfirm(),
     c = quickCopy[locale],
     ref = useRef<HTMLDialogElement>(null)
   const [editId, setEditId] = useState(''),
@@ -393,8 +394,15 @@ function SnippetManager({
         {editId && (
           <button
             type="button"
-            className="secondary"
-            onClick={() => {
+            className="secondary danger-button"
+            onClick={async () => {
+              const ok = await confirm({
+                title: c.deleteSnippet,
+                body: name.trim(),
+                confirm: c.deleteSnippet,
+                tone: 'danger',
+              })
+              if (!ok) return
               onSave(snippets.filter(item => item.id !== editId))
               setEditId('')
               setName('')

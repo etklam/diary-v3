@@ -326,7 +326,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     const updateThemeColor = () =>
       document
         .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', theme === 'dark' || (theme === 'system' && media.matches) ? '#111219' : '#f9fafd')
+        ?.setAttribute('content', theme === 'dark' || (theme === 'system' && media.matches) ? '#131210' : '#f8f6f1')
     updateThemeColor()
     media.addEventListener('change', updateThemeColor)
     try {

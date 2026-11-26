@@ -19,9 +19,9 @@ const sectionCopy = {
 } as const
 
 const navCopy = {
-  'zh-TW': { waiting: '項待複盤' },
-  'zh-CN': { waiting: '项待复盘' },
-  en: { waiting: 'waiting for review' },
+  'zh-TW': { waiting: '項待複盤', toolShortcuts: '工具捷徑' },
+  'zh-CN': { waiting: '项待复盘', toolShortcuts: '工具捷径' },
+  en: { waiting: 'waiting for review', toolShortcuts: 'Tool shortcuts' },
 } as const
 
 /**
@@ -190,7 +190,7 @@ export function navigationOwner(pathname: string): NavigationOwner {
  * tool the public header already discloses instead of only the index. */
 function NavToolShortcuts({ onNavigate, forcedOpen }: { onNavigate?: () => void; forcedOpen: boolean }) {
   const { locale } = useUi()
-  const c = workspaceCopy[locale]
+  const n = navCopy[locale]
   const disclosure = usePersistedDisclosure('tools', forcedOpen)
   return (
     <Disclosure
@@ -198,7 +198,7 @@ function NavToolShortcuts({ onNavigate, forcedOpen }: { onNavigate?: () => void;
       open={disclosure.open}
       onToggle={event => disclosure.remember(event.currentTarget.open)}
     >
-      <DisclosureSummary>{c.tools}</DisclosureSummary>
+      <DisclosureSummary>{n.toolShortcuts}</DisclosureSummary>
       <div className="nav-group-links nav-secondary-links">
         {TOOLS.map(tool => (
           <Link key={tool.href} to={tool.href} onClick={onNavigate}>
@@ -456,16 +456,18 @@ export function MobileMenu({
     setOpen(true)
     requestAnimationFrame(() => dialog.current?.showModal())
   }
+  const closeRef = useRef(close)
+  closeRef.current = close
   useEffect(() => {
     const current = dialog.current
     if (!current) return
     const onCancel = (event: Event) => {
       event.preventDefault()
-      close()
+      closeRef.current()
     }
     current.addEventListener('cancel', onCancel)
     return () => current.removeEventListener('cancel', onCancel)
-  })
+  }, [])
   return (
     <>
       <div className="mobile-shell-header">
@@ -711,16 +713,18 @@ export function PublicMenu({
     desktopMedia.addEventListener('change', closeOnDesktop)
     return () => desktopMedia.removeEventListener('change', closeOnDesktop)
   }, [open])
+  const closeRef = useRef(close)
+  closeRef.current = close
   useEffect(() => {
     const current = dialog.current
     if (!current) return
     const onCancel = (event: Event) => {
       event.preventDefault()
-      close()
+      closeRef.current()
     }
     current.addEventListener('cancel', onCancel)
     return () => current.removeEventListener('cancel', onCancel)
-  })
+  }, [])
   return (
     <>
       <button

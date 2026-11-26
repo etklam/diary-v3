@@ -29,6 +29,8 @@ const copy = {
     hint: '↑↓ 選擇 · Enter 開啟 · Esc 關閉',
     openCompany: '開啟',
     failed: '日記搜尋暫時無法完成。',
+    clear: '清除搜尋',
+    searchAllDiaries: '在日記庫查看全部結果',
   },
   'zh-CN': {
     open: '搜索与前往',
@@ -45,6 +47,8 @@ const copy = {
     hint: '↑↓ 选择 · Enter 打开 · Esc 关闭',
     openCompany: '打开',
     failed: '日记搜索暂时无法完成。',
+    clear: '清除搜索',
+    searchAllDiaries: '在日记库查看全部结果',
   },
   en: {
     open: 'Search and go',
@@ -61,6 +65,8 @@ const copy = {
     hint: '↑↓ select · Enter open · Esc close',
     openCompany: 'Open',
     failed: 'Diary search is unavailable right now.',
+    clear: 'Clear search',
+    searchAllDiaries: 'Search all in Diary library',
   },
 } as const
 
@@ -94,6 +100,11 @@ const DEBOUNCE_MS = 220
 const MAX_DIARIES = 6
 const MAX_DESTINATIONS = 6
 const MIN_SEARCH_LENGTH = 2
+const CJK_SCRIPT = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
+
+function hasSearchableLength(text: string) {
+  return text.length >= MIN_SEARCH_LENGTH || CJK_SCRIPT.test(text)
+}
 
 type Result = { key: string; path: string; label: string; detail?: string; icon: IconName; section: string }
 type GuruSearchItem = ReturnType<typeof guruDirectoryResponseSchema.parse>['data'][number]
@@ -191,9 +202,9 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
 
   useEffect(() => {
     if (!open) return
-    // An empty or one-character query shows recent diaries instead of searching:
-    // a single character matches almost everything and tells the reader nothing.
-    const search = debounced.length >= MIN_SEARCH_LENGTH ? debounced : undefined
+    // An empty or one-character Latin query shows recent diaries instead of
+    // searching; a single CJK character already carries a complete word/intent.
+    const search = hasSearchableLength(debounced) ? debounced : undefined
     const controller = new AbortController()
     setSearching(true)
     setFailed(false)
@@ -225,7 +236,7 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
   }, [open, debounced, session.revision])
 
   useEffect(() => {
-    if (!open || debounced.length < MIN_SEARCH_LENGTH) {
+    if (!open || !hasSearchableLength(debounced)) {
       setGuruResults([])
       setStockResults([])
       setResearchSearching(false)
@@ -274,27 +285,50 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
       .sort((a, b) => a.score - b.score || a.label.localeCompare(b.label))
       .slice(0, MAX_DESTINATIONS)
+    const explicitTicker =
+      symbol !== null && (/[.\d-]/.test(text) || text === symbol || (matched.length === 0 && diaries.length === 0))
+    const companyEntry: Result[] = symbol
+      ? [
+          {
+            key: `symbol:${symbol}`,
+            path: `/stocks/${symbol}`,
+            label: symbol,
+            detail: c.openCompany,
+            icon: 'chart',
+            section: c.company,
+          },
+        ]
+      : []
+    const destinationEntries: Result[] = matched.map(entry => ({
+      key: `go:${entry.destination.path}`,
+      path: entry.destination.path,
+      label: entry.label,
+      icon: entry.destination.icon,
+      section: c.goTo,
+    }))
+    const diaryEntries: Result[] = diaries.map(diary => ({
+      key: `diary:${diary.id}`,
+      path: `/diaries/${diary.id}`,
+      label: diary.title,
+      detail: diary.date,
+      icon: 'book',
+      section: hasSearchableLength(text) ? c.diaries : c.recent,
+    }))
+    const searchAllEntry: Result[] = hasSearchableLength(text)
+      ? [
+          {
+            key: `search-all:${text}`,
+            path: `/diaries?search=${encodeURIComponent(text)}`,
+            label: `${c.searchAllDiaries}: "${text}"`,
+            icon: 'book',
+            section: c.diaries,
+          },
+        ]
+      : []
     return [
-      ...(symbol
-        ? [
-            {
-              key: `symbol:${symbol}`,
-              path: `/stocks/${symbol}`,
-              label: symbol,
-              detail: c.openCompany,
-              icon: 'chart' as IconName,
-              section: c.company,
-            },
-          ]
-        : []),
-      ...diaries.map(diary => ({
-        key: `diary:${diary.id}`,
-        path: `/diaries/${diary.id}`,
-        label: diary.title,
-        detail: diary.date,
-        icon: 'book' as IconName,
-        section: text.length >= MIN_SEARCH_LENGTH ? c.diaries : c.recent,
-      })),
+      ...(explicitTicker ? companyEntry : []),
+      ...diaryEntries,
+      ...searchAllEntry,
       ...guruResults.map(guru => ({
         key: `guru:${guru.profile.slug}`,
         path: `/gurus/${guru.profile.slug}`,
@@ -311,27 +345,33 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
         icon: 'chart' as IconName,
         section: c.stocks,
       })),
-      ...matched.map(entry => ({
-        key: `go:${entry.destination.path}`,
-        path: entry.destination.path,
-        label: entry.label,
-        icon: entry.destination.icon,
-        section: c.goTo,
-      })),
+      ...destinationEntries,
+      ...(!explicitTicker ? companyEntry : []),
     ]
   }, [debounced, diaries, guruResults, stockResults, locale, role, c])
 
   const snippets = useMemo(() => new Map(diaries.map(diary => [`diary:${diary.id}`, diary.searchSnippet])), [diaries])
+  const scrollTargetRef = useRef(false)
 
   useEffect(() => {
     setActive(0)
   }, [debounced, diaries.length, guruResults.length, stockResults.length])
+
+  useEffect(() => {
+    if (!open || !scrollTargetRef.current) return
+    scrollTargetRef.current = false
+    const current = results[active]
+    if (!current) return
+    const element = dialog.current?.querySelector<HTMLElement>(`#palette-${CSS.escape(current.key)}`)
+    element?.scrollIntoView({ block: 'nearest' })
+  }, [active, open, results])
 
   function keys(event: React.KeyboardEvent) {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       if (results.length === 0) return
       const delta = event.key === 'ArrowDown' ? 1 : -1
+      scrollTargetRef.current = true
       setActive(current => (current + delta + results.length) % results.length)
       return
     }
@@ -377,6 +417,18 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
             onChange={event => setQuery(event.target.value)}
             onKeyDown={keys}
           />
+          {query && (
+            <button
+              type="button"
+              className="quiet-button button-compact"
+              onClick={() => {
+                setQuery('')
+                input.current?.focus()
+              }}
+            >
+              {c.clear}
+            </button>
+          )}
           <button type="button" className="secondary" onClick={close}>
             {t('close')}
           </button>
@@ -409,14 +461,17 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
                   </p>
                 )}
                 {/* A real option row, activated by click or by Enter on the input;
-                the mouse never steals the keyboard's active position. */}
+                onMouseMove updates only when the pointer actually moves so resting
+                the cursor never steals the keyboard's active position. */}
                 <button
                   type="button"
                   role="option"
                   id={`palette-${result.key}`}
                   aria-selected={index === active}
                   className={index === active ? 'palette-option is-active' : 'palette-option'}
-                  onMouseEnter={() => setActive(index)}
+                  onMouseMove={() => {
+                    if (active !== index) setActive(index)
+                  }}
                   onClick={() => {
                     close()
                     navigate(result.path)

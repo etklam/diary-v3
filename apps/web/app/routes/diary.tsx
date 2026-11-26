@@ -106,7 +106,7 @@ export default function DiaryPage() {
           const result = await api.DELETE('/api/diaries/{id}', { params: { path: { id: id ?? '' } } })
           if (result.response.ok) {
             setDiary(null)
-            navigate('/diaries/new', { replace: true, state: { deleted: true } })
+            navigate('/diaries', { replace: true, state: { deleted: true } })
           } else {
             setError(apiFailure(result.error, t('failed')))
           }
