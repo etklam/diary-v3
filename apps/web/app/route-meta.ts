@@ -17,45 +17,40 @@ import type { MetaDescriptor, MetaFunction } from 'react-router'
 const PUBLIC_PAGE_META = {
   '/gurus': {
     title: 'Guru portfolios',
-    description:
-      'Discover tracked investment managers through prepared 13F portfolio analytics, disclosed changes, and shared holdings.',
+    description: 'Track 13F portfolio holdings, quarterly changes, and overlapping positions across top managers.',
   },
   '/tools': {
     title: 'Tools',
     description:
-      'Public calculators and market research: position sizing, financial freedom, ETF research, market rotation, relative value, seasonality, and SEC filings.',
+      'Calculators and market research tools: position sizing, FIRE math, ETF metrics, market rotation, relative value, seasonality, and SEC filings.',
   },
   '/tools/etf': {
     title: 'ETF research',
-    description:
-      'Review an ETF against a benchmark with risk, drawdown, and relative-strength measures over a chosen period.',
+    description: 'Check an ETF’s volatility, drawdown, fund details, and relative return against a benchmark.',
   },
   '/tools/market-rotation': {
     title: 'Market rotation',
-    description:
-      'Track sector and style rotation with breadth, trend, and relative-strength readings from completed trading sessions.',
+    description: 'Follow sector, index, and asset-class rotation using market breadth, trend, and relative strength.',
   },
   '/tools/relative-value': {
     title: 'Relative value',
-    description: 'Compare two symbols as a price ratio and project corresponding prices across a scenario table.',
+    description: 'Compare two tickers as a price ratio and check target scenarios against historical closes.',
   },
   '/tools/seasonality': {
     title: 'Seasonality',
-    description: 'Read monthly seasonal strength and volatility for a symbol from its historical closing prices.',
+    description: 'Monthly seasonal return averages for the S&P 500 since 1950.',
   },
   '/tools/sec-filings': {
     title: 'SEC filings',
-    description:
-      'Search SEC EDGAR companies and filings, read filing details, and download bounded documents or packages.',
+    description: 'Search SEC EDGAR filings by company or CIK, inspect document lists, and download source files.',
   },
   '/login': {
     title: 'Sign in',
-    description: 'Sign in to your investment decision diary, trades, research, and reviews.',
+    description: 'Sign in to your trading journal, trades, research notes, and reviews.',
   },
   '/register': {
     title: 'Create account',
-    description:
-      'Create a Trade basic account to record investment decisions, trades, research evidence, and later reviews.',
+    description: 'Create a Trade basic account to log trades, attach research, and review decisions later.',
   },
 } as const satisfies Record<string, { title: string; description: string }>
 

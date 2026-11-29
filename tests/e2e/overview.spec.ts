@@ -215,9 +215,7 @@ test('Overview empty state keeps first-diary and research paths available', asyn
   await selectLocale(page, 'en')
   await page.goto('/')
   await expect(page.getByTestId('overview-first-use')).toBeVisible()
-  await expect(
-    page.getByRole('heading', { name: 'Record a judgment you may want to revisit.', exact: true }),
-  ).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Log your first call', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Start recording', exact: true })).toHaveAttribute(
     'href',
     '/diaries/quick',

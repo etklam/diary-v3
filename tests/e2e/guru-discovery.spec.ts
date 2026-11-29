@@ -186,9 +186,9 @@ test('discovers and opens a prepared Guru overview in all supported locales', as
   await expect(page.getByTestId('guru-card')).toBeVisible()
   directoryDelayMs = 0
   for (const [locale, title] of [
-    ['zh-TW', '發掘投資大師'],
-    ['zh-CN', '发现投资大师'],
-    ['en', 'Discover great investors'],
+    ['zh-TW', '投資大師'],
+    ['zh-CN', '投资大师'],
+    ['en', 'Tracked investors'],
   ] as const) {
     await page.goto('/gurus')
     await selectLocale(page, locale)
@@ -208,7 +208,7 @@ test('discovers and opens a prepared Guru overview in all supported locales', as
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/gurus')
-  await expect(page.getByRole('heading', { name: 'Discover great investors', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Tracked investors', exact: true })).toBeVisible()
   await expect(page.getByTestId('guru-card')).toBeVisible()
   await page.screenshot({ path: 'docs/design/evidence/guru-discovery/directory-mobile.png', fullPage: true })
 

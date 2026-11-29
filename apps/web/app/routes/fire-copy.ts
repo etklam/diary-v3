@@ -2,7 +2,7 @@ export const fireCopy = {
   'zh-TW': {
     scroll: '可橫向捲動查看全部欄位。',
     title: '財務自由計算',
-    intro: '調整儲蓄與支出假設，看看距離目標還有多遠。',
+    intro: '調整儲蓄率、支出與報酬率假設，試算距離目標還需要幾年。',
     assumptions: '計算假設',
     annualExpenses: '年度支出',
     currentAssets: '目前資產',
@@ -55,7 +55,7 @@ export const fireCopy = {
   'zh-CN': {
     scroll: '可横向滚动查看全部字段。',
     title: '财务自由计算',
-    intro: '调整储蓄与支出假设，看看距离目标还有多远。',
+    intro: '调整储蓄率、支出与回报率假设，试算距离目标还需要几年。',
     assumptions: '计算假设',
     annualExpenses: '年度支出',
     currentAssets: '目前资产',
@@ -108,7 +108,7 @@ export const fireCopy = {
   en: {
     scroll: 'Scroll horizontally to see every column.',
     title: 'Financial freedom calculator',
-    intro: 'Adjust your saving and spending assumptions to explore the distance to your target.',
+    intro: 'Estimate your target portfolio size and years left to reach it.',
     assumptions: 'Assumptions',
     annualExpenses: 'Annual expenses',
     currentAssets: 'Current assets',

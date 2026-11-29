@@ -1,8 +1,8 @@
 export const guruCopy = {
   en: {
-    directoryKicker: 'Institutional intelligence',
-    directoryTitle: 'Discover great investors',
-    directoryIntro: 'See what tracked managers disclosed, how their portfolios changed, and which ideas they share.',
+    directoryKicker: '13F filings',
+    directoryTitle: 'Tracked investors',
+    directoryIntro: 'Review disclosed 13F holdings, quarterly portfolio shifts, and overlapping positions.',
     search: 'Search investors, funds, or styles',
     searchAction: 'Search',
     clear: 'Clear',
@@ -110,9 +110,9 @@ export const guruCopy = {
             : 'Awaiting filing data',
   },
   'zh-TW': {
-    directoryKicker: '機構投資情報',
-    directoryTitle: '發掘投資大師',
-    directoryIntro: '查看追蹤中的管理人所披露的持倉、組合變化，以及彼此持有的投資方向。',
+    directoryKicker: '13F 機構持倉',
+    directoryTitle: '投資大師',
+    directoryIntro: '查看追蹤機構的 13F 申報持倉、季度加減碼變化與共同持股。',
     search: '搜尋投資人、基金或風格',
     searchAction: '搜尋',
     clear: '清除',
@@ -219,9 +219,9 @@ export const guruCopy = {
             : '等待申報資料',
   },
   'zh-CN': {
-    directoryKicker: '机构投资信息',
-    directoryTitle: '发现投资大师',
-    directoryIntro: '查看追踪中的管理人披露了哪些持仓、组合如何变化，以及共同持有的投资方向。',
+    directoryKicker: '13F 机构持仓',
+    directoryTitle: '投资大师',
+    directoryIntro: '查看追踪机构的 13F 申报持仓、季度加减仓变化与共同持股。',
     search: '搜索投资人、基金或风格',
     searchAction: '搜索',
     clear: '清除',

@@ -9,22 +9,21 @@ export const meta = publicPageMeta('/tools')
 const copy = {
   en: {
     title: 'Tools',
-    intro:
-      'Public calculators and research tools. Use them without an account; sign in only when you want to save private work.',
+    intro: 'Calculators and market research tools you can use right away. Sign in only if you want to save results.',
     calculator: 'Calculators',
     research: 'Research',
     use: 'Use the tool',
   },
   'zh-TW': {
     title: '工具',
-    intro: '公開計算及研究工具。毋須帳戶即可使用；只有保存私人工作時才需要登入。',
+    intro: '計算與市場研究工具全部開放，免登入即可使用；想把結果存進日記時再登入。',
     calculator: '計算工具',
     research: '研究工具',
     use: '使用工具',
   },
   'zh-CN': {
     title: '工具',
-    intro: '公开计算和研究工具。无需账户即可使用；只有保存私人工作时才需要登录。',
+    intro: '计算与市场研究工具全部开放，免登录即可使用；想把结果存进日记时再登录。',
     calculator: '计算工具',
     research: '研究工具',
     use: '使用工具',

@@ -25,7 +25,7 @@ test('email registration keeps the request generic and supports a synthetic rese
     })
   })
   await page.goto('/register')
-  await expect(page.getByRole('heading', { level: 1, name: 'Start your investment diary', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Create a Trade basic account', exact: true })).toBeVisible()
   await page.getByLabel('Email', { exact: true }).fill('synthetic-registration@example.test')
   await page.getByRole('button', { name: 'Send verification email', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('If this email can be registered')

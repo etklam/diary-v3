@@ -84,7 +84,7 @@ test('synthetic browser server dispatches a persisted report once and replays th
 test('AI reports separate the denied, first-run and out-of-quota states', async ({ page, browser }) => {
   const { selectLocale } = await import('../support/e2e')
   const lede =
-    'Private review reports you trigger yourself. Pick a period, check the local data scope, agree once per data recipient, then generate. Nothing is ever generated on its own.'
+    'On-demand review reports built from your own records. Pick a period, check what local data is included, confirm the provider once, and generate — nothing runs in the background without you asking.'
   const admin = await configureSyntheticAi(browser)
   try {
     // Denied: registered, authenticated, never granted.
@@ -97,7 +97,7 @@ test('AI reports separate the denied, first-run and out-of-quota states', async 
     // Wait on the region before asserting absence: an absence assertion that runs
     // before the page settles passes for the wrong reason.
     await expect(page.getByTestId('ai-denied')).toContainText('AI reports are not enabled for your account')
-    await expect(page.getByTestId('ai-denied')).toContainText('ask whoever runs this deployment')
+    await expect(page.getByTestId('ai-denied')).toContainText('Ask your site administrator')
     // The defect this test exists for: a denied account was shown "generate a new
     // one" beside "you do not have access", with no control that could do it.
     await expect(page.getByText('Select a report from the history, or generate a new one.')).toHaveCount(0)

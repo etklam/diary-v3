@@ -1,7 +1,7 @@
 export const priceAlertCopy = {
   en: {
     title: 'Price reminders',
-    intro: 'Keep a price condition beside the decision it may change.',
+    intro: 'Set price or moving-average triggers tied to your trade thesis.',
     scope: 'Latest 100 reminders. Checked every five minutes using a fresh available quote.',
     symbol: 'Symbol',
     type: 'Condition',
@@ -45,7 +45,7 @@ export const priceAlertCopy = {
   },
   'zh-TW': {
     title: '價格提醒',
-    intro: '記下可能改變決策的價格條件。',
+    intro: '設定價格或均線條件，到達關鍵價位時提醒自己檢視持股。',
     scope: '最近 100 筆提醒，每五分鐘以可取得的新報價檢查。',
     symbol: '股票代號',
     type: '條件',
@@ -86,7 +86,7 @@ export const priceAlertCopy = {
   },
   'zh-CN': {
     title: '价格提醒',
-    intro: '记下可能改变决策的价格条件。',
+    intro: '设置价格或均线条件，到达关键价位时提醒自己检视持股。',
     scope: '最近 100 条提醒，每五分钟以可取得的新报价检查。',
     symbol: '股票代码',
     type: '条件',

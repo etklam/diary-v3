@@ -13,7 +13,7 @@ import { deviceTimeZone, formatDay, formatInstantIn } from '../market-display'
 const copy = {
   en: {
     title: 'Diary reminders',
-    hint: 'Return to a decision when it needs your attention.',
+    hint: 'Set follow-up reminders on any entry so open questions do not slip.',
     scope: 'The earliest 100 active reminders, including overdue reminders.',
     empty: 'No active reminders.',
     open: 'Open diary',
@@ -33,11 +33,11 @@ const copy = {
     created: 'Reminder added.',
     invalid: 'Check the diary, message and reminder time. Choose a UTC instant when the clock repeats.',
     noOccurrence: 'That repeat produced no reminder. Choose an earlier start date.',
-    noDiaries: 'A reminder belongs to a diary. Write one first, then set a reminder on it.',
+    noDiaries: 'Write a diary entry first before attaching a reminder.',
   },
   'zh-TW': {
     title: '日記提醒',
-    hint: '在需要的時候，回頭檢視你的決策。',
+    hint: '為日記設定追蹤時間，避免重要問題被遺忘。',
     scope: '顯示最早的 100 筆有效提醒，包括已到期提醒。',
     empty: '目前沒有有效提醒。',
     open: '開啟日記',
@@ -57,11 +57,11 @@ const copy = {
     created: '已新增提醒。',
     invalid: '請檢查日記、訊息及提醒時間；時鐘重複時選擇 UTC 時刻。',
     noOccurrence: '這個重複設定沒有產生提醒，請選擇較早的開始日期。',
-    noDiaries: '提醒會附在日記上。先寫一篇日記，再為它設定提醒。',
+    noDiaries: '請先寫一篇日記，再為它加上提醒。',
   },
   'zh-CN': {
     title: '日记提醒',
-    hint: '在需要的时候，回头检视你的决策。',
+    hint: '为日记设置跟踪时间，避免重要问题被遗忘。',
     scope: '显示最早的 100 条有效提醒，包括已到期提醒。',
     empty: '目前没有有效提醒。',
     open: '打开日记',
@@ -81,7 +81,7 @@ const copy = {
     created: '已新增提醒。',
     invalid: '请检查日记、消息及提醒时间；时钟重复时选择 UTC 时刻。',
     noOccurrence: '这个重复设置没有生成提醒，请选择较早的开始日期。',
-    noDiaries: '提醒会附在日记上。先写一篇日记，再为它设置提醒。',
+    noDiaries: '请先写一篇日记，再为它加上提醒。',
   },
 }
 export default function Alerts() {

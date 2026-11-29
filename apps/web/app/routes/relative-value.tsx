@@ -41,7 +41,7 @@ type HistoryState = { data: ReturnType<typeof alignRelativeRatioHistory>; pendin
 const copy = {
   en: {
     title: 'Relative value',
-    intro: 'Compare two quoted prices with an explicit ratio, editable scenarios and common-date history.',
+    intro: 'Compare two prices as a ratio, model target scenarios, and check historical closes.',
     primary: 'Primary',
     comparison: 'Comparison',
     symbol: 'Symbol',
@@ -106,7 +106,7 @@ const copy = {
   },
   'zh-TW': {
     title: '相對價值',
-    intro: '以明確比率比較兩個報價，並提供可編輯情境及共同日期歷史。',
+    intro: '用價格比率對比兩檔標的，搭配可調情境表與共同交易日歷史走勢。',
     primary: '主要標的',
     comparison: '比較標的',
     symbol: '代號',
@@ -145,8 +145,8 @@ const copy = {
     history: '共同日期比率歷史',
     range: '歷史範圍',
     date: '日期',
-    primaryClose: '主要收市價',
-    comparisonClose: '比較收市價',
+    primaryClose: '主要收盤價',
+    comparisonClose: '比較收盤價',
     chart: '比率圖',
     table: '歷史資料',
     noHistory: '此範圍沒有共同且有效的日期。',
@@ -171,7 +171,7 @@ const copy = {
   },
   'zh-CN': {
     title: '相对价值',
-    intro: '用明确比率比较两个报价，并提供可编辑情景及共同日期历史。',
+    intro: '用价格比率对比两只标的，搭配可调情景表与共同交易日历史走势。',
     primary: '主要标的',
     comparison: '比较标的',
     symbol: '代码',

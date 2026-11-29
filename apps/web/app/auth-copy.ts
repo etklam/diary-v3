@@ -9,37 +9,36 @@
  */
 export const authAsideCopy = {
   en: {
-    title: 'A decision stays readable through three steps',
+    title: 'Three steps, one record',
     points: [
-      ['Record', 'Write the original thesis, observation and uncertainty while the decision is fresh.'],
-      ['Connect evidence', 'Keep research and transactions close to the decision they explain.'],
-      ['Review', 'Return later, compare the outcome with the original reasoning, and record what changed.'],
+      ['Log the call', 'Note your thesis, levels, and risks while the reasoning is fresh.'],
+      ['Attach the data', 'Keep trades, research notes, and filings beside the entry they belong to.'],
+      ['Review the outcome', 'Compare what happened with what you expected before hindsight takes over.'],
     ],
-    signIn: 'Pick up the record where you left it. Everything you wrote stays as you wrote it.',
-    register:
-      'A diary for investment decisions: record the reasoning, keep the evidence beside it, and review it later.',
-    recovery: 'Account recovery restores access to the record. Nothing you wrote changes.',
+    signIn: 'Pick up right where you left off. Your past entries stay untouched.',
+    register: 'A straightforward trading journal: log the thesis, link trades and research, and review later.',
+    recovery: 'Resetting your password only restores access. Your records stay intact.',
   },
   'zh-TW': {
-    title: '一個決策透過三步保持可讀',
+    title: '三步驟記清一筆決策',
     points: [
-      ['記錄', '在決策仍然清晰時，寫下原本的論點、觀察和不確定之處。'],
-      ['連結證據', '把研究和交易放在能解釋它們的決策旁邊。'],
-      ['複盤', '之後回看，把結果與原本的思路比較，並記下甚麼改變了。'],
+      ['記下判斷', '下單前後趁記憶清楚，寫下核心論點、價位和風險。'],
+      ['綁定資料', '把成交紀錄、研究筆記和公告證據留在同一筆脈絡裡。'],
+      ['事後複盤', '對照實際結果與當初預期，不讓事後諸葛改寫記憶。'],
     ],
-    signIn: '回到上次停下的地方，你寫過的內容都會保持原樣。',
-    register: '一本投資決策日記：記下理由，把證據放在旁邊，日後再回來複盤。',
-    recovery: '帳戶復原只會恢復存取權限，不會改動你寫過的內容。',
+    signIn: '接著上次的紀錄繼續寫，過去寫下的內容都原封不動。',
+    register: '給交易者用的決策日記：記下理由、綁定交易與研究，到期回來複盤。',
+    recovery: '重設密碼只會恢復登入權限，不會影響任何既有紀錄。',
   },
   'zh-CN': {
-    title: '一个决策通过三步保持可读',
+    title: '三步记清一笔决策',
     points: [
-      ['记录', '在决策仍然清晰时，写下原本的论点、观察和不确定之处。'],
-      ['连接证据', '把研究和交易放在能解释它们的决策旁边。'],
-      ['复盘', '之后回看，把结果与原本的思路比较，并记下什么改变了。'],
+      ['记下判断', '下单前后趁记忆清楚，写下核心论点、价位和风险。'],
+      ['绑定资料', '把成交记录、研究笔记和公告证据留在同一条脉络里。'],
+      ['事后复盘', '对照实际结果与当初预期，不让马后炮改写记忆。'],
     ],
-    signIn: '回到上次停下的地方，你写过的内容都会保持原样。',
-    register: '一本投资决策日记：记下理由，把证据放在旁边，日后再回来复盘。',
-    recovery: '账户恢复只会恢复访问权限，不会改动你写过的内容。',
+    signIn: '接着上次的记录继续写，过去写下的内容都原封不动。',
+    register: '给交易者用的决策日记：记下理由、绑定交易与研究，到期回来复盘。',
+    recovery: '重置密码只会恢复登录权限，不会影响任何既有记录。',
   },
 } as const

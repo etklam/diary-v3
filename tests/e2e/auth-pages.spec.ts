@@ -123,9 +123,9 @@ test('a fresh direct load renders the public shell with its stylesheet at every 
 test('the authentication pages compose in every locale, light and dark', async ({ page }) => {
   await capabilities(page, true)
   for (const [locale, heading] of [
-    ['zh-TW', '回到你的日記'],
-    ['zh-CN', '回到你的日记'],
-    ['en', 'Return to your diary'],
+    ['zh-TW', '登入 Trade basic'],
+    ['zh-CN', '登录 Trade basic'],
+    ['en', 'Sign in to Trade basic'],
   ] as const) {
     await page.goto('/login')
     await selectLocale(page, locale)

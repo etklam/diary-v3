@@ -3,7 +3,7 @@ type AiLocale = 'zh-TW' | 'zh-CN' | 'en'
 export const aiCopy = {
   en: {
     title: 'AI reports',
-    lede: 'Private review reports you trigger yourself. Pick a period, check the local data scope, agree once per data recipient, then generate. Nothing is ever generated on its own.',
+    lede: 'On-demand review reports built from your own records. Pick a period, check what local data is included, confirm the provider once, and generate — nothing runs in the background without you asking.',
     sectionGenerate: 'Generate a report',
     weekly: 'Weekly',
     monthly: 'Monthly',
@@ -57,13 +57,11 @@ export const aiCopy = {
     historyEmpty: 'No reports yet. Generate the first one above.',
     loadMore: 'Load more',
     deniedTitle: 'AI reports are not enabled for your account',
-    deniedBody:
-      'Access is granted per account and yours does not have a grant, so there is nothing here to generate or read.',
-    deniedNext:
-      'An administrator grants access in the AI administration pages. There is no way to request it from here — ask whoever runs this deployment.',
+    deniedBody: 'AI reports are enabled per account, and your account does not have access yet.',
+    deniedNext: 'Ask your site administrator to enable AI report access for your account.',
     firstRunTitle: 'No reports yet',
     firstRunBody:
-      'Three things happen before a report exists: pick the period you want reviewed, check what local data that period covers, and agree once to the data recipient. Then generate.',
+      'Pick a period, preview what local data it covers, confirm the data recipient once, and click Generate.',
     firstRunAction: 'Pick a period',
     quotaLine: 'Remaining quota this month: {n} of {total}',
     gateDisabled: 'AI reports are paused for the whole site right now.',
@@ -116,7 +114,7 @@ export const aiCopy = {
   },
   'zh-TW': {
     title: 'AI 報告',
-    lede: '由你自己手動觸發的私人檢討報告。選擇期間、檢查本地資料範圍、對資料接收方同意一次，再按生成；不會有任何自動生成。',
+    lede: '依你的實際紀錄手動生成的檢討報告。先選週期、確認資料範圍並同意接收方再執行，系統不會擅自生成。',
     sectionGenerate: '生成報告',
     weekly: '週報',
     monthly: '月報',
@@ -165,11 +163,10 @@ export const aiCopy = {
     historyEmpty: '還沒有報告。從上方生成第一份。',
     loadMore: '載入更多',
     deniedTitle: '你的帳戶尚未開通 AI 報告',
-    deniedBody: 'AI 報告按帳戶授權，你的帳戶尚未獲得授權，因此這裡沒有可以生成或閱讀的內容。',
-    deniedNext: '授權由管理員在 AI 管理頁面開通。這裡無法自行申請，請聯絡此部署的管理員。',
+    deniedBody: 'AI 報告採個別帳戶開通，目前你的帳戶尚未啟用。',
+    deniedNext: '請聯絡管理員為你的帳戶開通 AI 報告權限。',
     firstRunTitle: '還沒有報告',
-    firstRunBody:
-      '報告生成前有三件事：選擇要檢討的期間、檢查該期間涵蓋的本地資料，並對資料接收方同意一次，然後才生成。',
+    firstRunBody: '先選好週期、檢查涵蓋的本地資料並同意資料接收方，接著就能生成第一份報告。',
     firstRunAction: '選擇期間',
     quotaLine: '本月剩餘額度：{n} / {total}',
     gateDisabled: 'AI 報告功能目前全站暫停。',
@@ -220,7 +217,7 @@ export const aiCopy = {
   },
   'zh-CN': {
     title: 'AI 报告',
-    lede: '由你自己手动触发的私人检讨报告。选择期间、检查本地数据范围、对数据接收方同意一次，再点击生成；不会有任何自动生成。',
+    lede: '按你的实际记录手动生成的检讨报告。先选周期、确认数据范围并同意接收方再执行，系统不会擅自生成。',
     sectionGenerate: '生成报告',
     weekly: '周报',
     monthly: '月报',
@@ -269,11 +266,10 @@ export const aiCopy = {
     historyEmpty: '还没有报告。从上方生成第一份。',
     loadMore: '加载更多',
     deniedTitle: '你的账户尚未开通 AI 报告',
-    deniedBody: 'AI 报告按账户授权，你的账户尚未获得授权，因此这里没有可以生成或阅读的内容。',
-    deniedNext: '授权由管理员在 AI 管理页面开通。这里无法自行申请，请联系此部署的管理员。',
+    deniedBody: 'AI 报告按账户单独开通，目前你的账户尚未启用。',
+    deniedNext: '请联系管理员为你的账户开通 AI 报告权限。',
     firstRunTitle: '还没有报告',
-    firstRunBody:
-      '报告生成前有三件事：选择要检讨的期间、检查该期间涵盖的本地数据，并对数据接收方同意一次，然后才生成。',
+    firstRunBody: '先选好周期、检查涵盖的本地数据并同意数据接收方，接着就能生成第一份报告。',
     firstRunAction: '选择期间',
     quotaLine: '本月剩余额度：{n} / {total}',
     gateDisabled: 'AI 报告功能目前全站暂停。',

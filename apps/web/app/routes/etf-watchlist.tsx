@@ -10,7 +10,7 @@ import { formatAmount } from '../market-display'
 const copy = {
   en: {
     title: 'ETF watchlist',
-    intro: 'Follow ETFs from the shared catalog. Monthly closing prices are separate from live research quotes.',
+    intro: 'Track ETFs from the shared catalog. Monthly closes are listed separately from live quotes.',
     symbol: 'ETF symbol',
     add: 'Add ETF',
     remove: 'Remove',
@@ -27,7 +27,7 @@ const copy = {
   },
   'zh-TW': {
     title: 'ETF 關注清單',
-    intro: '從共用目錄關注 ETF。月線收市價與即時研究報價分開顯示。',
+    intro: '從共用目錄追蹤 ETF；月線收盤價與即時研究報價分開顯示。',
     symbol: 'ETF 代號',
     add: '加入 ETF',
     remove: '移除',
@@ -35,7 +35,7 @@ const copy = {
     empty: '尚未關注 ETF。',
     listTitle: '已關注 ETF',
     emptyAction: '加入第一個 ETF',
-    price: '最新月線收市價',
+    price: '最新月線收盤價',
     unknown: '無資料',
     refresh: '重新整理清單',
     invalid: '請輸入 1–20 字元的 ETF 代號。',
@@ -44,7 +44,7 @@ const copy = {
   },
   'zh-CN': {
     title: 'ETF 关注清单',
-    intro: '从共用目录关注 ETF。月线收盘价与即时研究报价分开显示。',
+    intro: '从共用目录追踪 ETF；月线收盘价与即时研究报价分开显示。',
     symbol: 'ETF 代码',
     add: '加入 ETF',
     remove: '移除',

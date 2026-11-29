@@ -39,7 +39,7 @@ const copy = {
   en: {
     title: 'Market rotation',
     intro:
-      'Read the latest available relative-strength snapshot by scope. The monitor shows the observation date and keeps unavailable values explicit.',
+      'Check sector, index, and core-asset relative strength. Dates are shown explicitly, and missing values stay blank.',
     scope: 'Rank scope',
     sectors: 'Sectors',
     indexes: 'Indexes',
@@ -132,7 +132,7 @@ const copy = {
   },
   'zh-TW': {
     title: '市場輪動',
-    intro: '按範圍閱讀最新的市場相對強弱快照。頁面清楚顯示觀察日期，缺少的數值會保留為無資料。',
+    intro: '按板塊、指數與核心資產查看最新相對強弱快照；資料日期明確標示，缺漏數值保留為無資料。',
     scope: '排名範圍',
     sectors: '板塊',
     indexes: '指數',
@@ -225,7 +225,7 @@ const copy = {
   },
   'zh-CN': {
     title: '市场轮动',
-    intro: '按范围阅读最新的市场相对强弱快照。页面清楚显示观察日期，缺少的数值会保留为无数据。',
+    intro: '按板块、指数与核心资产查看最新相对强弱快照；数据日期明确标示，缺漏数值保留为无数据。',
     scope: '排名范围',
     sectors: '板块',
     indexes: '指数',

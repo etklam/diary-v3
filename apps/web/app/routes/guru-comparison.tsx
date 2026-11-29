@@ -18,7 +18,7 @@ type DirectoryData = ReturnType<typeof guruDirectoryResponseSchema.parse>['data'
 const copy = {
   'zh-TW': {
     title: '比較投資大師',
-    intro: '對照不同大師同一申報季度的投資組合、持倉交集與相反動作。',
+    intro: '同一季度並排對照幾位管理人的投資組合、共同持股與相反操作。',
     search: '搜尋大師或基金',
     add: '加入比較',
     remove: '移除',
@@ -70,7 +70,7 @@ const copy = {
   },
   'zh-CN': {
     title: '比较投资大师',
-    intro: '对照不同大师同一申报季度的投资组合、持仓交集与相反动作。',
+    intro: '同一季度并排对照几位管理人的投资组合、共同持股与相反操作。',
     search: '搜索大师或基金',
     add: '加入比较',
     remove: '移除',
@@ -122,7 +122,7 @@ const copy = {
   },
   en: {
     title: 'Compare investors',
-    intro: 'Compare reported portfolios, shared holdings, and opposing actions for one filing quarter.',
+    intro: 'Compare 13F portfolios, shared positions, and opposing moves side by side for one quarter.',
     search: 'Search Guru or fund',
     add: 'Add to comparison',
     remove: 'Remove',

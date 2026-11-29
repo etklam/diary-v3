@@ -22,9 +22,9 @@ export const TOOLS: readonly ToolEntry[] = [
     category: 'calculator',
     name: { en: 'Position sizing', 'zh-TW': '部位計算', 'zh-CN': '仓位计算' },
     purpose: {
-      en: 'Split a planned position into whole-share batches with reserved cash.',
-      'zh-TW': '把預計部位分成整股批次，並先保留現金。',
-      'zh-CN': '把预计部位分成整股批次，并先保留现金。',
+      en: 'Split a planned buy into whole-share tranches and set cash aside.',
+      'zh-TW': '把預計買入的部位拆成整股分批，並保留備用現金。',
+      'zh-CN': '把计划买入的仓位拆成整股分批，并预留现金。',
     },
   },
   {
@@ -33,9 +33,9 @@ export const TOOLS: readonly ToolEntry[] = [
     category: 'calculator',
     name: { en: 'Financial freedom', 'zh-TW': '財務自由', 'zh-CN': '财务自由' },
     purpose: {
-      en: 'Estimate the target amount and the years it still takes.',
-      'zh-TW': '估算目標金額，以及還需要的年數。',
-      'zh-CN': '估算目标金额，以及还需要的年数。',
+      en: 'Estimate your target portfolio size and how many years it takes.',
+      'zh-TW': '試算目標資產規模，以及達成所需的年數。',
+      'zh-CN': '试算目标资产规模，以及达成所需的年数。',
     },
   },
   {
@@ -44,9 +44,9 @@ export const TOOLS: readonly ToolEntry[] = [
     category: 'research',
     name: { en: 'Relative value', 'zh-TW': '相對價值', 'zh-CN': '相对价值' },
     purpose: {
-      en: 'Compare two prices with an explicit ratio, scenarios and history.',
-      'zh-TW': '以明確比率比較兩個價格，附情境與歷史。',
-      'zh-CN': '以明确比率比较两个价格，附情景与历史。',
+      en: 'Track the price ratio between two tickers across scenarios and history.',
+      'zh-TW': '用價格比率對比兩檔標的，查看情境推算與歷史走勢。',
+      'zh-CN': '用价格比率对比两只标的，查看情景推算与历史走势。',
     },
   },
   {
@@ -55,9 +55,9 @@ export const TOOLS: readonly ToolEntry[] = [
     category: 'research',
     name: { en: 'Seasonality', 'zh-TW': '季節性', 'zh-CN': '季节性' },
     purpose: {
-      en: 'S&P 500 monthly average returns, a fixed reference since 1950.',
-      'zh-TW': 'S&P 500 月度平均回報，1950 年起的固定參考。',
-      'zh-CN': 'S&P 500 月度平均回报，1950 年起的固定参考。',
+      en: 'S&P 500 monthly average returns since 1950.',
+      'zh-TW': 'S&P 500 自 1950 年以來的各月平均報酬參考。',
+      'zh-CN': 'S&P 500 自 1950 年以来的各月平均回报参考。',
     },
   },
   {
@@ -66,9 +66,9 @@ export const TOOLS: readonly ToolEntry[] = [
     category: 'research',
     name: { en: 'ETF research', 'zh-TW': 'ETF 研究', 'zh-CN': 'ETF 研究' },
     purpose: {
-      en: 'Read risk, fund details and relative returns with their data dates.',
-      'zh-TW': '連同資料日期閱讀風險、基金資料及相對回報。',
-      'zh-CN': '连同数据日期阅读风险、基金资料及相对回报。',
+      en: 'Check ETF volatility, drawdown, fundamentals, and relative return.',
+      'zh-TW': '查看 ETF 的波動、回撤、基本資料與相對基準表現。',
+      'zh-CN': '查看 ETF 的波动、回撤、基本资料与相对基准表现。',
     },
   },
   {
@@ -77,9 +77,9 @@ export const TOOLS: readonly ToolEntry[] = [
     category: 'research',
     name: { en: 'Market rotation', 'zh-TW': '市場輪動', 'zh-CN': '市场轮动' },
     purpose: {
-      en: 'Read the latest market relative-strength snapshot by scope.',
-      'zh-TW': '按範圍閱讀最新的市場相對強弱快照。',
-      'zh-CN': '按范围阅读最新的市场相对强弱快照。',
+      en: 'See sector, index, and asset-class relative strength at a glance.',
+      'zh-TW': '查看各板塊、指數與核心資產的相對強弱排名。',
+      'zh-CN': '查看各板块、指数与核心资产的相对强弱排名。',
     },
   },
   {
@@ -88,9 +88,9 @@ export const TOOLS: readonly ToolEntry[] = [
     category: 'research',
     name: { en: 'SEC filings', 'zh-TW': 'SEC 申報', 'zh-CN': 'SEC 申报' },
     purpose: {
-      en: 'Search companies and read or download their SEC filings.',
-      'zh-TW': '搜尋公司，閱讀或下載其 SEC 申報文件。',
-      'zh-CN': '搜寻公司，阅读或下载其 SEC 申报文件。',
+      en: 'Look up companies and read or download SEC EDGAR filings.',
+      'zh-TW': '搜尋美股公司，瀏覽或下載 SEC 官方申報文件。',
+      'zh-CN': '搜索美股公司，浏览或下载 SEC 官方申报文件。',
     },
   },
 ] as const

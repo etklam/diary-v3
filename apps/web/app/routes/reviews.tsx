@@ -40,7 +40,7 @@ export function accountDayDiff(instant: string, now: Date, timezone: string): nu
 export const copy = {
   en: {
     title: 'Review queue',
-    hint: 'Return to earlier decisions and compare them with what you know now.',
+    hint: 'Check past calls against how things actually played out.',
     overdue: 'Overdue',
     today: 'Today',
     upcoming: 'Upcoming',
@@ -78,8 +78,8 @@ export const copy = {
     reviewThesis: 'Review thesis',
   },
   'zh-TW': {
-    title: '複盤隊列',
-    hint: '回看過往決策，對照目前掌握的資料。',
+    title: '複盤清單',
+    hint: '把先前的判斷拿出來，對照現在的結果重新檢視。',
     overdue: '逾期',
     today: '今天',
     upcoming: '即將到期',
@@ -117,8 +117,8 @@ export const copy = {
     reviewThesis: '複盤論點',
   },
   'zh-CN': {
-    title: '复盘队列',
-    hint: '回看过往决策，对照目前掌握的资料。',
+    title: '复盘列表',
+    hint: '把先前的判断拿出来，对照现在的结果重新检视。',
     overdue: '逾期',
     today: '今天',
     upcoming: '即将到期',
@@ -166,13 +166,13 @@ const bucketCopy = {
   'zh-TW': {
     emptyUnscheduled: '目前沒有未排程項目。',
     emptyCompleted: '尚無已完成的複盤。',
-    updating: '正在更新複盤隊列…',
+    updating: '正在更新複盤清單…',
     corrected: '這個分桶的內容已變更，已顯示最後一頁。',
   },
   'zh-CN': {
     emptyUnscheduled: '目前没有未排程项目。',
     emptyCompleted: '尚无已完成的复盘。',
-    updating: '正在更新复盘队列…',
+    updating: '正在更新复盘列表…',
     corrected: '这个分桶的内容已变更，已显示最后一页。',
   },
 } as const

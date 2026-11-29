@@ -84,7 +84,9 @@ test('new users can capture, save, refind and review a first workspace record', 
   await page.goto('/')
   await expect(page.getByTestId('overview-first-use')).toHaveCount(0)
   await expect(page.getByTestId('overview-recent-item')).toContainText('A first judgment to revisit')
-  await expect(page.getByTestId('overview-single-record-prompt')).toContainText('Keep this record easy to revisit.')
+  await expect(page.getByTestId('overview-single-record-prompt')).toContainText(
+    'Schedule a review date so you actually come back to this call.',
+  )
   await page
     .getByTestId('overview-recent-item')
     .getByRole('link', { name: 'A first judgment to revisit', exact: true })

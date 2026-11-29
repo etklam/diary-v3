@@ -91,14 +91,14 @@ export function shouldRevalidate() {
 
 export const meta: MetaFunction<typeof loader> = ({ loaderData: loaded }) => [
   { title: 'Articles — Trade basic' },
-  { name: 'description', content: 'Published investment research and decision notes.' },
+  { name: 'description', content: 'Market research notes and trading write-ups.' },
   ...(loaded?.origin ? [{ tagName: 'link' as const, rel: 'canonical', href: `${loaded.origin}/articles` }] : []),
 ]
 
 const copy = {
   en: {
     title: 'Articles',
-    intro: 'Published research and decision notes, kept readable and traceable.',
+    intro: 'Published research notes and trading write-ups.',
     search: 'Search',
     searchHint:
       'Search published titles and excerpts. Use quotes for a phrase, + to require a term, and - to exclude one.',
@@ -126,7 +126,7 @@ const copy = {
   },
   'zh-TW': {
     title: '文章',
-    intro: '已發布的研究與決策記錄，保留可讀性與脈絡。',
+    intro: '公開發布的市場研究與交易筆記。',
     search: '搜尋',
     searchHint: '搜尋已發布文章的標題與摘要。可用引號搜尋詞組、用 + 要求必須符合的詞、用 - 排除詞。',
     category: '分類',
@@ -153,7 +153,7 @@ const copy = {
   },
   'zh-CN': {
     title: '文章',
-    intro: '已发布的研究与决策记录，保留可读性与脉络。',
+    intro: '公开发布的市场研究与交易笔记。',
     search: '搜索',
     searchHint: '搜索已发布文章的标题与摘要。可用引号搜索词组、用 + 要求必须匹配的词、用 - 排除词。',
     category: '分类',

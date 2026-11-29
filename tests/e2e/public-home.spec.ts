@@ -7,7 +7,7 @@ import { TOOLS } from '../../apps/web/app/tool-shell'
 // the hero preview showed a single note rather than the chronology the public
 // content brief contracted for. See docs/design/CHANGELOG.md, 2026-10-06.
 
-const headline = /Keep investment decisions traceable|讓投資決策保持可追溯|让投资决策保持可追溯/
+const headline = /Write down why you took the trade\.|寫下當下為什麼做這筆交易。|写下当下为什么做这笔交易。/
 
 test('the landing page ranks the diary above the tools', async ({ page }) => {
   await page.goto('/')
@@ -53,8 +53,8 @@ test('the hero preview shows one decision posted three times in order', async ({
   expect(new Set(dates).size).toBe(3)
 
   // Original reasoning first, review last — the product's reading order.
-  await expect(postings.nth(0).locator('.home-trace-label')).toHaveText('Original reasoning')
-  await expect(postings.nth(1).locator('.home-trace-label')).toHaveText('Later evidence')
+  await expect(postings.nth(0).locator('.home-trace-label')).toHaveText('Initial call')
+  await expect(postings.nth(1).locator('.home-trace-label')).toHaveText('Follow-up')
   await expect(postings.nth(2).locator('.home-trace-label')).toHaveText('Review')
 
   // The quote closes the record: the price rose while the thesis failed.
@@ -97,9 +97,9 @@ test('the landing page keeps the structural hierarchy rule', async ({ page }) =>
 test('the landing page reads in three locales', async ({ page }) => {
   await page.goto('/')
   for (const [locale, title] of [
-    ['en', 'Keep investment decisions traceable.'],
-    ['zh-TW', '讓投資決策保持可追溯。'],
-    ['zh-CN', '让投资决策保持可追溯。'],
+    ['en', 'Write down why you took the trade.'],
+    ['zh-TW', '寫下當下為什麼做這筆交易。'],
+    ['zh-CN', '写下当下为什么做这笔交易。'],
   ] as const) {
     await selectLocale(page, locale)
     await expect(page.locator('html')).toHaveAttribute('lang', locale)

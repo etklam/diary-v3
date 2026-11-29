@@ -1,7 +1,7 @@
 export const watchlistCopy = {
   en: {
     title: 'Watchlist',
-    hint: 'Keep companies close while you develop your investment view.',
+    hint: 'Keep companies you are tracking in one place.',
     holdings: 'View holdings',
     counts: '{total} tracked · {researched} with research · {unresearched} not yet researched',
     addTitle: 'Quick add',
@@ -34,7 +34,7 @@ export const watchlistCopy = {
     remove: 'Remove',
     undo: 'Undo remove',
     refresh: 'Refresh watchlist',
-    empty: 'No companies match this view. Add a symbol to start your research.',
+    empty: 'No companies match this filter. Add a ticker to start.',
     saved: 'Watchlist updated.',
     removed: 'Removed from your watchlist.',
     restored: 'Restored to your watchlist.',
@@ -46,7 +46,7 @@ export const watchlistCopy = {
   },
   'zh-TW': {
     title: '關注清單',
-    hint: '追蹤公司，逐步建立你的投資判斷。',
+    hint: '把追蹤中的公司集中放在這裡。',
     holdings: '查看持倉',
     counts: '追蹤 {total} 間 · {researched} 間有研究記錄 · {unresearched} 間尚未研究',
     addTitle: '快速加入關注標的',
@@ -79,7 +79,7 @@ export const watchlistCopy = {
     remove: '移除',
     undo: '復原移除',
     refresh: '重新整理關注清單',
-    empty: '沒有符合目前檢視的公司。加入股票代號，開始研究。',
+    empty: '沒有符合篩選的公司，先加入股票代號開始追蹤。',
     saved: '已更新關注清單。',
     removed: '已從關注清單移除。',
     restored: '已復原至關注清單。',
@@ -91,7 +91,7 @@ export const watchlistCopy = {
   },
   'zh-CN': {
     title: '关注清单',
-    hint: '追踪公司，逐步建立你的投资判断。',
+    hint: '把追踪中的公司集中放在这里。',
     holdings: '查看持仓',
     counts: '追踪 {total} 间 · {researched} 间有研究记录 · {unresearched} 间尚未研究',
     addTitle: '快速加入关注标的',
@@ -124,7 +124,7 @@ export const watchlistCopy = {
     remove: '移除',
     undo: '恢复移除',
     refresh: '刷新关注清单',
-    empty: '没有符合当前视图的公司。加入股票代码，开始研究。',
+    empty: '没有符合筛选的公司，先加入股票代码开始追踪。',
     saved: '已更新关注清单。',
     removed: '已从关注清单移除。',
     restored: '已恢复到关注清单。',

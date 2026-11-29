@@ -6,7 +6,7 @@ export const meta: MetaFunction = () => [
   { title: 'About Trade basic' },
   {
     name: 'description',
-    content: 'A Diary-first workbench for recording investment decisions, research, transactions and review.',
+    content: 'A trading journal that ties your thesis, research, trades, and post-trade reviews together.',
   },
 ]
 
@@ -14,38 +14,38 @@ const copy = {
   en: {
     title: 'About Trade basic',
     intro:
-      'A Diary-first workbench for keeping an investment decision readable from its first observation to its later review.',
+      'A trading journal built around one idea: your entry reasoning should still be there when it is time to review.',
     purpose:
-      'The Diary is the starting point. It keeps the original reasoning, research evidence, transactions, reminders and later review in one decision context.',
-    who: 'Who uses the workbench',
+      'Every entry ties together your thesis, research evidence, executed trades, reminders, and follow-up review.',
+    who: 'Who it is for',
     whoText:
-      'It is for people who want to record investment decisions while they are forming, then return to the record instead of relying on memory alone.',
-    distinction: 'Research and reflection have different jobs',
+      'Traders and investors who want an honest record of why they acted, instead of reconstructing it from memory months later.',
+    distinction: 'Research vs. review',
     distinctionText:
-      'Research captures evidence about a company, market or event. Reflection comes later: it compares what happened with the original reasoning and records what changed.',
+      'Research holds facts about a company or market. Review happens later — checking what actually played out against your original call and noting what to adjust.',
     start: 'Read the guide',
-    register: 'Create an account',
+    register: 'Create account',
   },
   'zh-TW': {
     title: '關於 Trade basic',
-    intro: '以日記為核心的工作台，讓投資決策從最初觀察一直保持可讀，直到之後複盤。',
-    purpose: '日記是起點，把原本的思路、研究證據、交易、提醒和稍後的複盤放在同一個決策脈絡中。',
-    who: '誰會使用這個工作台',
-    whoText: '適合想在投資決策形成時先記錄，之後回到原本記錄，而不是只依賴記憶的人。',
-    distinction: '研究與反思各有不同工作',
-    distinctionText: '研究保存有關公司、市場或事件的證據。反思在之後發生：把結果與原本的思路比較，並記下甚麼改變了。',
-    start: '閱讀使用說明',
+    intro: '一個圍繞交易日記打造的工具，讓當初下單的理由，在幾個月後複盤時依然清清楚楚。',
+    purpose: '以日記為中心，把投資論點、研究證據、成交紀錄、提醒和事後複盤串在一起。',
+    who: '適合誰用',
+    whoText: '適合不想靠模糊記憶複盤、希望留下真實決策軌跡的交易者與投資人。',
+    distinction: '研究和複盤分開處理',
+    distinctionText: '研究記的是公司與市場的客觀資料；複盤是事後回來核對結果與當初預期，記下下次該改的地方。',
+    start: '看使用說明',
     register: '建立帳戶',
   },
   'zh-CN': {
     title: '关于 Trade basic',
-    intro: '以日记为核心的工作台，让投资决策从最初观察一直保持可读，直到之后复盘。',
-    purpose: '日记是起点，把原本的思路、研究证据、交易、提醒和稍后的复盘放在同一个决策脉络中。',
-    who: '谁会使用这个工作台',
-    whoText: '适合想在投资决策形成时先记录，之后回到原本记录，而不是只依赖记忆的人。',
-    distinction: '研究与反思各有不同工作',
-    distinctionText: '研究保存有关公司、市场或事件的证据。反思在之后发生：把结果与原本的思路比较，并记下什么改变了。',
-    start: '阅读使用说明',
+    intro: '一个围绕交易日记打造的工具，让当初下单的理由，在几个月后复盘时依然清清楚楚。',
+    purpose: '以日记为中心，把投资论点、研究证据、成交记录、提醒和事后复盘串在一起。',
+    who: '适合谁用',
+    whoText: '适合不想靠模糊记忆复盘、希望留下真实决策轨迹的交易者与投资人。',
+    distinction: '研究和复盘分开处理',
+    distinctionText: '研究记的是公司与市场的客观资料；复盘是事后回来核对结果与当初预期，记下下次该改的地方。',
+    start: '看使用说明',
     register: '创建账户',
   },
 } as const

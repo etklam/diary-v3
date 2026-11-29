@@ -20,8 +20,7 @@ const copy = {
   en: {
     kicker: 'Official SEC EDGAR documents',
     title: 'SEC filings',
-    subtitle:
-      'Search official submissions, inspect the document index, and download source files or bounded ZIP packages.',
+    subtitle: 'Search EDGAR filings, inspect document indexes, and download source files or ZIP bundles.',
     search: 'Company, ticker, or CIK',
     searchAction: 'Search SEC',
     results: 'Company matches',
@@ -79,7 +78,7 @@ const copy = {
   'zh-TW': {
     kicker: 'SEC EDGAR 官方文件',
     title: 'SEC 申報',
-    subtitle: '搜尋官方申報、查看文件索引，下載原始檔案或受限 ZIP 套件。',
+    subtitle: '搜尋 EDGAR 官方申報、查看文件目錄，並下載原始檔案或 ZIP 壓縮檔。',
     search: '公司、代號或 CIK',
     searchAction: '搜尋 SEC',
     results: '公司結果',
@@ -104,7 +103,7 @@ const copy = {
     select: '選取',
     open: '查看申報',
     original: 'SEC 原始檔案',
-    capture: '捕捉讀法',
+    capture: '存進筆記',
     selectedCount: '項申報已選取',
     batchMode: '批次模式',
     primaryDocuments: '主要文件',
@@ -137,7 +136,7 @@ const copy = {
   'zh-CN': {
     kicker: 'SEC EDGAR 官方文件',
     title: 'SEC 申报',
-    subtitle: '搜索官方申报、查看文件索引，下载原始文件或受限 ZIP 包。',
+    subtitle: '搜索 EDGAR 官方申报、查看文件目录，并下载原始文件或 ZIP 压缩包。',
     search: '公司、代码或 CIK',
     searchAction: '搜索 SEC',
     results: '公司结果',
@@ -162,7 +161,7 @@ const copy = {
     select: '选择',
     open: '查看申报',
     original: 'SEC 原始文件',
-    capture: '捕捉读法',
+    capture: '存进笔记',
     selectedCount: '项申报已选择',
     batchMode: '批量模式',
     primaryDocuments: '主要文件',

@@ -290,7 +290,7 @@ const guideNotes: Record<'en' | 'zh-TW' | 'zh-CN', MetricGuide[]> = {
 const copy = {
   en: {
     title: 'ETF research',
-    intro: 'Read risk, fund details and relative returns together, with their data dates.',
+    intro: 'Check price risk, fund details, and relative performance alongside data dates.',
     symbol: 'ETF symbol',
     benchmark: 'Compare with',
     period: 'Period',
@@ -338,7 +338,7 @@ const copy = {
   },
   'zh-TW': {
     title: 'ETF 研究',
-    intro: '連同資料日期，閱讀風險、基金資料及相對回報。',
+    intro: '對照資料日期查看價格風險、基金基本資料與相對基準表現。',
     symbol: 'ETF 代號',
     benchmark: '比較基準',
     period: '期間',
@@ -357,7 +357,7 @@ const copy = {
     fetched: '取得時間',
     source: '來源',
     method:
-      '風險採用每日收市價：樣本波動率以 252 個交易日年化，回撤使用 252 筆觀察，成交量與之前 20 筆平均比較。回報採用共同交易日期；相對回報為百分點差額。',
+      '風險採用每日收盤價：樣本波動率以 252 個交易日年化，回撤使用 252 筆觀察，成交量與之前 20 筆平均比較。回報採用共同交易日期；相對回報為百分點差額。',
     guide: '指標定義、解讀及限制',
     definition: '定義',
     interpretation: '如何解讀',
@@ -386,7 +386,7 @@ const copy = {
   },
   'zh-CN': {
     title: 'ETF 研究',
-    intro: '连同数据日期，阅读风险、基金资料及相对回报。',
+    intro: '对照数据日期查看价格风险、基金基本资料与相对基准表现。',
     symbol: 'ETF 代码',
     benchmark: '比较基准',
     period: '期间',

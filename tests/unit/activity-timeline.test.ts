@@ -112,9 +112,9 @@ describe('command palette matching', () => {
   })
 
   it('matches a contained run of CJK characters', () => {
-    expect(matchScore('複盤隊列', '複盤')).toBe(0)
-    expect(matchScore('複盤隊列', '隊列')).toBe(2)
-    expect(matchScore('複盤隊列', '持倉')).toBeNull()
+    expect(matchScore('複盤清單', '複盤')).toBe(0)
+    expect(matchScore('複盤清單', '清單')).toBe(2)
+    expect(matchScore('複盤清單', '持倉')).toBeNull()
   })
 
   it('treats an empty query as a match so the list has a resting state', () => {

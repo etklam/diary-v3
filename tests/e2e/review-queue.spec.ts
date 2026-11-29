@@ -120,8 +120,8 @@ for (const width of [1440, 390])
     await page.getByRole('button', { name: 'Try again', exact: true }).click()
     await expect(page.getByTestId('review-queue-item')).toHaveCount(3)
     for (const [locale, title] of [
-      ['zh-TW', '複盤隊列'],
-      ['zh-CN', '复盘队列'],
+      ['zh-TW', '複盤清單'],
+      ['zh-CN', '复盘列表'],
       ['en', 'Review queue'],
     ] as const) {
       await selectLocale(page, locale)

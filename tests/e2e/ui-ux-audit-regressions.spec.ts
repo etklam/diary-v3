@@ -116,5 +116,5 @@ test('browser titles follow locale, preserve public article titles, and keep pri
   await page.goto('/login')
   await expect(page).toHaveURL('/')
   await expect(page.getByTestId('sign-out')).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Return to your diary', exact: true })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Sign in to Trade basic', exact: true })).toHaveCount(0)
 })

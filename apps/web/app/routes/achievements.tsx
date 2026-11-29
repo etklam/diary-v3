@@ -17,7 +17,7 @@ import '../achievements.css'
 const copy = {
   en: {
     title: 'Achievements and goals',
-    intro: 'Keep a private record of the milestones that matter to you, and the goals you are still working towards.',
+    intro: 'Track personal account milestones and trading targets in one private list.',
     goals: 'Goals',
     addGoal: 'Add goal',
     editGoal: 'Edit goal',
@@ -61,7 +61,7 @@ const copy = {
   },
   'zh-TW': {
     title: '個人成就與目標',
-    intro: '記下對你重要的里程碑，以及還在努力的目標。',
+    intro: '在私人清單裡記下帳戶里程碑與正在追求的交易目標。',
     goals: '目標',
     addGoal: '新增目標',
     editGoal: '編輯目標',
@@ -105,7 +105,7 @@ const copy = {
   },
   'zh-CN': {
     title: '个人成就与目标',
-    intro: '记下对你重要的里程碑，以及还在努力的目标。',
+    intro: '在私人清单里记下账户里程碑与正在追求的交易目标。',
     goals: '目标',
     addGoal: '新增目标',
     editGoal: '编辑目标',

@@ -60,7 +60,7 @@ type PositionSizingCopy = {
 export const positionSizingCopy: Record<PositionSizingLocale, PositionSizingCopy> = {
   en: {
     title: 'Position sizing',
-    intro: 'Split a planned position into whole-share batches without changing your ledger.',
+    intro: 'Split a planned buy into whole-share tranches without touching your ledger.',
     inputs: 'Inputs',
     capital: 'Available capital',
     price: 'Intended stock price',
@@ -126,7 +126,7 @@ export const positionSizingCopy: Record<PositionSizingLocale, PositionSizingCopy
   },
   'zh-TW': {
     title: '部位計算',
-    intro: '把預計部位分成整股批次，不會修改交易帳本。',
+    intro: '把預計買入的部位拆成整股分批，試算不會更動帳本紀錄。',
     inputs: '輸入條件',
     capital: '可用資金',
     price: '預計股價',
@@ -191,7 +191,7 @@ export const positionSizingCopy: Record<PositionSizingLocale, PositionSizingCopy
   },
   'zh-CN': {
     title: '仓位计算',
-    intro: '把计划仓位分成整股批次，不会修改交易账本。',
+    intro: '把计划买入的仓位拆成整股分批，试算不会改动账本记录。',
     inputs: '输入条件',
     capital: '可用资金',
     price: '预计股价',

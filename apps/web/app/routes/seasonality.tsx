@@ -30,7 +30,7 @@ type Locale = SeasonalityLocale
 const copy = {
   en: {
     title: 'Seasonality',
-    intro: 'A fixed historical reference for the S&P 500, using arithmetic monthly averages from 1950 onward.',
+    intro: 'S&P 500 monthly average returns since 1950 (arithmetic mean).',
     scope: 'Scope and source',
     scopeValue: 'S&P 500 · monthly averages · 1950+',
     current: 'Current month',
@@ -64,7 +64,7 @@ const copy = {
   },
   'zh-TW': {
     title: '季節性',
-    intro: 'S&P 500 的固定歷史參考，採用 1950 年起的月度算術平均回報。',
+    intro: 'S&P 500 自 1950 年起的各月歷史平均報酬參考（算術平均）。',
     scope: '範圍及來源',
     scopeValue: 'S&P 500・月度平均・1950 年起',
     current: '目前月份',
@@ -98,7 +98,7 @@ const copy = {
   },
   'zh-CN': {
     title: '季节性',
-    intro: 'S&P 500 的固定历史参考，采用 1950 年起的月度算术平均回报。',
+    intro: 'S&P 500 自 1950 年起的各月历史平均回报参考（算术平均）。',
     scope: '范围及来源',
     scopeValue: 'S&P 500・月度平均・1950 年起',
     current: '当前月份',

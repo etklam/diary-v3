@@ -13,7 +13,7 @@ import '../partner-compare.css'
 const copy = {
   en: {
     title: 'Pair View',
-    intro: 'Two perspectives, one day at a time.',
+    intro: 'Compare your diary and your partner’s notes side by side by date.',
     manage: 'Manage partners',
     partner: 'Partner',
     mine: 'My diary',
@@ -35,7 +35,7 @@ const copy = {
   },
   'zh-TW': {
     title: '日記對照',
-    intro: '逐日閱讀，理解彼此的觀點。',
+    intro: '依日期並排對照你與伙伴當天的市場看法。',
     manage: '管理伙伴',
     partner: '伙伴',
     mine: '我的日記',
@@ -57,7 +57,7 @@ const copy = {
   },
   'zh-CN': {
     title: '日记对照',
-    intro: '逐日阅读，理解彼此的观点。',
+    intro: '按日期并排对照你与伙伴当天的市场看法。',
     manage: '管理伙伴',
     partner: '伙伴',
     mine: '我的日记',
