@@ -32,8 +32,16 @@ import {
   type CaptureShare,
 } from './capture-context'
 import { CaptureNotice } from './capture-notice'
+import { QuickReviewSchedule } from './quick-review-schedule'
 import { useRecentTags } from './recent-tags'
-import { TagField, WritingToolbar, authoringCopy, splitTags } from './authoring-controls'
+import {
+  applyMarkdownFormat,
+  TagField,
+  WritingToolbar,
+  authoringCopy,
+  splitTags,
+  type MarkdownFormatAction,
+} from './authoring-controls'
 import { diaryResponseSchema, type DiaryResponse } from '@diary/contracts'
 export type Draft = {
   date: string
@@ -285,103 +293,8 @@ export function QuickComposer({
     </>
   )
 }
-const REVIEW_PRESETS = [
-  { key: 'week', days: 7, label: 'reviewWeek' },
-  { key: 'month', days: 30, label: 'reviewMonth' },
-  { key: 'quarter', days: 90, label: 'reviewQuarter' },
-] as const
-
-/**
- * Schedule the review, from the saved state, in one click.
- *
- * Quick capture could not set `reviewDueAt` at all, and every entry point in
- * the product leads here — so an account captured this way had a permanently
- * empty review queue and the third of the product's three steps never
- * happened (ticket 135).
- *
- * It asks *after* the save, never before: low-friction capture is what this
- * surface is for, and a required decision ahead of submit would cost exactly
- * what it exists to save. Afterwards the reader still holds the judgment in
- * mind and can answer "how long until this is testable?" at its cheapest.
- *
- * The presets are durations rather than calendar dates. A duration is exact
- * without any zone or DST reasoning, it is the honest unit for "come back to
- * this", and the confirmation still names the resolved day in the account's
- * own calendar so the reader sees what the duration became.
- */
-function QuickReviewSchedule({
-  id,
-  revision,
-  timezone,
-  c,
-}: {
-  id: string
-  revision: number
-  timezone: string | null
-  c: (typeof quickCopy)['en']
-}) {
-  const [pending, setPending] = useState<string | null>(null)
-  const [scheduled, setScheduled] = useState<string | null>(null)
-  const [failure, setFailure] = useState<Failure | null>(null)
-
-  async function schedule(preset: (typeof REVIEW_PRESETS)[number]) {
-    setPending(preset.key)
-    setFailure(null)
-    const dueAt = new Date(Date.now() + preset.days * 86400000)
-    try {
-      const result = await api.PATCH('/api/diaries/{id}/review-schedule', {
-        params: { path: { id } },
-        body: { reviewDueAt: dueAt.toISOString(), expectedRevision: revision },
-      })
-      if (!result.response.ok) {
-        setFailure(apiFailure(result.error, c.reviewScheduleFailed))
-        return
-      }
-      setScheduled(timezone ? calendarDateInTimezone(dueAt, timezone) : calendarDateInTimezone(dueAt, deviceTimezone()))
-    } catch {
-      setFailure(apiFailure(null, c.reviewScheduleFailed))
-    } finally {
-      setPending(null)
-    }
-  }
-
-  if (scheduled)
-    return (
-      <p className="quick-saved-review-done" role="status" data-testid="quick-review-scheduled">
-        {c.reviewScheduled} <time dateTime={scheduled}>{scheduled}</time>
-      </p>
-    )
-  return (
-    <div className="quick-saved-review">
-      <p id="quick-review-label">{c.reviewSchedulePrompt}</p>
-      <div className="actions" role="group" aria-labelledby="quick-review-label">
-        {REVIEW_PRESETS.map(preset => (
-          <ActionButton
-            key={preset.key}
-            type="button"
-            className="quiet-button button-compact"
-            data-testid={`quick-review-${preset.key}`}
-            pending={pending === preset.key}
-            disabled={pending !== null && pending !== preset.key}
-            onClick={() => void schedule(preset)}
-          >
-            {c[preset.label]}
-          </ActionButton>
-        ))}
-      </div>
-      <FailureNotice failure={failure} id="quick-review-error" />
-    </div>
-  )
-}
-
-function deviceTimezone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
-  } catch {
-    return 'UTC'
-  }
-}
-
+/** What the saved state needs: the id and revision to schedule a review against,
+ *  and the account zone the resolved day is named in (ticket 135). */
 export function QuickSavedState({
   id,
   revision,
@@ -1042,6 +955,38 @@ function Composer({
     setQueuedNotice(false)
     if (!submitDisabled) formRef.current?.requestSubmit()
   }, [checking, submitDisabled])
+  function formatQuickContent(action: MarkdownFormatAction) {
+    const element = contentRef.current
+    const start = element?.selectionStart ?? form.content.length
+    const end = element?.selectionEnd ?? form.content.length
+    const next = applyMarkdownFormat(form.content, start, end, action)
+    change({ content: next.value, contentTouched: true })
+    requestAnimationFrame(() => {
+      const target = contentRef.current
+      if (!target) return
+      target.focus()
+      target.setSelectionRange(next.selectionStart, next.selectionEnd)
+    })
+  }
+  function continueInFullEditor() {
+    try {
+      sessionStorage.setItem(
+        'diary-full-handoff',
+        JSON.stringify({
+          date: form.date,
+          title: form.title,
+          content: form.content,
+          tags: splitTags(form.tags),
+          stockSymbols: form.stockSymbols,
+        }),
+      )
+    } catch {
+      /* Storage failure does not block navigation. */
+    }
+    dirtyRef.current = false
+    onNavigate?.()
+    navigate(buildCapturePath('new', captureRef.current, form.date))
+  }
   return (
     <div className="quick-composer">
       <CaptureNotice context={captureContext} issue={captureIssue} />
@@ -1089,6 +1034,7 @@ function Composer({
               <WritingToolbar
                 preview={preview}
                 onTogglePreview={() => setPreview(!preview)}
+                onFormat={formatQuickContent}
                 status={
                   <p className={draftError ? 'authoring-status is-error' : 'authoring-status'} role="status">
                     {draftError ? c.draftError : announce || (savedDraft ? c.draft : '')}
@@ -1320,6 +1266,9 @@ function Composer({
                 <span className="quick-submit-shortcut" id="quick-submit-shortcut">
                   {c.submitShortcut} <kbd>⌘ / Ctrl Enter</kbd>
                 </span>
+                <button type="button" className="quiet-button button-compact" onClick={continueInFullEditor}>
+                  {c.continueFullEditor}
+                </button>
                 {checking && (
                   <span className="quick-submit-note" role="status">
                     {queuedNotice ? c.queuedSave : c.checking}

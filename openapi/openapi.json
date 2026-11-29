@@ -3094,6 +3094,11 @@
                 "minLength": 1,
                 "maxLength": 20
               },
+              "tag": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
               "dateFrom": {
                 "type": "string",
                 "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
@@ -3177,6 +3182,11 @@
                       "type": "string",
                       "minLength": 1,
                       "maxLength": 20
+                    },
+                    "tag": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 100
                     },
                     "dateFrom": {
                       "type": "string",
@@ -3361,6 +3371,151 @@
           ],
           "additionalProperties": false
         }
+      },
+      "RecentStrategiesResponse": {
+        "type": "object",
+        "properties": {
+          "strategies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50
+          }
+        },
+        "required": [
+          "strategies"
+        ],
+        "additionalProperties": false
+      },
+      "TradeImportRequest": {
+        "type": "object",
+        "properties": {
+          "trades": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "symbol": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 20
+                },
+                "quantity": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\d+(?:\\.\\d+)?$"
+                    }
+                  ]
+                },
+                "price": {
+                  "anyOf": [
+                    {
+                      "type": "number",
+                      "exclusiveMinimum": 0
+                    },
+                    {
+                      "type": "string",
+                      "pattern": "^\\d+(?:\\.\\d+)?$"
+                    }
+                  ]
+                },
+                "tradeDate": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "notes": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 10000
+                },
+                "strategy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 100
+                },
+                "emotion": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 20
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "BUY",
+                    "SELL"
+                  ]
+                },
+                "date": {
+                  "type": "string",
+                  "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                }
+              },
+              "required": [
+                "symbol",
+                "quantity",
+                "price",
+                "tradeDate",
+                "type",
+                "date"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "maxItems": 500
+          },
+          "defaultTitlePrefix": {
+            "type": "string",
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "trades"
+        ],
+        "additionalProperties": false
+      },
+      "TradeImportResponse": {
+        "type": "object",
+        "properties": {
+          "importedTrades": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdDiaries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "updatedDiaries": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "diaryIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 19,
+              "pattern": "^[1-9]\\d*$"
+            }
+          }
+        },
+        "required": [
+          "importedTrades",
+          "createdDiaries",
+          "updatedDiaries",
+          "diaryIds"
+        ],
+        "additionalProperties": false
       },
       "RecentClosedTradesResponse": {
         "type": "object",
@@ -34032,6 +34187,16 @@
           {
             "schema": {
               "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "tag",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
               "enum": [
                 "date-desc",
                 "date-asc",
@@ -34575,6 +34740,82 @@
         }
       }
     },
+    "/api/diaries/export": {
+      "get": {
+        "tags": [
+          "Diaries"
+        ],
+        "operationId": "diariesExportGet",
+        "security": [
+          {
+            "accessTokenCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "markdown"
+              ],
+              "default": "json"
+            },
+            "required": false,
+            "name": "format",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Owner diary export in JSON or Markdown format",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/diaries/summary": {
       "get": {
         "tags": [
@@ -34630,6 +34871,16 @@
             },
             "required": false,
             "name": "symbol",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "required": false,
+            "name": "tag",
             "in": "query"
           },
           {
@@ -34816,6 +35067,11 @@
                         "minLength": 1,
                         "maxLength": 20
                       },
+                      "tag": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
+                      },
                       "dateFrom": {
                         "type": "string",
                         "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
@@ -34958,6 +35214,11 @@
                         "type": "string",
                         "minLength": 1,
                         "maxLength": 20
+                      },
+                      "tag": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 100
                       },
                       "dateFrom": {
                         "type": "string",
@@ -35781,6 +36042,54 @@
         }
       }
     },
+    "/api/stocks/strategies": {
+      "get": {
+        "tags": [
+          "Stocks"
+        ],
+        "operationId": "stocksStrategiesGet",
+        "security": [
+          {
+            "accessTokenCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Distinct strategy names most recently used by the signed-in account",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecentStrategiesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/holidays": {
       "get": {
         "tags": [
@@ -36172,6 +36481,153 @@
           },
           "401": {
             "description": "HTTP 401 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/export-all-trades": {
+      "get": {
+        "tags": [
+          "Stocks"
+        ],
+        "operationId": "exportAllTradesGet",
+        "security": [
+          {
+            "accessTokenCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 20
+            },
+            "required": false,
+            "name": "symbol",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "All owner BUY and SELL ledger trades as CSV attachment",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/import-trades": {
+      "post": {
+        "tags": [
+          "Stocks"
+        ],
+        "operationId": "importTradesPost",
+        "security": [
+          {
+            "accessTokenCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "description": "Batch of BUY/SELL ledger trades grouped by calendar date",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TradeImportRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Imported trade counts and affected diaries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeImportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTP 403 error",
             "content": {
               "application/json": {
                 "schema": {
@@ -44705,6 +45161,14 @@
                         "winRate"
                       ],
                       "additionalProperties": false
+                    },
+                    "currentMonthTradeCount": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "currentMonthKey": {
+                      "type": "string",
+                      "pattern": "^\\d{4}-\\d{2}$"
                     }
                   },
                   "required": [
@@ -45314,6 +45778,203 @@
         "responses": {
           "200": {
             "description": "Dismissed reminder",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "maxLength": 19,
+                      "pattern": "^[1-9]\\d*$"
+                    },
+                    "diaryId": {
+                      "type": "string",
+                      "maxLength": 19,
+                      "pattern": "^[1-9]\\d*$"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "triggerAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "isDismissed": {
+                      "type": "boolean"
+                    },
+                    "recurringMode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "WEEK",
+                        "MONTH",
+                        null
+                      ]
+                    },
+                    "parentId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "maxLength": 19,
+                      "pattern": "^[1-9]\\d*$"
+                    },
+                    "instanceNumber": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0
+                    },
+                    "isPaused": {
+                      "type": "boolean"
+                    },
+                    "createdAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "diary": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "maxLength": 19,
+                          "pattern": "^[1-9]\\d*$"
+                        },
+                        "title": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "title"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "diaryId",
+                    "message",
+                    "triggerAt",
+                    "isDismissed",
+                    "recurringMode",
+                    "parentId",
+                    "instanceNumber",
+                    "isPaused",
+                    "createdAt",
+                    "diary"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "HTTP 401 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "HTTP 403 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HTTP 404 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/alerts/{id}/snooze": {
+      "put": {
+        "tags": [
+          "Alerts"
+        ],
+        "operationId": "alertSnooze",
+        "security": [
+          {
+            "accessTokenCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 19,
+              "pattern": "^[1-9]\\d*$"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "description": "New UTC trigger timestamp",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "triggerAt": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "triggerAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Snoozed reminder",
             "content": {
               "application/json": {
                 "schema": {

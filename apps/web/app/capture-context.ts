@@ -31,6 +31,9 @@ export type CaptureContextParse = {
   context: CaptureContext | null
   date?: string
   share?: CaptureShare
+  open?: 'transactions'
+  tradeType?: 'BUY' | 'SELL'
+  tradePrice?: string
   issue: CaptureContextIssue | null
 }
 
@@ -133,10 +136,27 @@ export function parseCaptureContext(input: SearchInput): CaptureContextParse {
     return { context: null, issue: 'query-too-long' }
   if (hasDuplicate(params)) return { context: null, issue: 'duplicate-query' }
 
+  const allowedKeys = new Set(['symbol', 'source', 'date', 'open', 'tradeType', 'tradePrice', ...shareKeys])
   const keys = [...params.keys()]
-  if (keys.some(key => key !== 'symbol' && key !== 'source' && key !== 'date' && !shareKeys.includes(key))) {
+  if (keys.some(key => !allowedKeys.has(key))) {
     return { context: null, issue: 'unknown-query' }
   }
+  const openValue = params.get('open')
+  if (openValue !== null && openValue !== 'transactions') {
+    return { context: null, issue: 'unknown-query' }
+  }
+  const tradeTypeValue = params.get('tradeType')
+  if (tradeTypeValue !== null && tradeTypeValue !== 'BUY' && tradeTypeValue !== 'SELL') {
+    return { context: null, issue: 'unknown-query' }
+  }
+  const tradePriceRaw = params.get('tradePrice')?.trim() ?? null
+  const tradePrice =
+    tradePriceRaw && /^\d+(?:\.\d{1,6})?$/.test(tradePriceRaw) && Number(tradePriceRaw) > 0 ? tradePriceRaw : undefined
+  if (tradePriceRaw !== null && !tradePrice) {
+    return { context: null, issue: 'unknown-query' }
+  }
+  const open = openValue === 'transactions' ? ('transactions' as const) : undefined
+  const tradeType = tradeTypeValue === 'BUY' || tradeTypeValue === 'SELL' ? tradeTypeValue : undefined
   const share: CaptureShare = {}
   const title = sharedText(params.get('title'), CAPTURE_SHARE_LIMITS.title)
   const text = sharedText(params.get('text'), CAPTURE_SHARE_LIMITS.text)
@@ -171,6 +191,9 @@ export function parseCaptureContext(input: SearchInput): CaptureContextParse {
     context: symbol ? { source: CAPTURE_CONTEXT_SOURCE, symbol } : null,
     ...(date ? { date } : {}),
     ...sharePart,
+    ...(open ? { open } : {}),
+    ...(tradeType ? { tradeType } : {}),
+    ...(tradePrice ? { tradePrice } : {}),
     issue: dateIssue ? 'invalid-date' : null,
   }
 }
@@ -190,6 +213,7 @@ export function buildCapturePath(
   context?: CaptureContext | null,
   date?: string,
   share?: CaptureShare,
+  options?: { open?: 'transactions'; tradeType?: 'BUY' | 'SELL'; tradePrice?: string },
 ): string {
   const params = new URLSearchParams()
   const normalized = normalizeCaptureContext(context)
@@ -203,6 +227,10 @@ export function buildCapturePath(
   if (share?.title) params.set('title', share.title.slice(0, CAPTURE_SHARE_LIMITS.title))
   if (share?.text) params.set('text', share.text.slice(0, CAPTURE_SHARE_LIMITS.text))
   if (share?.url) params.set('url', share.url.slice(0, CAPTURE_SHARE_LIMITS.url))
+  if (options?.open === 'transactions') params.set('open', 'transactions')
+  if (options?.tradeType === 'BUY' || options?.tradeType === 'SELL') params.set('tradeType', options.tradeType)
+  if (options?.tradePrice && /^\d+(?:\.\d{1,6})?$/.test(options.tradePrice) && Number(options.tradePrice) > 0)
+    params.set('tradePrice', options.tradePrice)
   const query = params.toString()
   return `/diaries/${mode}${query ? `?${query}` : ''}`
 }
@@ -242,5 +270,10 @@ export function safeCaptureReturnPath(candidate: string | null): string | null {
     parsed.context,
     parsed.date,
     parsed.share,
+    {
+      ...(parsed.open ? { open: parsed.open } : {}),
+      ...(parsed.tradeType ? { tradeType: parsed.tradeType } : {}),
+      ...(parsed.tradePrice ? { tradePrice: parsed.tradePrice } : {}),
+    },
   )
 }

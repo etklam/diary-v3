@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { ActionButton, api, useUi } from '../ui'
+import { AccountDataTools } from '../account-data-tools'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
 import type { ShellOutletContext } from '../root'
@@ -10,6 +11,8 @@ const copy = {
   'zh-TW': {
     title: '偏好設定',
     intro: '設定日記使用的語言、日期時區、預設工作頁與投資目標。',
+    displayPrefs: '畫面顯示設定',
+    displayHint: '立即套用至目前裝置。',
     profile: '個人偏好',
     name: '名稱',
     language: '帳戶語言',
@@ -37,6 +40,8 @@ const copy = {
   'zh-CN': {
     title: '偏好设置',
     intro: '设置日记使用的语言、日期时区、默认工作页与投资目标。',
+    displayPrefs: '界面显示设置',
+    displayHint: '立即应用到当前设备。',
     profile: '个人偏好',
     name: '名称',
     language: '账户语言',
@@ -64,6 +69,8 @@ const copy = {
   en: {
     title: 'Preferences',
     intro: 'Choose your diary language, date timezone, workspace start page, and investment targets.',
+    displayPrefs: 'Display preferences',
+    displayHint: 'Applies immediately on this device.',
     profile: 'Personal preferences',
     name: 'Name',
     language: 'Account language',
@@ -102,7 +109,7 @@ type FormValues = {
 }
 
 export default function Settings() {
-  const { locale, t, applyLocale } = useUi()
+  const { locale, t, applyLocale, theme, setTheme, marketColor, setMarketColor } = useUi()
   const { refreshViewer } = useOutletContext<ShellOutletContext>()
   const text = copy[locale]
   const session = useSessionState()
@@ -352,6 +359,35 @@ export default function Settings() {
           </form>
         )
       )}
+      <section className="settings-display" aria-labelledby="display-prefs-title">
+        <h2 id="display-prefs-title">{text.displayPrefs}</h2>
+        <p className="muted">{text.displayHint}</p>
+        <label>
+          {t('theme')}
+          <select
+            aria-label={t('theme')}
+            value={theme}
+            onChange={e => setTheme(e.target.value as 'light' | 'dark' | 'system')}
+          >
+            <option value="system">{t('system')}</option>
+            <option value="light">{t('light')}</option>
+            <option value="dark">{t('dark')}</option>
+          </select>
+        </label>
+        <label>
+          {t('marketColor')}
+          <select
+            aria-label={t('marketColor')}
+            value={marketColor}
+            onChange={e => setMarketColor(e.target.value as 'standard' | 'cn' | 'cb')}
+          >
+            <option value="standard">{t('marketStandard')}</option>
+            <option value="cn">{t('marketCn')}</option>
+            <option value="cb">{t('marketCb')}</option>
+          </select>
+        </label>
+      </section>
+      <AccountDataTools />
       <p className="settings-security">
         {isAdmin && (
           <>

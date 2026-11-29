@@ -2,6 +2,7 @@ import { serializedIdSchema, type ErrorCode } from '@diary/contracts'
 import {
   alertCreateRequestWireSchema,
   alertListResponseSchema,
+  alertSnoozeRequestSchema,
   toAlertResponse,
   type AlertDraft,
 } from '@diary/contracts/alerts'
@@ -109,6 +110,16 @@ export function registerAlertRoutes(
     if (!result) return fail(404, 'ALERT_NOT_FOUND', 'Alert not found')
     return c.json(result)
   })
+  app.put('/api/alerts/:id/snooze', async c => {
+    const userId = owner(c),
+      parsed = serializedIdSchema.safeParse(c.req.param('id'))
+    if (!parsed.success) return validationError(parsed.error)
+    const input = await parseJson(c, alertSnoozeRequestSchema)
+    const id = BigInt(parsed.data)
+    const result = await snoozeDiaryAlert(db, userId, id, input.triggerAt)
+    if (!result) return fail(404, 'ALERT_NOT_FOUND', 'Alert not found')
+    return c.json(result)
+  })
 }
 
 export async function dismissDiaryAlert(db: Database, userId: bigint, id: bigint) {
@@ -138,5 +149,28 @@ export async function dismissDiaryAlert(db: Database, userId: bigint, id: bigint
         .where(and(eq(alerts.diaryId, diary.id), or(eq(alerts.id, id), eq(alerts.parentId, id))))
     else await tx.update(alerts).set({ isDismissed: true }).where(eq(alerts.id, id))
     return toAlertResponse({ ...existing, isDismissed: true, diary })
+  })
+}
+
+export async function snoozeDiaryAlert(db: Database, userId: bigint, id: bigint, triggerAt: string) {
+  return db.transaction(async tx => {
+    const [candidate] = await tx
+      .select({ diaryId: alerts.diaryId })
+      .from(alerts)
+      .innerJoin(diaries, eq(diaries.id, alerts.diaryId))
+      .where(and(eq(alerts.id, id), eq(diaries.userId, userId)))
+    if (!candidate) return undefined
+    const [diary] = await tx
+      .select()
+      .from(diaries)
+      .where(and(eq(diaries.id, candidate.diaryId), eq(diaries.userId, userId)))
+      .for('update')
+    if (!diary) return undefined
+    const [existing] = await tx.select().from(alerts).where(eq(alerts.id, id)).for('update')
+    if (!existing || existing.isDismissed) return undefined
+    const nextTrigger = new Date(triggerAt)
+    const [updated] = await tx.update(alerts).set({ triggerAt: nextTrigger }).where(eq(alerts.id, id)).returning()
+    if (!updated) return undefined
+    return toAlertResponse({ ...updated, diary })
   })
 }

@@ -54,6 +54,11 @@ export const performanceResponseSchema = z
     emotionBreakdown: z.array(breakdown),
     bestStrategy: breakdown.nullable(),
     worstStrategy: breakdown.nullable(),
+    currentMonthTradeCount: count.optional(),
+    currentMonthKey: z
+      .string()
+      .regex(/^\d{4}-\d{2}$/)
+      .optional(),
   })
   .strict()
 export type PerformanceResponse = z.infer<typeof performanceResponseSchema>

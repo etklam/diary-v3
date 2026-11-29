@@ -15,6 +15,8 @@ import { ActionButton, api, useConfirm, useUi } from '../ui'
 import { signInPath } from '../session'
 import { buildCompanyPath, normalizeCaptureContext, type CaptureContext } from '../capture-context'
 import { diaryCopy } from '../diary-copy'
+import { quickCopy } from '../quick-copy'
+import { QuickReviewSchedule } from '../quick-review-schedule'
 import { Markdown } from '../markdown'
 import { OriginalJudgment } from '../original-judgment'
 import { originalJudgmentCopy } from '../original-judgment-copy'
@@ -276,7 +278,9 @@ export default function DiaryPage() {
               </h2>
               <ul className="diary-tags" aria-label={labels.tags}>
                 {diary.tags.map(tag => (
-                  <li key={tag}>{tag}</li>
+                  <li key={tag}>
+                    <Link to={`/diaries?tag=${encodeURIComponent(tag)}`}>{tag}</Link>
+                  </li>
                 ))}
               </ul>
               {Boolean(diary.stockSymbols?.length) && (
@@ -316,7 +320,18 @@ export default function DiaryPage() {
                 ) : (
                   <>
                     <p>{reviewLabels.noneState}</p>
-                    <Link className="button secondary" to={reviewSchedulePath}>
+                    <QuickReviewSchedule
+                      id={diary.id}
+                      revision={diary.revision ?? 1}
+                      timezone={timezone}
+                      c={quickCopy[locale]}
+                      onScheduled={({ reviewDueAt, revision }) =>
+                        setDiary(current =>
+                          current ? { ...current, reviewDueAt, reviewStatus: 'pending', revision } : current,
+                        )
+                      }
+                    />
+                    <Link className="button quiet-button button-compact" to={reviewSchedulePath}>
                       {reviewLabels.schedule}
                     </Link>
                   </>

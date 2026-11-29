@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contracts/diary-summary'
+import { holdingsResponseSchema } from '@diary/contracts/ledger'
+import { tradePlanListResponseSchema, type TradePlanResponse } from '@diary/contracts/trade-plan'
+import { stockWatchlistResponseSchema } from '@diary/contracts/watchlist'
 import {
   guruDirectoryQuerySchema,
   guruDirectoryResponseSchema,
@@ -17,17 +20,30 @@ const copy = {
   'zh-TW': {
     open: '搜尋與前往',
     title: '搜尋',
-    placeholder: '搜尋日記內容、大師、公司或頁面…',
+    placeholder: '搜尋日記、交易計劃、持有或關注標的…',
     diaries: '日記',
     goTo: '前往',
     company: '公司',
     recent: '近期日記',
+    tradePlans: '交易計劃',
+    myStocks: '持有與關注公司',
+    holdingLabel: '持倉',
+    watchlistLabel: '關注',
+    quickActions: '快速動作',
+    openThesis: '投資論點',
+    quickNoteFor: '記一筆快記',
+    newPlanFor: '建立交易計劃',
+    actionQuickDiary: '快速記錄日記',
+    actionFullDiary: '撰寫完整日記',
+    actionNewPlan: '新增交易計劃',
+    actionToggleTheme: '切換顯示模式',
+    actionCycleMarketColor: '切換漲跌顏色',
     gurus: '投資大師',
     stocks: '大師持倉股票',
     empty: '沒有符合的結果。',
     searching: '搜尋中…',
     hint: '↑↓ 選擇 · Enter 開啟 · Esc 關閉',
-    openCompany: '開啟',
+    openCompany: '公司中心',
     failed: '日記搜尋暫時無法完成。',
     clear: '清除搜尋',
     searchAllDiaries: '在日記庫查看全部結果',
@@ -35,17 +51,30 @@ const copy = {
   'zh-CN': {
     open: '搜索与前往',
     title: '搜索',
-    placeholder: '搜索日记内容、大师、公司或页面…',
+    placeholder: '搜索日记、交易计划、持有或关注标的…',
     diaries: '日记',
     goTo: '前往',
     company: '公司',
     recent: '近期日记',
+    tradePlans: '交易计划',
+    myStocks: '持有与关注公司',
+    holdingLabel: '持仓',
+    watchlistLabel: '关注',
+    quickActions: '快捷操作',
+    openThesis: '投资论点',
+    quickNoteFor: '记一笔快记',
+    newPlanFor: '创建交易计划',
+    actionQuickDiary: '快速记录日记',
+    actionFullDiary: '撰写完整日记',
+    actionNewPlan: '新增交易计划',
+    actionToggleTheme: '切换显示模式',
+    actionCycleMarketColor: '切换涨跌颜色',
     gurus: '投资大师',
     stocks: '大师持仓股票',
     empty: '没有符合的结果。',
     searching: '搜索中…',
     hint: '↑↓ 选择 · Enter 打开 · Esc 关闭',
-    openCompany: '打开',
+    openCompany: '公司中心',
     failed: '日记搜索暂时无法完成。',
     clear: '清除搜索',
     searchAllDiaries: '在日记库查看全部结果',
@@ -53,17 +82,30 @@ const copy = {
   en: {
     open: 'Search and go',
     title: 'Search',
-    placeholder: 'Search diary text, investors, companies or pages…',
+    placeholder: 'Search diaries, plans, holdings, watchlist or pages…',
     diaries: 'Diaries',
     goTo: 'Go to',
     company: 'Company',
     recent: 'Recent diaries',
+    tradePlans: 'Trade plans',
+    myStocks: 'Holdings & watchlist',
+    holdingLabel: 'Holding',
+    watchlistLabel: 'Watchlist',
+    quickActions: 'Quick actions',
+    openThesis: 'Investment thesis',
+    quickNoteFor: 'Quick note',
+    newPlanFor: 'New trade plan',
+    actionQuickDiary: 'New quick diary',
+    actionFullDiary: 'New full diary',
+    actionNewPlan: 'New trade plan',
+    actionToggleTheme: 'Toggle theme',
+    actionCycleMarketColor: 'Cycle market color',
     gurus: 'Investors',
     stocks: 'Guru stocks',
     empty: 'No matches.',
     searching: 'Searching…',
     hint: '↑↓ select · Enter open · Esc close',
-    openCompany: 'Open',
+    openCompany: 'Company hub',
     failed: 'Diary search is unavailable right now.',
     clear: 'Clear search',
     searchAllDiaries: 'Search all in Diary library',
@@ -106,7 +148,16 @@ function hasSearchableLength(text: string) {
   return text.length >= MIN_SEARCH_LENGTH || CJK_SCRIPT.test(text)
 }
 
-type Result = { key: string; path: string; label: string; detail?: string; icon: IconName; section: string }
+type Result = {
+  key: string
+  path: string
+  label: string
+  detail?: string
+  icon: IconName
+  section: string
+  onSelect?: () => void
+}
+type UserStockSearchItem = { symbol: string; name?: string | null; source: 'holding' | 'watchlist' }
 type GuruSearchItem = ReturnType<typeof guruDirectoryResponseSchema.parse>['data'][number]
 type GuruStockSearchItem = ReturnType<typeof guruStocksResponseSchema.parse>['data']['items'][number]
 
@@ -130,7 +181,7 @@ function Snippet({ snippet }: { snippet: NonNullable<DiarySummary['searchSnippet
  * the same list, which is also how routes with no sidebar slot stay reachable.
  */
 export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
-  const { locale, t } = useUi()
+  const { locale, t, theme, setTheme, marketColor, setMarketColor } = useUi()
   const c = copy[locale]
   const session = useSessionState()
   const navigate = useNavigate()
@@ -142,6 +193,8 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
   const [query, setQuery] = useState('')
   const [debounced, setDebounced] = useState('')
   const [diaries, setDiaries] = useState<DiarySummary[]>([])
+  const [tradePlans, setTradePlans] = useState<TradePlanResponse[]>([])
+  const [userStocks, setUserStocks] = useState<UserStockSearchItem[]>([])
   const [guruResults, setGuruResults] = useState<GuruSearchItem[]>([])
   const [stockResults, setStockResults] = useState<GuruStockSearchItem[]>([])
   const [researchSearching, setResearchSearching] = useState(false)
@@ -160,6 +213,8 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
     setQuery('')
     setDebounced('')
     setDiaries([])
+    setTradePlans([])
+    setUserStocks([])
     setGuruResults([])
     setStockResults([])
     setFailed(false)
@@ -272,6 +327,49 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
     return () => controller.abort()
   }, [open, debounced, session.revision])
 
+  useEffect(() => {
+    if (!open || session.authenticated !== true) return
+    const controller = new AbortController()
+    void Promise.allSettled([
+      api.GET('/api/trade-plans', {
+        params: { query: { page: 1, limit: 20, sortBy: 'updatedAt-desc' } },
+        signal: controller.signal,
+      }),
+      api.GET('/api/stocks/holdings', { signal: controller.signal }),
+      api.GET('/api/stocks/watchlist', { signal: controller.signal }),
+    ]).then(([plansResult, holdingsResult, watchlistResult]) => {
+      if (controller.signal.aborted) return
+      if (plansResult.status === 'fulfilled' && plansResult.value.response.ok) {
+        const parsed = tradePlanListResponseSchema.safeParse(plansResult.value.data)
+        setTradePlans(parsed.success ? parsed.data.data : [])
+      }
+      const seen = new Map<string, UserStockSearchItem>()
+      if (holdingsResult.status === 'fulfilled' && holdingsResult.value.response.ok) {
+        const parsed = holdingsResponseSchema.safeParse(holdingsResult.value.data)
+        if (parsed.success) {
+          for (const holding of parsed.data) {
+            seen.set(holding.symbol, { symbol: holding.symbol, source: 'holding' })
+          }
+        }
+      }
+      if (watchlistResult.status === 'fulfilled' && watchlistResult.value.response.ok) {
+        const parsed = stockWatchlistResponseSchema.safeParse(watchlistResult.value.data)
+        if (parsed.success) {
+          for (const item of parsed.data.items) {
+            const existing = seen.get(item.stock.symbol)
+            if (existing) {
+              if (item.stock.name) existing.name = item.stock.name
+            } else {
+              seen.set(item.stock.symbol, { symbol: item.stock.symbol, name: item.stock.name, source: 'watchlist' })
+            }
+          }
+        }
+      }
+      setUserStocks(Array.from(seen.values()))
+    })
+    return () => controller.abort()
+  }, [open, session.authenticated, session.revision])
+
   const results = useMemo<Result[]>(() => {
     const text = debounced
     const symbol = symbolCandidate(text)
@@ -287,18 +385,115 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
       .slice(0, MAX_DESTINATIONS)
     const explicitTicker =
       symbol !== null && (/[.\d-]/.test(text) || text === symbol || (matched.length === 0 && diaries.length === 0))
+    const encodedSymbol = symbol ? encodeURIComponent(symbol) : ''
     const companyEntry: Result[] = symbol
       ? [
           {
-            key: `symbol:${symbol}`,
-            path: `/stocks/${symbol}`,
+            key: `symbol:${symbol}:hub`,
+            path: `/stocks/${encodedSymbol}`,
             label: symbol,
             detail: c.openCompany,
             icon: 'chart',
             section: c.company,
           },
+          {
+            key: `symbol:${symbol}:thesis`,
+            path: `/stocks/${encodedSymbol}/thesis`,
+            label: `${symbol} · ${c.openThesis}`,
+            icon: 'book',
+            section: c.company,
+          },
+          {
+            key: `symbol:${symbol}:quick`,
+            path: `/diaries/quick?symbol=${encodedSymbol}&source=company`,
+            label: `${symbol} · ${c.quickNoteFor}`,
+            icon: 'pen',
+            section: c.company,
+          },
+          {
+            key: `symbol:${symbol}:plan`,
+            path: `/trade-plans/new?symbol=${encodedSymbol}`,
+            label: `${symbol} · ${c.newPlanFor}`,
+            icon: 'clipboard',
+            section: c.company,
+          },
         ]
       : []
+    const userStockEntries: Result[] = (
+      text
+        ? userStocks
+            .map(item => {
+              const target = item.name ? `${item.symbol} ${item.name}` : item.symbol
+              const score = matchScore(target, text)
+              return score === null ? null : { item, score }
+            })
+            .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+            .sort((a, b) => a.score - b.score || a.item.symbol.localeCompare(b.item.symbol))
+            .slice(0, MAX_DIARIES)
+            .map(entry => entry.item)
+        : userStocks.slice(0, 4)
+    ).map(item => ({
+      key: `mystock:${item.symbol}`,
+      path: `/stocks/${encodeURIComponent(item.symbol)}`,
+      label: item.name ? `${item.symbol} · ${item.name}` : item.symbol,
+      detail: item.source === 'holding' ? c.holdingLabel : c.watchlistLabel,
+      icon: 'chart',
+      section: c.myStocks,
+    }))
+    const tradePlanEntries: Result[] = (
+      text
+        ? tradePlans
+            .map(plan => {
+              const score = matchScore(`${plan.symbol} ${plan.setupType ?? ''} ${plan.status}`, text)
+              return score === null ? null : { plan, score }
+            })
+            .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+            .sort((a, b) => a.score - b.score)
+            .slice(0, MAX_DIARIES)
+            .map(entry => entry.plan)
+        : tradePlans.slice(0, 3)
+    ).map(plan => ({
+      key: `plan:${plan.id}`,
+      path: `/trade-plans/${plan.id}`,
+      label: plan.setupType ? `${plan.symbol} · ${plan.setupType}` : plan.symbol,
+      detail: plan.status,
+      icon: 'clipboard',
+      section: c.tradePlans,
+    }))
+    const nextTheme = theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : 'system'
+    const nextMarketColor = marketColor === 'standard' ? 'cn' : marketColor === 'cn' ? 'cb' : 'standard'
+    const allActions: Result[] = [
+      { key: 'action:quick', path: '/diaries/quick', label: c.actionQuickDiary, icon: 'pen', section: c.quickActions },
+      { key: 'action:full', path: '/diaries/new', label: c.actionFullDiary, icon: 'book', section: c.quickActions },
+      {
+        key: 'action:plan',
+        path: '/trade-plans/new',
+        label: c.actionNewPlan,
+        icon: 'clipboard',
+        section: c.quickActions,
+      },
+      {
+        key: 'action:theme',
+        path: '',
+        label: c.actionToggleTheme,
+        detail: t(theme),
+        icon: 'zap',
+        section: c.quickActions,
+        onSelect: () => setTheme(nextTheme),
+      },
+      {
+        key: 'action:market-color',
+        path: '',
+        label: c.actionCycleMarketColor,
+        detail: t(marketColor === 'standard' ? 'marketStandard' : marketColor === 'cn' ? 'marketCn' : 'marketCb'),
+        icon: 'star',
+        section: c.quickActions,
+        onSelect: () => setMarketColor(nextMarketColor),
+      },
+    ]
+    const quickActionEntries = text
+      ? allActions.filter(item => matchScore(`${item.label} ${item.detail ?? ''}`, text) !== null)
+      : allActions
     const destinationEntries: Result[] = matched.map(entry => ({
       key: `go:${entry.destination.path}`,
       path: entry.destination.path,
@@ -327,6 +522,8 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
       : []
     return [
       ...(explicitTicker ? companyEntry : []),
+      ...userStockEntries,
+      ...tradePlanEntries,
       ...diaryEntries,
       ...searchAllEntry,
       ...guruResults.map(guru => ({
@@ -345,10 +542,26 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
         icon: 'chart' as IconName,
         section: c.stocks,
       })),
+      ...quickActionEntries,
       ...destinationEntries,
       ...(!explicitTicker ? companyEntry : []),
     ]
-  }, [debounced, diaries, guruResults, stockResults, locale, role, c])
+  }, [
+    debounced,
+    diaries,
+    userStocks,
+    tradePlans,
+    guruResults,
+    stockResults,
+    locale,
+    role,
+    c,
+    theme,
+    setTheme,
+    marketColor,
+    setMarketColor,
+    t,
+  ])
 
   const snippets = useMemo(() => new Map(diaries.map(diary => [`diary:${diary.id}`, diary.searchSnippet])), [diaries])
   const scrollTargetRef = useRef(false)
@@ -380,7 +593,8 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
       if (!result) return
       event.preventDefault()
       close()
-      navigate(result.path)
+      if (result.onSelect) result.onSelect()
+      else navigate(result.path)
     }
   }
 
@@ -474,7 +688,8 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
                   }}
                   onClick={() => {
                     close()
-                    navigate(result.path)
+                    if (result.onSelect) result.onSelect()
+                    else navigate(result.path)
                   }}
                 >
                   <Icon name={result.icon} size={17} aria-hidden="true" />

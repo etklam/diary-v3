@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { authUserResponseSchema } from '@diary/contracts'
-import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contracts/diary-summary'
+import { DiaryPicker, type PickerDiary } from '../diary-picker'
 import {
   TRADE_PLAN_STATUSES,
   tradePlanInputSchema,
   tradePlanResponseSchema,
   type TradePlanResponse,
 } from '@diary/contracts/trade-plan'
+import { stockSymbolSchema } from '@diary/contracts/watchlist'
 import {
   tradePlanExecutionBaselineHistoryResponseSchema,
   tradePlanExecutionCandidatesResponseSchema,
@@ -31,6 +32,7 @@ import {
   type TradePlanForm,
 } from '../trade-plan-draft'
 import { planCopy } from '../trade-plan-copy'
+import { computeTradePlanMetrics } from '@diary/domain/trade-plan-metrics'
 import {
   formatAmount,
   formatDay,
@@ -38,10 +40,10 @@ import {
   formatQuantity,
   formatSignedAmount,
   formatSignedPercent,
+  marketClass,
 } from '../market-display'
 import '../trade-plan.css'
 
-type PickerDiary = Pick<DiarySummary, 'id' | 'title' | 'date' | 'stockSymbols'>
 type RequestResult<T> = { response: Response; data: T | null; failure: Failure | null }
 type PlanCopy = (typeof planCopy)[keyof typeof planCopy]
 type Translate = (key: never) => string
@@ -70,6 +72,20 @@ function readPositionSizingPrefill(raw: string | null): Partial<TradePlanForm> |
   } catch {
     return null
   }
+}
+
+function readQueryPrefill(params: URLSearchParams): Partial<TradePlanForm> | null {
+  const patch: Partial<TradePlanForm> = {}
+  const symbolRaw = params.get('symbol')
+  if (symbolRaw) {
+    const parsed = stockSymbolSchema.safeParse(symbolRaw)
+    if (parsed.success) patch.symbol = parsed.data
+  }
+  for (const key of ['entryPrice', 'stopLoss', 'targetPrice'] as const) {
+    const raw = params.get(key)?.trim()
+    if (raw && /^\d+(?:\.\d{1,6})?$/.test(raw)) patch[key] = raw
+  }
+  return Object.keys(patch).length ? patch : null
 }
 
 function pickerDiaryFromPlan(plan: TradePlanResponse | null): PickerDiary | null {
@@ -129,252 +145,6 @@ function zoneText(c: PlanCopy, relation: TradePlanExecutionComparison['entryZone
 function dateTime(value: string, locale: string) {
   const formatted = formatInstantUtc(locale, value)
   return formatted === '—' ? value : formatted
-}
-
-function DiaryPicker({
-  value,
-  onChange,
-  c,
-  t,
-}: {
-  value: PickerDiary | null
-  onChange: (diary: PickerDiary | null) => void
-  c: PlanCopy
-  t: Translate
-}) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const trigger = useRef<HTMLButtonElement>(null)
-  const [open, setOpen] = useState(false)
-  const [search, setSearch] = useState('')
-  const [searchInput, setSearchInput] = useState('')
-  const [symbol, setSymbol] = useState('')
-  const [dateFrom, setDateFrom] = useState('')
-  const [dateTo, setDateTo] = useState('')
-  const [page, setPage] = useState(1)
-  const [result, setResult] = useState<z.infer<typeof diarySummaryListResponseSchema> | null>(null)
-  const [error, setError] = useState<Failure | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [refresh, setRefresh] = useState(0)
-  const composing = useRef(false)
-  const translate = useRef(t)
-  translate.current = t
-
-  useEffect(() => {
-    if (open) {
-      if (!dialog.current?.open) dialog.current?.showModal()
-    } else if (dialog.current?.open) {
-      dialog.current.close()
-      trigger.current?.focus()
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open || composing.current) return
-    const controller = new AbortController()
-    const timer = window.setTimeout(() => {
-      setLoading(true)
-      setError(null)
-      api
-        .GET('/api/diaries/summary', {
-          params: {
-            query: {
-              page,
-              limit: 20,
-              sortBy: 'date-desc',
-              ...(search.trim() ? { search: search.trim() } : {}),
-              ...(symbol.trim() ? { symbol: symbol.trim() } : {}),
-              ...(dateFrom ? { dateFrom } : {}),
-              ...(dateTo ? { dateTo } : {}),
-            },
-          },
-          signal: controller.signal,
-        })
-        .then(response => {
-          if (controller.signal.aborted) return
-          if (response.response.ok && response.data) {
-            const parsed = diarySummaryListResponseSchema.safeParse(response.data)
-            if (parsed.success) setResult(parsed.data)
-            else setError({ message: translate.current('failed' as never), code: 'SYS_VALIDATION_ERROR', fields: [] })
-          } else setError(apiFailure(response.error, translate.current('failed' as never)))
-        })
-        .catch(() => {
-          if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection' as never)))
-        })
-        .finally(() => {
-          if (!controller.signal.aborted) setLoading(false)
-        })
-    }, 300)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [open, page, search, symbol, dateFrom, dateTo, refresh])
-
-  function openPicker() {
-    setResult(null)
-    setError(null)
-    setLoading(true)
-    setPage(1)
-    setOpen(true)
-  }
-  function closePicker() {
-    setOpen(false)
-  }
-  function updateQuery(setter: (value: string) => void, value: string) {
-    setter(value)
-    setPage(1)
-    setResult(null)
-    setError(null)
-    setLoading(true)
-  }
-  function clearFilters() {
-    setSearch('')
-    setSearchInput('')
-    setSymbol('')
-    setDateFrom('')
-    setDateTo('')
-    setPage(1)
-    setResult(null)
-    setError(null)
-    setLoading(true)
-  }
-  function retryPicker() {
-    setResult(null)
-    setError(null)
-    setLoading(true)
-    setRefresh(value => value + 1)
-  }
-  function select(diary: DiarySummary) {
-    onChange({ id: diary.id, title: diary.title, date: diary.date, stockSymbols: diary.stockSymbols })
-    closePicker()
-  }
-
-  return (
-    <div className="diary-picker">
-      {value ? (
-        <div className="linked-diary">
-          <span className="muted">{c.pickerLinked}</span>
-          <Link to={`/diaries/${value.id}`}>
-            {value.title} · {value.date}
-          </Link>
-          <button type="button" className="secondary" onClick={() => onChange(null)}>
-            {c.pickerRemove}
-          </button>
-        </div>
-      ) : (
-        <p className="muted">{c.none}</p>
-      )}
-      <button ref={trigger} type="button" className="secondary" onClick={openPicker}>
-        {c.pickerOpen}
-      </button>
-      <dialog
-        ref={dialog}
-        className="plan-dialog"
-        aria-labelledby="diary-picker-title"
-        onCancel={event => {
-          event.preventDefault()
-          closePicker()
-        }}
-      >
-        <header className="plan-dialog-header">
-          <h2 id="diary-picker-title">{c.pickerTitle}</h2>
-          <button type="button" className="secondary" onClick={closePicker}>
-            {c.pickerCancel}
-          </button>
-        </header>
-        <div className="picker-filters">
-          <label>
-            {c.pickerSearch}
-            <input
-              type="search"
-              value={searchInput}
-              maxLength={500}
-              onCompositionStart={() => {
-                composing.current = true
-              }}
-              onCompositionEnd={event => {
-                composing.current = false
-                const value = event.currentTarget.value
-                setSearchInput(value)
-                updateQuery(setSearch, value)
-              }}
-              onChange={event => {
-                const value = event.target.value
-                setSearchInput(value)
-                if (!composing.current) updateQuery(setSearch, value)
-              }}
-            />
-          </label>
-          <label>
-            {c.pickerSymbol}
-            <input value={symbol} maxLength={20} onChange={event => updateQuery(setSymbol, event.target.value)} />
-          </label>
-          <label>
-            {c.pickerFrom}
-            <input type="date" value={dateFrom} onChange={event => updateQuery(setDateFrom, event.target.value)} />
-          </label>
-          <label>
-            {c.pickerTo}
-            <input type="date" value={dateTo} onChange={event => updateQuery(setDateTo, event.target.value)} />
-          </label>
-          <button type="button" className="secondary" onClick={clearFilters}>
-            {c.pickerClear}
-          </button>
-        </div>
-        <div className="picker-results" aria-busy={loading}>
-          {loading && <p role="status">{c.pickerLoading}</p>}
-          {error && (
-            <>
-              <FailureNotice failure={error} id="diary-picker-error" />
-              <button type="button" className="secondary" onClick={retryPicker}>
-                {t('retry' as never)}
-              </button>
-            </>
-          )}
-          {!loading && !error && result?.data.length === 0 && <p role="status">{c.pickerEmpty}</p>}
-          {!loading && result && result.data.length > 0 && (
-            <ul className="picker-list">
-              {result.data.map(diary => (
-                <li key={diary.id}>
-                  <div>
-                    <strong>{diary.title}</strong>
-                    <time dateTime={diary.date}>{diary.date}</time>
-                    {diary.stockSymbols.length > 0 && <span className="muted">{diary.stockSymbols.join(', ')}</span>}
-                  </div>
-                  <button type="button" disabled={loading} onClick={() => select(diary)}>
-                    {c.pickerSelect}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        {!loading && result && result.pagination.totalPages > 0 && (
-          <nav className="plan-pagination" aria-label={c.pickerTitle}>
-            <button
-              type="button"
-              className="secondary"
-              disabled={loading || page <= 1}
-              onClick={() => setPage(value => value - 1)}
-            >
-              {c.previous}
-            </button>
-            <span>
-              {c.pickerPage} {page} / {result.pagination.totalPages}
-            </span>
-            <button
-              type="button"
-              className="secondary"
-              disabled={loading || page >= result.pagination.totalPages}
-              onClick={() => setPage(value => value + 1)}
-            >
-              {c.next}
-            </button>
-          </nav>
-        )}
-      </dialog>
-    </div>
-  )
 }
 
 function executionDraftChanged(draft: {
@@ -1297,15 +1067,17 @@ export default function TradePlan() {
     const sizing =
       !id && prefill === 'position-sizing' && typeof window !== 'undefined'
         ? readPositionSizingPrefill(sessionStorage.getItem('tradePlanPrefill'))
-        : null
+        : !id
+          ? readQueryPrefill(params)
+          : null
     if (draft && !sameTradePlanForm(draft, serverBaseline)) {
       if (sizing) setPrefillConflict({ draft, prefill: sizing })
       else setRestorable(draft)
     } else if (sizing) {
       setForm(current => ({ ...current, ...sizing }))
-      sessionStorage.removeItem('tradePlanPrefill')
+      if (prefill === 'position-sizing') sessionStorage.removeItem('tradePlanPrefill')
     }
-  }, [accountConfirmed, accountId, draftKey, serverBaseline, routeReady, id, prefill])
+  }, [accountConfirmed, accountId, draftKey, serverBaseline, routeReady, id, prefill, params])
 
   function applyDraft(value: TradePlanForm) {
     setForm(value)
@@ -1588,6 +1360,87 @@ export default function TradePlan() {
               ['entryPrice', 'entryZoneLow', 'entryZoneHigh', 'stopLoss', 'targetPrice', 'maxPositionSize'] as const
             ).map(key => input(key))}
           </div>
+          {(() => {
+            const metrics = computeTradePlanMetrics(form)
+            const sym = form.symbol.trim().toUpperCase()
+            const hasMetrics =
+              metrics.stopLossPct !== null || metrics.targetPct !== null || metrics.riskRewardRatio !== null
+            return (
+              <>
+                {hasMetrics && (
+                  <div className="ledger" role="region" aria-label={c.metricsTitle}>
+                    <div className="ledger-row">
+                      <span>{c.stopLossPct}</span>
+                      <span className={`figure ${marketClass(metrics.stopLossPct)}`}>
+                        {formatSignedPercent(locale, metrics.stopLossPct)}
+                      </span>
+                    </div>
+                    <div className="ledger-row">
+                      <span>{c.targetPct}</span>
+                      <span className={`figure ${marketClass(metrics.targetPct)}`}>
+                        {formatSignedPercent(locale, metrics.targetPct)}
+                      </span>
+                    </div>
+                    <div className="ledger-row">
+                      <span>{c.riskReward}</span>
+                      <span className="figure">
+                        {metrics.riskRewardRatio !== null
+                          ? `${c.ratioPrefix} ${formatAmount(locale, metrics.riskRewardRatio)}`
+                          : '—'}
+                      </span>
+                    </div>
+                  </div>
+                )}
+                {sym && (
+                  <div className="actions">
+                    {form.stopLoss.trim() && (
+                      <Link
+                        className="inline-link"
+                        to={`/stocks/alerts?symbol=${encodeURIComponent(sym)}&type=PRICE_BELOW&threshold=${encodeURIComponent(form.stopLoss.trim())}&message=${encodeURIComponent(c.stopLoss)}`}
+                      >
+                        {c.setStopAlert}
+                      </Link>
+                    )}
+                    {form.targetPrice.trim() && (
+                      <Link
+                        className="inline-link"
+                        to={`/stocks/alerts?symbol=${encodeURIComponent(sym)}&type=PRICE_ABOVE&threshold=${encodeURIComponent(form.targetPrice.trim())}&message=${encodeURIComponent(c.targetPrice)}`}
+                      >
+                        {c.setTargetAlert}
+                      </Link>
+                    )}
+                    <button
+                      type="button"
+                      className="secondary button-compact"
+                      onClick={() => {
+                        try {
+                          sessionStorage.setItem(
+                            'diary-full-handoff',
+                            JSON.stringify({
+                              stockSymbols: sym,
+                              thesis: form.notes.trim() || form.setupType.trim() || undefined,
+                              transactions: [
+                                {
+                                  type: 'BUY',
+                                  symbol: sym,
+                                  price: form.entryPrice.trim() || undefined,
+                                },
+                              ],
+                            }),
+                          )
+                        } catch {
+                          /* Handoff storage is optional; URL query still prefills symbol and opens transactions. */
+                        }
+                        navigate(`/diaries/new?symbol=${encodeURIComponent(sym)}&source=company&open=transactions`)
+                      }}
+                    >
+                      {c.logTradeDiary}
+                    </button>
+                  </div>
+                )}
+              </>
+            )
+          })()}
         </fieldset>
         <fieldset disabled={pending || !routeReady}>
           <legend>{c.context}</legend>
@@ -1600,8 +1453,6 @@ export default function TradePlan() {
                   setSelectedDiary(diary)
                   change('diaryId', diary?.id ?? '')
                 }}
-                c={c}
-                t={t as (key: never) => string}
               />
             </div>
             {input('invalidationCondition', true)}

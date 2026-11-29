@@ -67,7 +67,12 @@ import {
   priceAlertListResponseSchema,
   priceAlertResponseSchema,
 } from './price-alerts.js'
-import { alertCreateRequestWireOpenApiSchema, alertListResponseSchema, alertResponseSchema } from './alerts.js'
+import {
+  alertCreateRequestWireOpenApiSchema,
+  alertListResponseSchema,
+  alertResponseSchema,
+  alertSnoozeRequestSchema,
+} from './alerts.js'
 import { performanceQuerySchema, performanceResponseSchema } from './performance.js'
 import { portfolioAttentionQuerySchema, portfolioAttentionResponseSchema } from './portfolio-attention.js'
 import { portfolioLedgerResponseSchema, portfolioOverviewResponseSchema } from './portfolio-overview.js'
@@ -117,7 +122,8 @@ import {
   marketRangeSchema,
   spxSessionSummarySchema,
 } from './market.js'
-import { holdingsResponseSchema, recentClosedTradesResponseSchema } from './ledger.js'
+import { holdingsResponseSchema, recentClosedTradesResponseSchema, recentStrategiesResponseSchema } from './ledger.js'
+import { diaryExportQuerySchema, tradeImportRequestSchema, tradeImportResponseSchema } from './export-import.js'
 import { diaryListQuerySchema, diaryListResponseSchema } from './diary-list.js'
 import {
   diarySavedViewCreateRequestSchema,
@@ -358,6 +364,9 @@ const DiarySavedViewDeleteResponse = registry.register(
 )
 const SpxSessionSummary = registry.register('SpxSessionSummary', spxSessionSummarySchema.clone())
 const HoldingsResponse = registry.register('HoldingsResponse', holdingsResponseSchema.clone())
+const RecentStrategiesResponse = registry.register('RecentStrategiesResponse', recentStrategiesResponseSchema.clone())
+const TradeImportRequest = registry.register('TradeImportRequest', tradeImportRequestSchema.clone())
+const TradeImportResponse = registry.register('TradeImportResponse', tradeImportResponseSchema.clone())
 const RecentClosedTradesResponse = registry.register(
   'RecentClosedTradesResponse',
   recentClosedTradesResponseSchema.clone(),
@@ -821,6 +830,25 @@ registry.registerPath({
 
 registry.registerPath({
   method: 'get',
+  path: '/api/diaries/export',
+  tags: ['Diaries'],
+  operationId: 'diariesExportGet',
+  security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
+  request: { query: diaryExportQuerySchema.clone() },
+  responses: {
+    200: {
+      description: 'Owner diary export in JSON or Markdown format',
+      content: {
+        'application/json': { schema: z.unknown() },
+        'text/markdown': { schema: z.string() },
+      },
+    },
+    ...errors([400, 401, 500]),
+  },
+})
+
+registry.registerPath({
+  method: 'get',
   path: '/api/diaries/summary',
   tags: ['Diaries'],
   operationId: 'diariesSummaryList',
@@ -1001,6 +1029,17 @@ registry.registerPath({
     ...errors([401, 500]),
   },
 })
+registry.registerPath({
+  method: 'get',
+  path: '/api/stocks/strategies',
+  tags: ['Stocks'],
+  operationId: 'stocksStrategiesGet',
+  security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
+  responses: {
+    200: json(RecentStrategiesResponse, 'Distinct strategy names most recently used by the signed-in account'),
+    ...errors([401, 500]),
+  },
+})
 
 registry.registerPath({
   method: 'get',
@@ -1075,6 +1114,33 @@ registry.registerPath({
       content: { 'text/csv': { schema: z.string() } },
     },
     ...errors([400, 401, 500]),
+  },
+})
+registry.registerPath({
+  method: 'get',
+  path: '/api/stats/export-all-trades',
+  tags: ['Stocks'],
+  operationId: 'exportAllTradesGet',
+  security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
+  request: { query: z.object({ symbol: z.string().max(20).optional() }) },
+  responses: {
+    200: {
+      description: 'All owner BUY and SELL ledger trades as CSV attachment',
+      content: { 'text/csv': { schema: z.string() } },
+    },
+    ...errors([400, 401, 500]),
+  },
+})
+registry.registerPath({
+  method: 'post',
+  path: '/api/stats/import-trades',
+  tags: ['Stocks'],
+  operationId: 'importTradesPost',
+  security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
+  request: { body: json(TradeImportRequest, 'Batch of BUY/SELL ledger trades grouped by calendar date') },
+  responses: {
+    201: json(TradeImportResponse, 'Imported trade counts and affected diaries'),
+    ...errors([400, 401, 403, 500]),
   },
 })
 
@@ -1584,6 +1650,18 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: { params: z.object({ id: serializedIdSchema.clone() }) },
   responses: { 200: json(alertResponseSchema.clone(), 'Dismissed reminder'), ...errors([400, 401, 403, 404, 500]) },
+})
+registry.registerPath({
+  method: 'put',
+  path: '/api/alerts/{id}/snooze',
+  tags: ['Alerts'],
+  operationId: 'alertSnooze',
+  security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
+  request: {
+    params: z.object({ id: serializedIdSchema.clone() }),
+    body: json(alertSnoozeRequestSchema.clone(), 'New UTC trigger timestamp'),
+  },
+  responses: { 200: json(alertResponseSchema.clone(), 'Snoozed reminder'), ...errors([400, 401, 403, 404, 500]) },
 })
 
 registry.registerPath({

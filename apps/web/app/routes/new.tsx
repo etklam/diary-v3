@@ -41,7 +41,16 @@ export default function NewDiary({ quick = false }: { quick?: boolean } = {}) {
       ) : auth === 'unauthorized' ? (
         <div>
           <p>{t('loginRequired')}</p>
-          <Link className="button" to={signInPath(buildCapturePath('new', capture.context, capture.date))}>
+          <Link
+            className="button"
+            to={signInPath(
+              buildCapturePath('new', capture.context, capture.date, capture.share, {
+                open: capture.open,
+                tradeType: capture.tradeType,
+                tradePrice: capture.tradePrice,
+              }),
+            )}
+          >
             {t('login')}
           </Link>
         </div>
@@ -56,6 +65,16 @@ export default function NewDiary({ quick = false }: { quick?: boolean } = {}) {
           accountId={accountId || undefined}
           captureContext={capture.context}
           captureIssue={capture.issue}
+          initialOpenTransactions={capture.open === 'transactions'}
+          initialTradePrefill={
+            capture.open === 'transactions' && (capture.context?.symbol || capture.tradeType || capture.tradePrice)
+              ? {
+                  symbol: capture.context?.symbol ?? '',
+                  type: capture.tradeType ?? 'BUY',
+                  price: capture.tradePrice ?? '',
+                }
+              : undefined
+          }
           initial={{
             date: capture.date ?? date,
             title: '',

@@ -46,6 +46,12 @@ export const performanceCopy = {
     limits:
       'These results use closed trades, not account deposits or total account returns. Drawdown divides the realized loss from a prior peak by cumulative closed-trade cost. Sharpe uses monthly realized return percentages; flat months between trades count as zero.',
     utc: 'Periods use UTC sell dates. Unlabelled trades remain in totals but not strategy or emotion groups.',
+    monthlyDiscipline: 'Monthly discipline vs targets',
+    monthlyTrades: 'Trades this month',
+    monthlyTradeTarget: 'Expected monthly trades',
+    overBudget: 'Over monthly target',
+    monthlyPnl: 'This month realized P&L',
+    monthlyProfitTarget: 'Expected monthly profit',
   },
   'zh-TW': {
     chartTooFew: '資料點太少，暫不繪圖；數字列在下方表格。',
@@ -94,6 +100,12 @@ export const performanceCopy = {
     limits:
       '結果根據已平倉交易計算，不代表入金或整體帳戶報酬。回撤以已實現損益相對前高的跌幅，除以累積平倉成本；Sharpe 使用月度已實現報酬率，交易之間無平倉的月份計為零。',
     utc: '期間按 UTC 賣出日期分組。未標記交易計入總數，但不列入策略或情緒分組。',
+    monthlyDiscipline: '本月紀律與目標對照',
+    monthlyTrades: '本月交易次數',
+    monthlyTradeTarget: '每月預期交易次數',
+    overBudget: '已超過每月預算',
+    monthlyPnl: '本月已實現損益',
+    monthlyProfitTarget: '預期獲利目標',
   },
   'zh-CN': {
     chartTooFew: '数据点太少，暂不绘图；数字列在下方表格。',
@@ -142,5 +154,11 @@ export const performanceCopy = {
     limits:
       '结果根据已平仓交易计算，不代表入金或整体账户回报。回撤以已实现损益相对前高的跌幅，除以累计平仓成本；Sharpe 使用月度已实现回报率，交易之间无平仓的月份计为零。',
     utc: '期间按 UTC 卖出日期分组。未标记交易计入总数，但不列入策略或情绪分组。',
+    monthlyDiscipline: '本月纪律与目标对照',
+    monthlyTrades: '本月交易次数',
+    monthlyTradeTarget: '每月预期交易次数',
+    overBudget: '已超过每月预算',
+    monthlyPnl: '本月已实现损益',
+    monthlyProfitTarget: '预期盈利目标',
   },
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useLocation, useSearchParams } from 'react-router'
+import { Link, useLocation, useOutletContext, useSearchParams } from 'react-router'
+import { calendarDateInTimezone } from '@diary/domain'
 import { diaryListQuerySchema } from '@diary/contracts/diary-list'
 import { diarySummaryListResponseSchema } from '@diary/contracts/diary-summary'
 import {
@@ -16,6 +17,9 @@ import { getSessionRevision, signInPath, useSessionState } from '../session'
 import { diaryCopy } from '../diary-copy'
 import { diaryListCopy } from '../diary-list-copy'
 import { diaryLibraryCopy, type DiaryLibraryCopy } from '../diary-library-copy'
+import { useRecentTags } from '../recent-tags'
+import { deviceTimeZone } from '../market-display'
+import type { ShellOutletContext } from '../root'
 import '../diary-list.css'
 
 type Result = z.infer<typeof diarySummaryListResponseSchema>
@@ -24,7 +28,7 @@ type SavedView = z.infer<typeof diarySavedViewSchema>
 type SavedViewQuery = z.infer<typeof diarySavedViewQuerySchema>
 const diarySearchSnippetHeaders = { 'x-diary-search-snippet': '1' } as const
 
-const savedViewKeys = ['search', 'symbol', 'dateFrom', 'dateTo', 'reviewStatus', 'sortBy'] as const
+const savedViewKeys = ['search', 'symbol', 'tag', 'dateFrom', 'dateTo', 'reviewStatus', 'sortBy'] as const
 function queryFromParams(params: URLSearchParams): SavedViewQuery {
   const parsed = diaryListQuerySchema.safeParse(Object.fromEntries(params))
   if (!parsed.success) return { sortBy: 'date-desc' }
@@ -41,6 +45,7 @@ function queryFingerprint(query: SavedViewQuery) {
   return JSON.stringify({
     search: normalized.search,
     symbol: normalized.symbol,
+    tag: normalized.tag,
     dateFrom: normalized.dateFrom,
     dateTo: normalized.dateTo,
     reviewStatus: normalized.reviewStatus,
@@ -78,6 +83,9 @@ export default function DiaryListPage() {
   const confirm = useConfirm()
   const location = useLocation()
   const session = useSessionState()
+  const outletContext = useOutletContext<ShellOutletContext | undefined>()
+  const viewer = outletContext?.viewer ?? null
+  const [recentTags] = useRecentTags(viewer?.id ?? '')
   const c = diaryListCopy[locale]
   const libraryCopy = diaryLibraryCopy[locale]
   const [params, setParams] = useSearchParams()
@@ -268,6 +276,7 @@ export default function DiaryListPage() {
   const chipEntries = [
     ['search', params.get('search'), c.search],
     ['symbol', params.get('symbol'), c.symbol],
+    ['tag', params.get('tag'), c.tag],
     ['reviewStatus', params.get('reviewStatus'), c.status],
     ['dateFrom', params.get('dateFrom'), c.from],
     ['dateTo', params.get('dateTo'), c.to],
@@ -288,6 +297,29 @@ export default function DiaryListPage() {
   function removeFilter(key: (typeof savedViewKeys)[number]) {
     const next = new URLSearchParams(params)
     next.delete(key)
+    next.delete('page')
+    focusResults.current = true
+    setParams(next)
+  }
+  function applyDatePreset(preset: '7d' | '30d' | 'quarter' | 'year') {
+    const today = calendarDateInTimezone(new Date(), viewer?.timezone ?? deviceTimeZone())
+    const [yearStr, monthStr] = today.split('-')
+    const year = Number(yearStr)
+    const month = Number(monthStr)
+    let dateFrom: string
+    if (preset === '7d' || preset === '30d') {
+      const base = new Date(`${today}T00:00:00Z`)
+      base.setUTCDate(base.getUTCDate() - (preset === '7d' ? 6 : 29))
+      dateFrom = base.toISOString().slice(0, 10)
+    } else if (preset === 'quarter') {
+      const quarterStartMonth = Math.floor((month - 1) / 3) * 3 + 1
+      dateFrom = `${yearStr}-${String(quarterStartMonth).padStart(2, '0')}-01`
+    } else {
+      dateFrom = `${year}-01-01`
+    }
+    const next = new URLSearchParams(params)
+    next.set('dateFrom', dateFrom)
+    next.set('dateTo', today)
     next.delete('page')
     focusResults.current = true
     setParams(next)
@@ -491,7 +523,7 @@ export default function DiaryListPage() {
       setSavedViewPending(false)
     }
   }
-  const filtered = ['search', 'symbol', 'dateFrom', 'dateTo', 'reviewStatus'].some(key => params.has(key))
+  const filtered = ['search', 'symbol', 'tag', 'dateFrom', 'dateTo', 'reviewStatus'].some(key => params.has(key))
   const showingStaleQuery = displayedQueryString !== null && displayedQueryString !== queryString
   // Advanced controls open themselves whenever one of them holds an active
   // value, so an active filter is never hidden behind a collapsed section.
@@ -678,6 +710,23 @@ export default function DiaryListPage() {
           />
         </label>
         <label>
+          {c.tag}
+          <input
+            name="tag"
+            type="text"
+            list="diary-filter-tags"
+            autoComplete="off"
+            maxLength={100}
+            defaultValue={params.get('tag') ?? ''}
+            aria-invalid={invalidField(error, 'tag')}
+          />
+          <datalist id="diary-filter-tags">
+            {recentTags.map(tag => (
+              <option key={tag} value={tag} />
+            ))}
+          </datalist>
+        </label>
+        <label>
           {c.status}
           <select name="reviewStatus" defaultValue={params.get('reviewStatus') ?? ''}>
             <option value="">{c.all}</option>
@@ -733,6 +782,26 @@ export default function DiaryListPage() {
                 ))}
               </select>
             </label>
+          </div>
+          <div className="diary-date-presets" role="group" aria-label={c.datePresets}>
+            <span className="diary-date-presets-label">{c.datePresets}</span>
+            {(
+              [
+                ['7d', c.preset7d],
+                ['30d', c.preset30d],
+                ['quarter', c.presetQuarter],
+                ['year', c.presetYear],
+              ] as const
+            ).map(([preset, label]) => (
+              <button
+                key={preset}
+                type="button"
+                className="quiet-button button-compact"
+                onClick={() => applyDatePreset(preset)}
+              >
+                {label}
+              </button>
+            ))}
           </div>
         </Disclosure>
         <div className="actions">
@@ -806,12 +875,18 @@ export default function DiaryListPage() {
                         </h3>
                         <ul className="diary-library-meta" aria-label={c.context}>
                           {diary.stockSymbols.map(symbol => (
-                            <li key={symbol} className="diary-library-symbol">
-                              {symbol}
+                            <li key={symbol}>
+                              <Link className="diary-library-symbol" to={`/stocks/${encodeURIComponent(symbol)}`}>
+                                {symbol}
+                              </Link>
                             </li>
                           ))}
                           {diary.tags.slice(0, 3).map(tag => (
-                            <li key={tag}>{tag}</li>
+                            <li key={tag}>
+                              <Link className="diary-library-tag" to={`/diaries?tag=${encodeURIComponent(tag)}`}>
+                                {tag}
+                              </Link>
+                            </li>
                           ))}
                           {diary.transactionCount > 0 && (
                             <li>

@@ -238,6 +238,39 @@
   font-weight: 600;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.diary-library-symbol:hover,
+.diary-library-symbol:focus-visible {
+  background: var(--action-tint);
+  color: var(--action);
+  text-decoration: underline;
+}
+
+.diary-library-tag {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.diary-library-tag:hover,
+.diary-library-tag:focus-visible {
+  color: var(--action);
+  text-decoration: underline;
+}
+
+.diary-date-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+}
+
+.diary-date-presets-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  margin-right: var(--space-2);
 }
 
 .diary-library-review {

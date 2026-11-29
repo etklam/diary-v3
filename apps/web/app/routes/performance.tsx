@@ -13,6 +13,7 @@ import { MIN_CHART_POINTS, PerformanceChart } from '../performance-chart'
 import { PerformanceTable } from '../performance-table'
 import {
   formatAmount,
+  formatCount,
   formatInstantUtc,
   formatMarketValue,
   formatNeutralValue,
@@ -31,8 +32,23 @@ export default function Performance() {
     [period, setPeriod] = useState(params.get('period') ?? 'month'),
     [symbol, setSymbol] = useState(params.get('symbol') ?? '')
   const [data, setData] = useState<PerformanceResponse | null>(null),
+    [targets, setTargets] = useState<{ expectedMonthlyTrades: number; expectedProfit: string } | null>(null),
     [error, setError] = useState<Failure | null>(null),
     [attempt, retry] = useState(0)
+  useEffect(() => {
+    const controller = new AbortController()
+    api
+      .GET('/api/user/settings', { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted || !result.response.ok || !result.data) return
+        setTargets({
+          expectedMonthlyTrades: result.data.settings.expectedMonthlyTrades,
+          expectedProfit: result.data.settings.expectedProfit,
+        })
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [attempt])
   useEffect(() => {
     const controller = new AbortController()
     setData(null)
@@ -192,6 +208,58 @@ export default function Performance() {
           </p>
           <p>{c.limits}</p>
           <p>{c.utc}</p>
+          {(data.currentMonthTradeCount !== undefined || targets !== null) &&
+            (() => {
+              const currentCount = data.currentMonthTradeCount
+              const expectedTrades = targets?.expectedMonthlyTrades
+              const overBudget =
+                currentCount !== undefined &&
+                expectedTrades !== undefined &&
+                expectedTrades > 0 &&
+                currentCount > expectedTrades
+              const currentMonthPnl =
+                period === 'month' && data.currentMonthKey
+                  ? (data.periodStats.find(row => row.period === data.currentMonthKey)?.realizedPnL ?? 0)
+                  : null
+              return (
+                <section aria-labelledby="monthly-discipline-title">
+                  <h2 id="monthly-discipline-title">
+                    {c.monthlyDiscipline}
+                    {data.currentMonthKey ? ` · ${data.currentMonthKey}` : ''}
+                  </h2>
+                  <div className="ledger performance-summary">
+                    {currentCount !== undefined && (
+                      <div className="ledger-row">
+                        <span>
+                          {c.monthlyTrades} {overBudget && <span className="badge badge-warn">{c.overBudget}</span>}
+                        </span>
+                        <span className={overBudget ? 'market-down' : undefined}>
+                          {formatCount(locale, currentCount)}
+                        </span>
+                      </div>
+                    )}
+                    {expectedTrades !== undefined && (
+                      <div className="ledger-row">
+                        <span>{c.monthlyTradeTarget}</span>
+                        <span>{formatCount(locale, expectedTrades)}</span>
+                      </div>
+                    )}
+                    {currentMonthPnl !== null && (
+                      <div className="ledger-row">
+                        <span>{c.monthlyPnl}</span>
+                        <span className={marketClass(currentMonthPnl)}>{signed(currentMonthPnl)}</span>
+                      </div>
+                    )}
+                    {targets?.expectedProfit !== undefined && (
+                      <div className="ledger-row">
+                        <span>{c.monthlyProfitTarget}</span>
+                        <span>{formatAmount(locale, targets.expectedProfit)}</span>
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )
+            })()}
           <section>
             <h2>{c.periods}</h2>
             <PerformanceChart

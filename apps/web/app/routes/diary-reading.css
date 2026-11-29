@@ -103,3 +103,14 @@ main[data-register='reading'] .diary-reading-aside h3 {
   letter-spacing: 0;
   color: var(--muted);
 }
+
+.diary-tags a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.diary-tags a:hover,
+.diary-tags a:focus-visible {
+  color: var(--action);
+  text-decoration: underline;
+}

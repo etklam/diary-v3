@@ -21,12 +21,23 @@ import { diaryCopy } from './diary-copy'
 import { Markdown } from './markdown'
 import './diary-editor.css'
 import { diaryResponseSchema, type CreateDiaryRequest, type DiaryResponse } from '@diary/contracts'
-import { createEmptyQuickNoteTemplateData, deriveQuickTitle, generateTemplateDraft } from '@diary/domain'
+import { createEmptyQuickNoteTemplateData, deriveQuickTitle, generateTemplateDraft, quickSnippets } from '@diary/domain'
 import { buildCapturePath, normalizeCaptureContext, type CaptureContext } from './capture-context'
 import { CaptureNotice } from './capture-notice'
 import { readDraftEnvelope, useDraftLifecycle, writeDraftEnvelope } from './draft-lifecycle'
 import { useRecentTags } from './recent-tags'
-import { TagField, WritingToolbar, authoringCopy, joinTags, splitTags } from './authoring-controls'
+import { VoiceCapture } from './quick-capture-tools'
+import { quickCopy } from './quick-copy'
+import { localTradeValue } from './trade-time'
+import {
+  applyMarkdownFormat,
+  TagField,
+  WritingToolbar,
+  authoringCopy,
+  joinTags,
+  splitTags,
+  type MarkdownFormatAction,
+} from './authoring-controls'
 export type DiaryFields = {
   revision?: number
   alerts?: AlertResponse[]
@@ -534,6 +545,9 @@ function EditorSection({
   children: React.ReactNode
 }) {
   const [open, setOpen] = useState(initialOpen)
+  useEffect(() => {
+    if (initialOpen) setOpen(true)
+  }, [initialOpen])
   return (
     <Disclosure
       className="authoring-section"
@@ -551,6 +565,31 @@ function EditorSection({
     </Disclosure>
   )
 }
+export type TradePrefill = { symbol: string; type: 'BUY' | 'SELL'; price: string }
+
+type HandoffPayload = {
+  date?: string
+  title?: string
+  content?: string
+  tags?: string[]
+  stockSymbols?: string
+  thesis?: string
+  transactions?: Array<{ type?: string; symbol?: string; price?: string }>
+}
+
+function readDiaryHandoff(): HandoffPayload | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const raw = sessionStorage.getItem('diary-full-handoff')
+    if (!raw) return null
+    sessionStorage.removeItem('diary-full-handoff')
+    const parsed: unknown = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? (parsed as HandoffPayload) : null
+  } catch {
+    return null
+  }
+}
+
 export function DiaryEditor({
   initial,
   id,
@@ -560,6 +599,8 @@ export function DiaryEditor({
   captureIssue,
   returnTo,
   focusSchedule = false,
+  initialOpenTransactions = false,
+  initialTradePrefill,
 }: {
   initial: DiaryFields
   id?: string
@@ -569,6 +610,8 @@ export function DiaryEditor({
   captureIssue?: import('./capture-context').CaptureContextIssue | null
   returnTo?: string | null
   focusSchedule?: boolean
+  initialOpenTransactions?: boolean
+  initialTradePrefill?: TradePrefill
 }) {
   const { t, locale } = useUi()
   const confirm = useConfirm()
@@ -586,7 +629,24 @@ export function DiaryEditor({
   const [error, setError] = useState<Failure | null>(null)
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'failed'>('idle')
   const savingRef = useRef(false)
-  const [transactions, setTransactions] = useState(() => editableFromDiary(initial).transactions)
+  const [transactions, setTransactions] = useState(() => {
+    const base = editableFromDiary(initial).transactions
+    if (base.length > 0 || id || quick || !initialTradePrefill) return base
+    return [
+      {
+        key: 'prefill-trade-1',
+        type: initialTradePrefill.type,
+        symbol: initialTradePrefill.symbol,
+        quantity: '',
+        price: initialTradePrefill.price,
+        tradeDate: localTradeValue(new Date()),
+        instant: '',
+        notes: '',
+        strategy: '',
+        emotion: '',
+      },
+    ]
+  })
   const [transactionError, setTransactionError] = useState('')
   const [stockSymbols, setStockSymbols] = useState(() => editableFromDiary(initial).stockSymbols)
   const [reviewTime, setReviewTime] = useState(() => editableFromDiary(initial).reviewTime)
@@ -594,6 +654,56 @@ export function DiaryEditor({
   const [recoveryState, setRecoveryState] = useState<'conflict' | 'unavailable' | null>(null)
   const [recoveryDiary, setRecoveryDiary] = useState<DiaryResponse | null>(null)
   const [dateConflict, setDateConflict] = useState<DiaryResponse | null>(null)
+  const [snippetId, setSnippetId] = useState(quickSnippets[0]?.id ?? 'default-1')
+  const [customSnippets] = useState<Array<{ id: string; name: string; content: string }>>(() => {
+    if (!accountId || typeof window === 'undefined') return []
+    try {
+      const value = JSON.parse(localStorage.getItem(`diary-quick-snippets:${accountId}`) ?? '[]')
+      return Array.isArray(value)
+        ? value.filter(
+            item =>
+              item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.content === 'string',
+          )
+        : []
+    } catch {
+      return []
+    }
+  })
+  const [handoffApplied, setHandoffApplied] = useState(false)
+  const handoffChecked = useRef(false)
+  useEffect(() => {
+    if (id || quick || handoffChecked.current) return
+    handoffChecked.current = true
+    const payload = readDiaryHandoff()
+    if (!payload) return
+    setForm(current => ({
+      ...current,
+      ...(payload.date ? { date: payload.date } : {}),
+      ...(payload.title ? { title: payload.title } : {}),
+      ...(payload.content ? { content: payload.content } : {}),
+      ...(payload.tags?.length ? { tags: payload.tags } : {}),
+      ...(payload.thesis ? { thesis: payload.thesis } : {}),
+    }))
+    if (payload.stockSymbols) setStockSymbols(payload.stockSymbols)
+    if (payload.tags?.length) setTagText(joinTags(payload.tags))
+    if (payload.transactions?.length) {
+      setTransactions(
+        payload.transactions.map((item, idx) => ({
+          key: `handoff-trade-${idx + 1}`,
+          type: item.type === 'SELL' ? 'SELL' : 'BUY',
+          symbol: item.symbol ?? '',
+          quantity: '',
+          price: item.price ?? '',
+          tradeDate: localTradeValue(new Date()),
+          instant: '',
+          notes: '',
+          strategy: '',
+          emotion: '',
+        })),
+      )
+    }
+    setHandoffApplied(true)
+  }, [id, quick])
   const active = useRef(true)
   useEffect(() => {
     active.current = true
@@ -612,7 +722,20 @@ export function DiaryEditor({
   )
   const sourcesRef = useRef(sources)
   sourcesRef.current = sources
-  const dirty = useMemo(() => !sameEditable(canonicalState(sources), baseline), [sources, baseline])
+  const untouchedPrefillStub =
+    !id &&
+    !quick &&
+    transactions.length === 1 &&
+    transactions[0]!.key === 'prefill-trade-1' &&
+    !transactions[0]!.quantity.trim() &&
+    transactions[0]!.price.trim() === (initialTradePrefill?.price ?? '').trim() &&
+    !transactions[0]!.notes.trim() &&
+    !transactions[0]!.strategy.trim() &&
+    !transactions[0]!.emotion
+  const dirty = useMemo(() => {
+    const effective = untouchedPrefillStub ? { ...sources, transactions: [] } : sources
+    return !sameEditable(canonicalState(effective), baseline)
+  }, [sources, baseline, untouchedPrefillStub])
   const alertsDirty = useMemo(() => !sameAlerts(canonicalState(sources).alerts, baseline.alerts), [sources, baseline])
   const dirtyRef = useRef(dirty)
   dirtyRef.current = dirty
@@ -811,6 +934,26 @@ export function DiaryEditor({
       setPreview(true)
     } else setPreview(false)
   }
+  function formatContent(action: MarkdownFormatAction) {
+    const area = contentRef.current
+    const start = area?.selectionStart ?? form.content.length
+    const end = area?.selectionEnd ?? form.content.length
+    const result = applyMarkdownFormat(form.content, start, end, action)
+    change('content', result.value)
+    window.requestAnimationFrame(() => {
+      const current = contentRef.current
+      if (!current) return
+      current.focus()
+      current.setSelectionRange(result.selectionStart, result.selectionEnd)
+    })
+  }
+  function insertSnippet() {
+    const item = [...quickSnippets, ...customSnippets].find(entry => entry.id === snippetId)
+    if (!item) return
+    const addition = item.content.trim()
+    if (!addition) return
+    change('content', form.content.trim() ? `${form.content.trimEnd()}\n\n${addition}` : addition)
+  }
   async function readLatest(): Promise<DiaryResponse | null> {
     try {
       const result = id
@@ -844,7 +987,7 @@ export function DiaryEditor({
       alerts,
       original,
       hasSchedule: Boolean(reviewTime),
-      hasTransactions: transactions.length,
+      hasTransactions: untouchedPrefillStub ? 0 : transactions.length,
     }
   }
   function appendCopy(
@@ -921,8 +1064,9 @@ export function DiaryEditor({
       setTransactionError(reviewScheduleCopy[locale].invalid)
       return
     }
+    const effectiveTransactions = untouchedPrefillStub ? [] : transactions
     const parsedTransactions: NonNullable<CreateDiaryRequest['transactions']> = []
-    for (const row of transactions) {
+    for (const row of effectiveTransactions) {
       const instant = resolveLocalTradeInstant(row.tradeDate, row.instant)
       if (!instant) {
         setTransactionError(ledgerCopy[locale].dateInvalid)
@@ -1069,8 +1213,9 @@ export function DiaryEditor({
       setTransactionError(reviewScheduleCopy[locale].invalid)
       return
     }
+    const effectiveTransactions = untouchedPrefillStub ? [] : transactions
     const parsedTransactions = []
-    for (const row of transactions) {
+    for (const row of effectiveTransactions) {
       const instant = resolveLocalTradeInstant(row.tradeDate, row.instant)
       if (!instant) {
         setTransactionError(ledgerCopy[locale].dateInvalid)
@@ -1102,7 +1247,7 @@ export function DiaryEditor({
     controls.forEach(control => {
       control.disabled = true
     })
-    const transactionState = canonicalState(sources).transactions
+    const transactionState = untouchedPrefillStub ? [] : canonicalState(sources).transactions
     const writeTransactions = !id || !sameTransactionCollection(transactionState, baselineRef.current.transactions)
     setPending(true)
     savingRef.current = true
@@ -1234,7 +1379,12 @@ export function DiaryEditor({
             <h2 id="editor-writing-title" className="editor-writing-title">
               {t('content')}
             </h2>
-            <WritingToolbar preview={preview} onTogglePreview={togglePreview} />
+            <WritingToolbar preview={preview} onTogglePreview={togglePreview} onFormat={formatContent}>
+              <VoiceCapture
+                compact
+                append={text => change('content', [form.content, text].filter(Boolean).join(' ').trim())}
+              />
+            </WritingToolbar>
             {preview ? (
               <section ref={previewSectionRef} tabIndex={-1} className="authoring-preview" aria-label={a.previewRegion}>
                 <Markdown>{form.content}</Markdown>
@@ -1250,6 +1400,28 @@ export function DiaryEditor({
                   required
                   value={form.content}
                   onChange={event => change('content', event.target.value)}
+                  onKeyDown={event => {
+                    if (
+                      event.defaultPrevented ||
+                      event.nativeEvent.isComposing ||
+                      event.altKey ||
+                      event.shiftKey ||
+                      event.key !== 'Enter' ||
+                      !(event.metaKey || event.ctrlKey)
+                    )
+                      return
+                    event.preventDefault()
+                    if (
+                      pending ||
+                      Boolean(recoveryState) ||
+                      Boolean(dateConflict) ||
+                      appendLocked ||
+                      error?.code === 'DIARY_REVISION_CONFLICT' ||
+                      !form.content.trim()
+                    )
+                      return
+                    event.currentTarget.form?.requestSubmit()
+                  }}
                   aria-invalid={invalidField(error, 'content')}
                   aria-describedby={error ? 'content-hint form-error' : 'content-hint'}
                 />
@@ -1268,16 +1440,38 @@ export function DiaryEditor({
               invalid={invalidField(error, 'stockSymbols')}
             />
             {!quick && (
-              <TagField
-                id="editor-tags"
-                value={tagText}
-                onChange={changeTags}
-                recent={recentTags}
-                selected={form.tags.map(tag => tag.trim()).filter(Boolean)}
-                onToggle={toggleRecentTag}
-                invalid={invalidField(error, 'tags')}
-                errorId={error ? 'form-error' : undefined}
-              />
+              <>
+                <TagField
+                  id="editor-tags"
+                  value={tagText}
+                  onChange={changeTags}
+                  recent={recentTags}
+                  selected={form.tags.map(tag => tag.trim()).filter(Boolean)}
+                  onToggle={toggleRecentTag}
+                  invalid={invalidField(error, 'tags')}
+                  errorId={error ? 'form-error' : undefined}
+                />
+                <Disclosure className="quick-snippets">
+                  <DisclosureSummary>
+                    <span className="authoring-summary-row">{quickCopy[locale].snippets}</span>
+                  </DisclosureSummary>
+                  <div className="authoring-field">
+                    <label htmlFor="editor-snippet">{quickCopy[locale].snippets}</label>
+                    <select id="editor-snippet" value={snippetId} onChange={event => setSnippetId(event.target.value)}>
+                      {[...quickSnippets, ...customSnippets].map(item => (
+                        <option value={item.id} key={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="actions">
+                    <button type="button" className="secondary button-compact" onClick={insertSnippet}>
+                      {quickCopy[locale].insert}
+                    </button>
+                  </div>
+                </Disclosure>
+              </>
             )}
           </div>
           {!quick && (
@@ -1299,7 +1493,7 @@ export function DiaryEditor({
               <EditorSection
                 id="transactions"
                 title={ledgerCopy[locale].title}
-                initialOpen={Boolean(initial.transactions?.length)}
+                initialOpen={Boolean(initial.transactions?.length) || initialOpenTransactions || handoffApplied}
               >
                 <BuyTransactionFields inSection value={transactions} pending={pending} onChange={setTransactions} />
               </EditorSection>
@@ -1464,6 +1658,9 @@ export function DiaryEditor({
                 : ''}
         </span>
         <div className="actions">
+          <span className="quick-submit-shortcut">
+            {quickCopy[locale].submitShortcut} <kbd>⌘ / Ctrl Enter</kbd>
+          </span>
           {id && (
             <button type="button" className="secondary" onClick={() => navigate(returnTo ?? `/diaries/${id}`)}>
               {labels.cancel}

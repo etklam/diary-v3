@@ -129,4 +129,27 @@ describe('web share target handoff', () => {
     expect(safeCaptureReturnPath(path)).toBe(path)
     expect(safeCaptureReturnPath(`/diaries/new?url=${encodeURIComponent('javascript:alert(1)')}`)).toBe('/diaries/new')
   })
+
+  it('round-trips open=transactions, tradeType, and tradePrice safely', () => {
+    const path = buildCapturePath('new', { source: 'company', symbol: 'aapl' }, '2026-10-01', undefined, {
+      open: 'transactions',
+      tradeType: 'SELL',
+      tradePrice: '185.5',
+    })
+    expect(path).toBe(
+      '/diaries/new?symbol=AAPL&source=company&date=2026-10-01&open=transactions&tradeType=SELL&tradePrice=185.5',
+    )
+    expect(parseCaptureContext(path.slice(path.indexOf('?')))).toEqual({
+      context: { source: 'company', symbol: 'AAPL' },
+      date: '2026-10-01',
+      open: 'transactions',
+      tradeType: 'SELL',
+      tradePrice: '185.5',
+      issue: null,
+    })
+    expect(safeCaptureReturnPath(path)).toBe(path)
+    expect(parseCaptureContext('?open=other').issue).toBe('unknown-query')
+    expect(parseCaptureContext('?tradeType=HOLD').issue).toBe('unknown-query')
+    expect(parseCaptureContext('?tradePrice=0').issue).toBe('unknown-query')
+  })
 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import {
   calculatePositionSizing,
   positionSizingStrategies,
@@ -41,6 +41,7 @@ export default function PositionSizing() {
   const { locale } = useUi()
   const copy = positionSizingCopy[locale]
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const session = useSessionState()
   const [values, setValues] = useState(initialValues)
   const [strategyId, setStrategyId] = useState<PositionSizingStrategyId>('pyramid')
@@ -51,20 +52,37 @@ export default function PositionSizing() {
   const [pending, setPending] = useState(false)
   const [authPrompt, setAuthPrompt] = useState(false)
   useEffect(() => {
+    let restored = false
     try {
       const draft = JSON.parse(sessionStorage.getItem('position-sizing-draft') ?? 'null') as {
         values?: typeof initialValues
         strategyId?: PositionSizingStrategyId
         roundingMode?: PositionSizingRounding
       } | null
-      if (draft?.values) setValues(draft.values)
+      if (draft?.values) {
+        setValues(draft.values)
+        restored = true
+      }
       if (draft?.strategyId) setStrategyId(draft.strategyId)
       if (draft?.roundingMode) setRoundingMode(draft.roundingMode)
       sessionStorage.removeItem('position-sizing-draft')
     } catch {
       /* A disabled session store must not block the calculator. */
     }
-  }, [])
+    if (!restored) {
+      const symbolParam = searchParams.get('symbol')?.trim().toUpperCase().slice(0, 32) ?? ''
+      const priceParam = searchParams.get('price')?.trim() ?? ''
+      const parsedPrice = priceParam ? Number(priceParam) : Number.NaN
+      const validPrice = Number.isFinite(parsedPrice) && parsedPrice > 0 ? priceParam : ''
+      if (symbolParam || validPrice) {
+        setValues(current => ({
+          ...current,
+          ...(symbolParam ? { symbol: symbolParam } : {}),
+          ...(validPrice ? { price: validPrice } : {}),
+        }))
+      }
+    }
+  }, [searchParams])
   const capital = numberValue(values.capital)
   const price = numberValue(values.price)
   const reserve = numberValue(values.reserve)

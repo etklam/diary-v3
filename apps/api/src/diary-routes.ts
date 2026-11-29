@@ -16,12 +16,14 @@ import {
 import { diaryActivityQuerySchema } from '@diary/contracts/diary-activity'
 import { diaryListQuerySchema } from '@diary/contracts/diary-list'
 import { diarySummaryListResponseSchema } from '@diary/contracts/diary-summary'
+import { diaryExportQuerySchema } from '@diary/contracts/export-import'
 import type { Database } from '@diary/db'
 import { currentUtcDate } from '@diary/domain'
 import type { Context, Hono } from 'hono'
 import { databaseId, fail, isUniqueViolation, parseJson, validationError, type AppEnv } from './app-context.js'
 import { createDiary, deleteDiary, serializeDiary, updateDiary } from './diary.js'
 import { diaryActivity } from './diary-activity.js'
+import { exportUserDiaries } from './diary-export.js'
 import { recentDiaryTags } from './diary-tags.js'
 import { listDiaries, listDiarySummaries } from './diary-list.js'
 import { readDiaryByDate, readDiaryDetail } from './diary-read.js'
@@ -132,6 +134,19 @@ export function registerDiaryRoutes(
         await listDiarySummaries(db, BigInt(session.id), query.data, now(), includeSearchSnippet),
       ),
     )
+  })
+
+  // Literal export path; registered before '/api/diaries/:id'.
+  app.get('/api/diaries/export', async c => {
+    const session = c.get('user')
+    if (!session) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    const query = diaryExportQuerySchema.safeParse(c.req.query())
+    if (!query.success) validationError(query.error)
+    const exported = await exportUserDiaries(db, BigInt(session.id), query.data.format, now())
+    c.header('Content-Type', exported.contentType)
+    c.header('Content-Disposition', `attachment; filename="${exported.filename}"`)
+    c.header('Cache-Control', 'no-store')
+    return c.body(exported.body)
   })
 
   app.get('/api/diaries/:id', async c => {

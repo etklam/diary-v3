@@ -50,7 +50,7 @@ function symbolList(value: string) {
  * purpose: suggestions are a convenience and must never block writing or raise
  * an error in the capture path.
  */
-function useAccountSymbols(requested: boolean) {
+export function useAccountSymbols(requested: boolean) {
   const session = useSessionState()
   const [loaded, setLoaded] = useState<{ revision: number; symbols: string[] } | null>(null)
   useEffect(() => {

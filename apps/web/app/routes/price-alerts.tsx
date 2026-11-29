@@ -40,10 +40,16 @@ export default function PriceAlerts() {
     [attempt, retry] = useState(0),
     [timezone, setTimezone] = useState('UTC')
   const [symbol, setSymbol] = useState(params.get('symbol') ?? ''),
-    [type, setType] = useState<PriceAlertType>('PRICE_ABOVE'),
-    [threshold, setThreshold] = useState(''),
+    [type, setType] = useState<PriceAlertType>(() => {
+      const parsed = priceAlertTypeSchema.safeParse(params.get('type'))
+      return parsed.success ? parsed.data : 'PRICE_ABOVE'
+    }),
+    [threshold, setThreshold] = useState(() => {
+      const raw = params.get('threshold')?.trim() ?? ''
+      return /^\d+(?:\.\d{1,6})?$/.test(raw) ? raw : ''
+    }),
     [direction, setDirection] = useState<MovingAverageDirection>('above'),
-    [message, setMessage] = useState('')
+    [message, setMessage] = useState(() => params.get('message')?.trim().slice(0, 500) ?? '')
   const [editing, setEditing] = useState<string | null>(null),
     [pending, setPending] = useState(false),
     [writeError, setWriteError] = useState<Failure | null>(null),

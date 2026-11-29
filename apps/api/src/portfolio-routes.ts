@@ -2,17 +2,19 @@
  * Position and realized-performance reads over the ledger: current exposure,
  * holdings, live valuation, bounded quote lookups and the closed-trade feeds.
  */
+import { tradeImportRequestSchema } from '@diary/contracts/export-import'
 import { recentClosedTradesQuerySchema } from '@diary/contracts/ledger'
 import type { Database } from '@diary/db'
 import type { Context, Hono } from 'hono'
 import { z } from 'zod'
 import { clientIp, fail, parseJson, validationError, type ApiConfig, type AppEnv } from './app-context.js'
-import { getHoldings, getRecentClosedTrades } from './ledger.js'
+import { getHoldings, getRecentClosedTrades, LedgerValidationError, listRecentStrategies } from './ledger.js'
 import type { createMarketData } from './market-data/index.js'
 import { readPortfolioExposure } from './portfolio-exposure.js'
 import { batchQuotePrices, valuePortfolio } from './portfolio.js'
 import { RATE_LIMIT_POLICIES, type RateLimitPolicy } from './rate-limit/index.js'
-import { exportClosedTrades, tradeExportFilename } from './trade-export.js'
+import { allTradeExportFilename, exportAllTrades, exportClosedTrades, tradeExportFilename } from './trade-export.js'
+import { importUserTrades } from './trade-import.js'
 
 export function registerPortfolioRoutes(
   app: Hono<AppEnv>,
@@ -37,6 +39,13 @@ export function registerPortfolioRoutes(
     const session = c.get('user')
     if (!session) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
     return c.json(await getHoldings(db, BigInt(session.id)), 200)
+  })
+
+  app.get('/api/stocks/strategies', async c => {
+    const session = c.get('user')
+    if (!session) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    c.header('Cache-Control', 'no-store')
+    return c.json(await listRecentStrategies(db, BigInt(session.id)), 200)
   })
 
   app.get('/api/stocks/portfolio', async c => {
@@ -86,5 +95,42 @@ export function registerPortfolioRoutes(
     c.header('Content-Disposition', `attachment; filename="${tradeExportFilename(now(), query.data.symbol)}"`)
     c.header('Cache-Control', 'no-store')
     return c.body(csv)
+  })
+
+  app.get('/api/stats/export-all-trades', async c => {
+    const session = c.get('user')
+    if (!session) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    const query = z
+      .object({
+        symbol: z
+          .string()
+          .trim()
+          .max(20)
+          .transform(value => value.toUpperCase())
+          .optional(),
+      })
+      .strict()
+      .safeParse(c.req.query())
+    if (!query.success) validationError(query.error)
+    const csv = await exportAllTrades(db, BigInt(session.id), query.data.symbol)
+    c.header('Content-Type', 'text/csv; charset=utf-8')
+    c.header('Content-Disposition', `attachment; filename="${allTradeExportFilename(now(), query.data.symbol)}"`)
+    c.header('Cache-Control', 'no-store')
+    return c.body(csv)
+  })
+
+  app.post('/api/stats/import-trades', async c => {
+    const session = c.get('user')
+    if (!session) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    const input = await parseJson(c, tradeImportRequestSchema)
+    try {
+      c.header('Cache-Control', 'no-store')
+      return c.json(await importUserTrades(db, BigInt(session.id), input, now), 201)
+    } catch (error) {
+      if (error instanceof LedgerValidationError) {
+        fail(400, 'SYS_VALIDATION_ERROR', 'Validation failed', [{ field: 'transactions', message: error.message }])
+      }
+      throw error
+    }
   })
 }

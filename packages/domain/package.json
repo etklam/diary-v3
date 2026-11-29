@@ -47,6 +47,8 @@
     "./research-studio": "./src/research-studio.ts",
     "./guru-portfolio-analytics": "./src/guru-portfolio-analytics.ts",
     "./guru-consensus": "./src/guru-consensus.ts",
-    "./guru-analysis": "./src/guru-analysis.ts"
+    "./guru-analysis": "./src/guru-analysis.ts",
+    "./trade-plan-metrics": "./src/trade-plan-metrics.ts",
+    "./trade-csv": "./src/trade-csv.ts"
   }
 }

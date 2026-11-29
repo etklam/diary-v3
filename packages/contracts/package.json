@@ -59,6 +59,7 @@
     "./research-studio": "./src/research-studio.ts",
     "./shared-prompts": "./src/shared-prompts.ts",
     "./guru-analysis": "./src/guru-analysis.ts",
-    "./guru-notifications": "./src/guru-notifications.ts"
+    "./guru-notifications": "./src/guru-notifications.ts",
+    "./export-import": "./src/export-import.ts"
   }
 }

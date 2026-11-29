@@ -14,6 +14,11 @@ export const authoringCopy = {
     preview: 'Preview Markdown',
     writing: 'Back to writing',
     previewRegion: 'Markdown preview',
+    formatHeading: 'Heading',
+    formatBold: 'Bold',
+    formatList: 'Bullet list',
+    formatQuote: 'Quote',
+    formatTable: 'Table',
   },
   'zh-TW': {
     tags: '標籤（每行一個，或以逗號分隔）',
@@ -21,6 +26,11 @@ export const authoringCopy = {
     preview: '預覽 Markdown',
     writing: '回到編寫',
     previewRegion: 'Markdown 預覽',
+    formatHeading: '標題',
+    formatBold: '粗體',
+    formatList: '項目清單',
+    formatQuote: '引用',
+    formatTable: '表格',
   },
   'zh-CN': {
     tags: '标签（每行一个，或以逗号分隔）',
@@ -28,7 +38,62 @@ export const authoringCopy = {
     preview: '预览 Markdown',
     writing: '回到编写',
     previewRegion: 'Markdown 预览',
+    formatHeading: '标题',
+    formatBold: '粗体',
+    formatList: '项目列表',
+    formatQuote: '引用',
+    formatTable: '表格',
   },
+}
+
+export type MarkdownFormatAction = 'heading' | 'bold' | 'list' | 'quote' | 'table'
+
+export function applyMarkdownFormat(
+  text: string,
+  selectionStart: number,
+  selectionEnd: number,
+  action: MarkdownFormatAction,
+): { value: string; selectionStart: number; selectionEnd: number } {
+  const start = Math.max(0, Math.min(selectionStart, text.length))
+  const end = Math.max(start, Math.min(selectionEnd, text.length))
+  const before = text.slice(0, start)
+  const selected = text.slice(start, end)
+  const after = text.slice(end)
+
+  if (action === 'bold') {
+    const inner = selected || 'text'
+    const inserted = `**${inner}**`
+    return {
+      value: `${before}${inserted}${after}`,
+      selectionStart: start + 2,
+      selectionEnd: start + 2 + inner.length,
+    }
+  }
+
+  if (action === 'table') {
+    const table = '| Item | Note |\n| --- | --- |\n|  |  |'
+    const prefix = before && !before.endsWith('\n') ? '\n\n' : before && !before.endsWith('\n\n') ? '\n' : ''
+    const suffix = after && !after.startsWith('\n') ? '\n' : ''
+    const value = `${before}${prefix}${table}${suffix}${after}`
+    const caret = before.length + prefix.length + table.indexOf('|  |  |') + 2
+    return { value, selectionStart: caret, selectionEnd: caret }
+  }
+
+  const linePrefix = action === 'heading' ? '## ' : action === 'list' ? '- ' : '> '
+  const lineStart = before.lastIndexOf('\n') + 1
+  const lineEndOffset = after.indexOf('\n')
+  const lineEnd = lineEndOffset < 0 ? text.length : end + lineEndOffset
+  const block = text.slice(lineStart, lineEnd)
+  const formatted = block
+    .split('\n')
+    .map(line => (line.startsWith(linePrefix) ? line : `${linePrefix}${line}`))
+    .join('\n')
+  const value = `${text.slice(0, lineStart)}${formatted}${text.slice(lineEnd)}`
+  return {
+    value,
+    selectionStart: lineStart + formatted.length,
+    selectionEnd: lineStart + formatted.length,
+  }
 }
 
 /**
@@ -104,14 +169,28 @@ export function TagField({
 }
 
 /** The row bound to the writing area: the same tools in the same place on both paths. */
+const FORMAT_BUTTONS: ReadonlyArray<{
+  action: MarkdownFormatAction
+  token: string
+  key: keyof typeof authoringCopy.en
+}> = [
+  { action: 'heading', token: 'H2', key: 'formatHeading' },
+  { action: 'bold', token: 'B', key: 'formatBold' },
+  { action: 'list', token: '•', key: 'formatList' },
+  { action: 'quote', token: '>', key: 'formatQuote' },
+  { action: 'table', token: '⊞', key: 'formatTable' },
+]
+
 export function WritingToolbar({
   preview,
   onTogglePreview,
+  onFormat,
   children,
   status,
 }: {
   preview: boolean
   onTogglePreview: () => void
+  onFormat?: (action: MarkdownFormatAction) => void
   children?: ReactNode
   status?: ReactNode
 }) {
@@ -122,6 +201,22 @@ export function WritingToolbar({
       <button type="button" className="quiet-button button-compact" aria-pressed={preview} onClick={onTogglePreview}>
         {preview ? c.writing : c.preview}
       </button>
+      {!preview && onFormat && (
+        <span className="writing-format-group">
+          {FORMAT_BUTTONS.map(item => (
+            <button
+              key={item.action}
+              type="button"
+              className="quiet-button button-compact writing-format-button"
+              aria-label={c[item.key]}
+              title={c[item.key]}
+              onClick={() => onFormat(item.action)}
+            >
+              {item.token}
+            </button>
+          ))}
+        </span>
+      )}
       {children}
       {status}
     </div>

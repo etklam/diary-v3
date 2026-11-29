@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { marketQuoteSchema, type MarketQuote } from '@diary/contracts/market'
 import {
   stockWatchlistCreateRequestSchema,
   stockWatchlistDeleteResponseSchema,
@@ -14,11 +15,11 @@ import { Icon } from '../icons'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { getSessionRevision, signInPath, useSessionState } from '../session'
 import { watchlistCopy, type WatchlistCopy } from '../watchlist-copy'
-import { formatDay } from '../market-display'
+import { formatAmount, formatDay, formatSignedPercent, marketClass } from '../market-display'
 import '../trade-plan.css'
 import '../watchlist.css'
 
-type SortMode = 'order' | 'research' | 'symbol'
+type SortMode = 'order' | 'research' | 'symbol' | 'change'
 type FilterMode = 'all' | 'researched' | 'unresearched'
 type PendingAction = 'move-up' | 'move-down' | 'pin' | 'remove'
 type ReorderApi = typeof api & {
@@ -36,6 +37,8 @@ function compareCustom(a: StockWatchlistItem, b: StockWatchlistItem) {
 function WatchlistRow({
   item,
   c,
+  locale,
+  quote,
   arranging,
   index,
   visibleItems,
@@ -47,6 +50,8 @@ function WatchlistRow({
 }: {
   item: StockWatchlistItem
   c: WatchlistCopy
+  locale: string
+  quote?: MarketQuote | null
   arranging: boolean
   index: number
   visibleItems: StockWatchlistItem[]
@@ -73,6 +78,18 @@ function WatchlistRow({
           <Link to={company}>{item.stock.symbol}</Link>
         </h3>
         {item.stock.name && <p>{item.stock.name}</p>}
+        <p className="watch-quote muted">
+          <span>
+            {c.price}: <span className="figure">{formatAmount(locale, quote?.regularMarketPrice)}</span>
+          </span>{' '}
+          ·{' '}
+          <span>
+            {c.dayChange}:{' '}
+            <span className={`figure ${marketClass(quote?.changePercent)}`}>
+              {formatSignedPercent(locale, quote?.changePercent)}
+            </span>
+          </span>
+        </p>
         {item.pinned && (
           <p className="watch-pinned">
             <span className="badge">{c.pinnedMark}</span>
@@ -174,6 +191,10 @@ export default function Watchlist() {
   const [undoPending, setUndoPending] = useState(false)
   const [undoError, setUndoError] = useState<Failure | null>(null)
   const [itemsSessionRevision, setItemsSessionRevision] = useState<number | null>(null)
+  const [quotes, setQuotes] = useState<Record<string, MarketQuote>>({})
+  const [quotesLoading, setQuotesLoading] = useState(false)
+  const [quotesError, setQuotesError] = useState(false)
+  const [quoteAttempt, retryQuotes] = useState(0)
   const translate = useRef(t)
   translate.current = t
   const mutationControllers = useRef(new Map<string, AbortController>())
@@ -193,6 +214,9 @@ export default function Watchlist() {
     mutationControllers.current.clear()
     setItems(null)
     setItemsSessionRevision(null)
+    setQuotes({})
+    setQuotesLoading(false)
+    setQuotesError(false)
     setRowErrors({})
     setWriteError(null)
     setSaved(false)
@@ -549,6 +573,63 @@ export default function Watchlist() {
 
   const sessionItems = session.authenticated === true && itemsSessionRevision === session.revision ? items : null
   const sessionUndo = sessionItems ? undo : null
+  const watchlistSymbols = useMemo(
+    () => [...new Set((sessionItems ?? []).map(row => row.stock.symbol))].sort(),
+    [sessionItems],
+  )
+  const watchlistSymbolKey = watchlistSymbols.join(',')
+
+  useEffect(() => {
+    if (session.authenticated !== true || !watchlistSymbolKey) {
+      setQuotesLoading(false)
+      if (!watchlistSymbolKey) setQuotes({})
+      return
+    }
+    const symbols = watchlistSymbolKey.split(',').filter(Boolean)
+    const controller = new AbortController()
+    const requestEpoch = privateEpoch.current
+    const requestSessionRevision = session.revision
+    setQuotesLoading(true)
+    setQuotesError(false)
+    void (async () => {
+      const nextQuotes: Record<string, MarketQuote> = {}
+      let hadError = false
+      for (let i = 0; i < symbols.length; i += 25) {
+        if (controller.signal.aborted) return
+        const chunk = symbols.slice(i, i + 25)
+        try {
+          const result = await api.POST('/api/stocks/prices', { body: { symbols: chunk }, signal: controller.signal })
+          if (
+            controller.signal.aborted ||
+            requestEpoch !== privateEpoch.current ||
+            requestSessionRevision !== getSessionRevision()
+          )
+            return
+          if (result.response.ok && result.data && typeof result.data === 'object') {
+            for (const [symbol, raw] of Object.entries(result.data)) {
+              const parsed = marketQuoteSchema.safeParse(raw)
+              if (parsed.success) nextQuotes[symbol] = parsed.data
+            }
+          } else {
+            hadError = true
+          }
+        } catch {
+          if (controller.signal.aborted) return
+          hadError = true
+        }
+      }
+      if (
+        controller.signal.aborted ||
+        requestEpoch !== privateEpoch.current ||
+        requestSessionRevision !== getSessionRevision()
+      )
+        return
+      setQuotes(nextQuotes)
+      setQuotesError(hadError && Object.keys(nextQuotes).length === 0)
+      setQuotesLoading(false)
+    })()
+    return () => controller.abort()
+  }, [quoteAttempt, session.authenticated, session.revision, watchlistSymbolKey])
 
   useEffect(() => {
     if (
@@ -560,6 +641,18 @@ export default function Watchlist() {
 
   const ordered = useMemo(() => {
     const list = [...(sessionItems ?? [])]
+    if (sort === 'change')
+      return list.sort((a, b) => {
+        const qa = quotes[a.stock.symbol]?.changePercent
+        const qb = quotes[b.stock.symbol]?.changePercent
+        if (qa === undefined || qa === null) {
+          if (qb === undefined || qb === null)
+            return a.stock.symbol.localeCompare(b.stock.symbol) || a.id.localeCompare(b.id)
+          return 1
+        }
+        if (qb === undefined || qb === null) return -1
+        return qb - qa || a.stock.symbol.localeCompare(b.stock.symbol) || a.id.localeCompare(b.id)
+      })
     if (sort === 'symbol')
       return list.sort((a, b) => a.stock.symbol.localeCompare(b.stock.symbol) || a.id.localeCompare(b.id))
     if (sort === 'research')
@@ -570,7 +663,7 @@ export default function Watchlist() {
           a.id.localeCompare(b.id),
       )
     return list.sort(compareCustom)
-  }, [sessionItems, sort])
+  }, [quotes, sessionItems, sort])
   const visible = ordered.filter(item => {
     const needle = search.trim().toLocaleLowerCase()
     const matchesSearch =
@@ -692,6 +785,15 @@ export default function Watchlist() {
               <ActionButton
                 type="button"
                 className="secondary"
+                pending={quotesLoading}
+                disabled={!watchlistSymbols.length}
+                onClick={() => retryQuotes(value => value + 1)}
+              >
+                {c.refreshQuotes}
+              </ActionButton>
+              <ActionButton
+                type="button"
+                className="secondary"
                 pending={loading}
                 onClick={() => retry(value => value + 1)}
               >
@@ -699,6 +801,11 @@ export default function Watchlist() {
               </ActionButton>
             </div>
           </div>
+          {quotesError && (
+            <p className="muted" role="status">
+              {c.quotesUnavailable}
+            </p>
+          )}
           <div className="watch-toolbar">
             <label>
               {c.search}
@@ -718,6 +825,7 @@ export default function Watchlist() {
                 <option value="order">{c.sortOrder}</option>
                 <option value="research">{c.byResearch}</option>
                 <option value="symbol">{c.bySymbol}</option>
+                <option value="change">{c.byChange}</option>
               </select>
             </label>
           </div>
@@ -734,6 +842,8 @@ export default function Watchlist() {
                     key={item.id}
                     item={item}
                     c={c}
+                    locale={locale}
+                    quote={quotes[item.stock.symbol] ?? null}
                     arranging={arranging}
                     index={index}
                     visibleItems={visible}

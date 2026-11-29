@@ -14,6 +14,13 @@
   margin: 0;
 }
 
+.company-watchlist-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .market-lookup {
   display: flex;
   align-items: flex-end;

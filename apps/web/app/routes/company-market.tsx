@@ -1,13 +1,18 @@
 import { CompanyContext } from '../company-context'
 import { buildCapturePath, captureContextForCompanySymbol } from '../capture-context'
 import { StockNotes } from '../stock-notes'
-import { stockSymbolSchema } from '@diary/contracts/watchlist'
+import {
+  stockSymbolSchema,
+  stockWatchlistCreateRequestSchema,
+  stockWatchlistResponseSchema,
+} from '@diary/contracts/watchlist'
 import { Evidence } from '../evidence'
 import { StockGuruPanel } from '../stock-guru-panel'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { marketSymbolSchema, type MarketQuote, type MarketHistorical, type MarketRange } from '@diary/contracts/market'
-import { api, Disclosure, DisclosureSummary, useUi } from '../ui'
+import { ActionButton, api, Disclosure, DisclosureSummary, useUi } from '../ui'
+import { defineCopy } from '../locale-copy'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { useSessionState } from '../session'
 import {
@@ -170,6 +175,136 @@ type ReadState<T> = {
 }
 const initial = <T,>(): ReadState<T> => ({ data: null, pending: true, error: null, source: null, fetchedAt: null })
 const ranges: MarketRange[] = ['1mo', '3mo', '6mo', '1y', '5y', 'max']
+const watchlistHeaders = { 'x-watchlist-features': 'management-v1' } as const
+
+const companyActionCopy = defineCopy(
+  {
+    addWatchlist: '加入關注清單',
+    inWatchlist: '已在關注清單（移除）',
+    watchlistAdded: '已加入關注清單。',
+    watchlistRemoved: '已從關注清單移除。',
+    watchlistFailed: '暫時無法更新關注清單。',
+    logTrade: '記錄交易',
+    tradePlan: '建立交易計劃',
+    positionSizing: '計算倉位',
+    priceAlert: '價格提醒',
+    thesis: '投資論點',
+  },
+  {
+    'zh-CN': {
+      addWatchlist: '加入关注清单',
+      inWatchlist: '已在关注清单（移除）',
+      watchlistAdded: '已加入关注清单。',
+      watchlistRemoved: '已从关注清单移除。',
+      watchlistFailed: '暂时无法更新关注清单。',
+      logTrade: '记录交易',
+      tradePlan: '创建交易计划',
+      positionSizing: '计算仓位',
+      priceAlert: '价格提醒',
+      thesis: '投资论点',
+    },
+    en: {
+      addWatchlist: 'Add to watchlist',
+      inWatchlist: 'In watchlist (remove)',
+      watchlistAdded: 'Added to watchlist.',
+      watchlistRemoved: 'Removed from watchlist.',
+      watchlistFailed: 'Unable to update watchlist.',
+      logTrade: 'Log trade',
+      tradePlan: 'Create trade plan',
+      positionSizing: 'Position sizing',
+      priceAlert: 'Price alert',
+      thesis: 'Investment thesis',
+    },
+  },
+)
+
+function CompanyWatchlistToggle({ symbol }: { symbol: string }) {
+  const { locale } = useUi()
+  const c = companyActionCopy[locale]
+  const [itemId, setItemId] = useState<string | null>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoaded(false)
+    setItemId(null)
+    setStatus('')
+    setError('')
+    api
+      .GET('/api/stocks/watchlist', { headers: watchlistHeaders, signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return
+        const parsed = stockWatchlistResponseSchema.safeParse(result.data)
+        if (result.response.ok && parsed.success) {
+          const match = parsed.data.items.find(item => item.stock.symbol.toUpperCase() === symbol.toUpperCase())
+          setItemId(match?.id ?? null)
+          setLoaded(true)
+        }
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [symbol])
+
+  async function toggle() {
+    if (pending || !loaded) return
+    setPending(true)
+    setStatus('')
+    setError('')
+    try {
+      if (itemId) {
+        const result = await api.DELETE('/api/stocks/watchlist/{id}', { params: { path: { id: itemId } } })
+        if (!result.response.ok) {
+          setError(c.watchlistFailed)
+          return
+        }
+        setItemId(null)
+        setStatus(c.watchlistRemoved)
+      } else {
+        const body = stockWatchlistCreateRequestSchema.parse({ symbol })
+        const result = await api.POST('/api/stocks/watchlist', { headers: watchlistHeaders, body })
+        if (!result.response.ok || !result.data) {
+          setError(c.watchlistFailed)
+          return
+        }
+        setItemId(result.data.id)
+        setStatus(c.watchlistAdded)
+      }
+    } catch {
+      setError(c.watchlistFailed)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <span className="company-watchlist-toggle">
+      <ActionButton
+        type="button"
+        className="secondary button-compact"
+        data-testid="company-watchlist-toggle"
+        disabled={!loaded}
+        pending={pending}
+        aria-pressed={Boolean(itemId)}
+        onClick={() => void toggle()}
+      >
+        {itemId ? c.inWatchlist : c.addWatchlist}
+      </ActionButton>
+      {status && (
+        <span className="muted" role="status">
+          {status}
+        </span>
+      )}
+      {error && (
+        <span className="error" role="alert">
+          {error}
+        </span>
+      )}
+    </span>
+  )
+}
 
 export default function CompanyMarket() {
   const { locale, t } = useUi()
@@ -276,6 +411,12 @@ export default function CompanyMarket() {
     () => (history.error ? { ...history.error, message: text.historyError } : null),
     [history.error, text.historyError],
   )
+  const actionsCopy = companyActionCopy[locale]
+  const positionSizingHref = `/tools/position-sizing?symbol=${encodeURIComponent(symbol)}${
+    quote.data && quote.data.regularMarketPrice > 0
+      ? `&price=${encodeURIComponent(String(quote.data.regularMarketPrice))}`
+      : ''
+  }`
   const rows = history.data ? [...history.data].reverse() : []
   const count = Math.max(1, Math.ceil(rows.length / 50))
   const company = stockSymbolSchema.safeParse(symbol).success
@@ -313,6 +454,38 @@ export default function CompanyMarket() {
               <Link className="button secondary" to={buildCapturePath('new', capture)}>
                 {captureCopy.full}
               </Link>
+              {personal && (
+                <>
+                  <Link
+                    className="button quiet-button button-compact"
+                    to={`/diaries/new?symbol=${encodeURIComponent(symbol)}&source=company&open=transactions`}
+                  >
+                    {actionsCopy.logTrade}
+                  </Link>
+                  <Link
+                    className="button quiet-button button-compact"
+                    to={`/trade-plans/new?symbol=${encodeURIComponent(symbol)}`}
+                  >
+                    {actionsCopy.tradePlan}
+                  </Link>
+                  <Link
+                    className="button quiet-button button-compact"
+                    to={`/stocks/alerts?symbol=${encodeURIComponent(symbol)}`}
+                  >
+                    {actionsCopy.priceAlert}
+                  </Link>
+                  <Link
+                    className="button quiet-button button-compact"
+                    to={`/stocks/${encodeURIComponent(symbol)}/thesis`}
+                  >
+                    {actionsCopy.thesis}
+                  </Link>
+                </>
+              )}
+              <Link className="button quiet-button button-compact" to={positionSizingHref}>
+                {actionsCopy.positionSizing}
+              </Link>
+              {personal && <CompanyWatchlistToggle symbol={symbol} />}
             </>
           ) : (
             <p className="muted">{captureCopy.unsupported}</p>

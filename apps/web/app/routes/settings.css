@@ -75,3 +75,54 @@
 .settings-page .device-timezone {
   justify-self: start;
 }
+
+.settings-display,
+.settings-data-tools {
+  margin-top: var(--space-8);
+  padding-top: var(--section-gap);
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings-data-tools h2 {
+  margin: 0;
+}
+
+.settings-import-disclosure {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings-import-inputs,
+.settings-import-mapping {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings-import-mapping {
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.settings-import-errors {
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--danger);
+}
+
+.settings-import-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.settings-import-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.settings-import-table th,
+.settings-import-table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}

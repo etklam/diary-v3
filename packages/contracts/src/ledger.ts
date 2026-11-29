@@ -127,9 +127,16 @@ export const recentClosedTradesResponseSchema = z
   })
   .strict()
 
+export const recentStrategiesResponseSchema = z
+  .object({
+    strategies: z.array(z.string()).max(50),
+  })
+  .strict()
+
 export type BuyTransactionInput = z.infer<typeof buyTransactionInputSchema>
 export type LedgerTransactionInput = z.infer<typeof ledgerTransactionInputSchema>
 export type LedgerTransactionUpdateInput = z.infer<typeof ledgerTransactionUpdateInputSchema>
 export type LedgerTransactionResponse = z.infer<typeof ledgerTransactionResponseSchema>
 export type Holding = z.infer<typeof holdingSchema>
 export type RecentClosedTradesQuery = z.output<typeof recentClosedTradesQuerySchema>
+export type RecentStrategiesResponse = z.infer<typeof recentStrategiesResponseSchema>

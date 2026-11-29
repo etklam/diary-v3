@@ -9,6 +9,7 @@ export const diarySavedViewQuerySchema = z
   .object({
     search: z.string().trim().min(1).max(500).optional(),
     symbol: z.string().trim().min(1).max(20).optional(),
+    tag: z.string().trim().min(1).max(100).optional(),
     dateFrom: calendarDateSchema.optional(),
     dateTo: calendarDateSchema.optional(),
     reviewStatus: z.enum(['none', 'pending', 'reviewed']).optional(),

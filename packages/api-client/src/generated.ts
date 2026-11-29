@@ -406,6 +406,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/diaries/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["diariesExportGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/diaries/summary": {
         parameters: {
             query?: never;
@@ -570,6 +586,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stocks/strategies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stocksStrategiesGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/holidays": {
         parameters: {
             query?: never;
@@ -629,6 +661,38 @@ export interface paths {
         get: operations["exportClosedTradesGet"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/export-all-trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportAllTradesGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stats/import-trades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["importTradesPost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1076,6 +1140,22 @@ export interface paths {
         };
         get?: never;
         put: operations["alertDismiss"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alerts/{id}/snooze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["alertSnooze"];
         post?: never;
         delete?: never;
         options?: never;
@@ -4204,6 +4284,7 @@ export interface components {
             query: {
                 search?: string;
                 symbol?: string;
+                tag?: string;
                 dateFrom?: string;
                 dateTo?: string;
                 /** @enum {string} */
@@ -4225,6 +4306,7 @@ export interface components {
                 query: {
                     search?: string;
                     symbol?: string;
+                    tag?: string;
                     dateFrom?: string;
                     dateTo?: string;
                     /** @enum {string} */
@@ -4266,6 +4348,31 @@ export interface components {
             avgCost: string;
             totalCost: string;
         }[];
+        RecentStrategiesResponse: {
+            strategies: string[];
+        };
+        TradeImportRequest: {
+            trades: {
+                symbol: string;
+                quantity: number | string;
+                price: number | string;
+                /** Format: date-time */
+                tradeDate: string;
+                notes?: string | null;
+                strategy?: string | null;
+                emotion?: string | null;
+                /** @enum {string} */
+                type: "BUY" | "SELL";
+                date: string;
+            }[];
+            defaultTitlePrefix?: string;
+        };
+        TradeImportResponse: {
+            importedTrades: number;
+            createdDiaries: number;
+            updatedDiaries: number;
+            diaryIds: string[];
+        };
         RecentClosedTradesResponse: {
             trades: {
                 id: string;
@@ -11096,6 +11203,7 @@ export interface operations {
                 limit?: number;
                 search?: string;
                 symbol?: string;
+                tag?: string;
                 sortBy?: "date-desc" | "date-asc" | "title-asc" | "title-desc";
                 dateFrom?: string;
                 dateTo?: string;
@@ -11548,6 +11656,56 @@ export interface operations {
             };
         };
     };
+    diariesExportGet: {
+        parameters: {
+            query?: {
+                format?: "json" | "markdown";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Owner diary export in JSON or Markdown format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "text/markdown": string;
+                };
+            };
+            /** @description HTTP 400 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 401 error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 500 error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     diariesSummaryList: {
         parameters: {
             query?: {
@@ -11555,6 +11713,7 @@ export interface operations {
                 limit?: number;
                 search?: string;
                 symbol?: string;
+                tag?: string;
                 sortBy?: "date-desc" | "date-asc" | "title-asc" | "title-desc";
                 dateFrom?: string;
                 dateTo?: string;
@@ -11659,6 +11818,7 @@ export interface operations {
                     query: {
                         search?: string;
                         symbol?: string;
+                        tag?: string;
                         dateFrom?: string;
                         dateTo?: string;
                         /** @enum {string} */
@@ -11792,6 +11952,7 @@ export interface operations {
                     query?: {
                         search?: string;
                         symbol?: string;
+                        tag?: string;
                         dateFrom?: string;
                         dateTo?: string;
                         /** @enum {string} */
@@ -12244,6 +12405,44 @@ export interface operations {
             };
         };
     };
+    stocksStrategiesGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Distinct strategy names most recently used by the signed-in account */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecentStrategiesResponse"];
+                };
+            };
+            /** @description HTTP 401 error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 500 error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     holidaysGet: {
         parameters: {
             query: {
@@ -12513,6 +12712,116 @@ export interface operations {
             };
             /** @description HTTP 401 error */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 500 error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    exportAllTradesGet: {
+        parameters: {
+            query?: {
+                symbol?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All owner BUY and SELL ledger trades as CSV attachment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description HTTP 400 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 401 error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 500 error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    importTradesPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Batch of BUY/SELL ledger trades grouped by calendar date */
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TradeImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Imported trade counts and affected diaries */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeImportResponse"];
+                };
+            };
+            /** @description HTTP 400 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 401 error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 403 error */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15645,6 +15954,8 @@ export interface operations {
                             realizedPnL: number;
                             winRate: number;
                         } | null;
+                        currentMonthTradeCount?: number;
+                        currentMonthKey?: string;
                     };
                 };
             };
@@ -15883,6 +16194,99 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Dismissed reminder */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        id: string;
+                        diaryId: string;
+                        message: string;
+                        /** Format: date-time */
+                        triggerAt: string;
+                        isDismissed: boolean;
+                        /** @enum {string|null} */
+                        recurringMode: "WEEK" | "MONTH" | null;
+                        parentId: string | null;
+                        instanceNumber: number;
+                        isPaused: boolean;
+                        /** Format: date-time */
+                        createdAt: string;
+                        diary: {
+                            id: string;
+                            title: string;
+                        } | null;
+                    };
+                };
+            };
+            /** @description HTTP 400 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 401 error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 403 error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 404 error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 500 error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    alertSnooze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /** @description New UTC trigger timestamp */
+        requestBody?: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    triggerAt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Snoozed reminder */
             200: {
                 headers: {
                     [name: string]: unknown;

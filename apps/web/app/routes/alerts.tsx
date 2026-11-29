@@ -6,10 +6,11 @@ import { ActionButton, api, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath } from '../session'
 import { reminderCopy, type ReminderDraft } from '../alert-fields'
-import { changeInstantLocalValue, localTradeChoices, resolveLocalTradeInstant } from '../trade-time'
+import { DiaryPicker, type PickerDiary } from '../diary-picker'
+import { changeInstantLocalValue, localTradeChoices, localTradeValue, resolveLocalTradeInstant } from '../trade-time'
 import '../trade-plan.css'
 import '../alerts.css'
-import { deviceTimeZone, formatDay, formatInstantIn } from '../market-display'
+import { deviceTimeZone, formatInstantIn } from '../market-display'
 const copy = {
   en: {
     title: 'Diary reminders',
@@ -24,6 +25,7 @@ const copy = {
     paused: 'Paused',
     timezone: 'Times shown in',
     done: 'Reminder dismissed.',
+    snoozed: 'Reminder snoozed.',
     rootHint: 'Dismissing the first occurrence also dismisses the remaining series.',
     write: 'Write a diary',
     create: 'Set a reminder',
@@ -34,6 +36,11 @@ const copy = {
     invalid: 'Check the diary, message and reminder time. Choose a UTC instant when the clock repeats.',
     noOccurrence: 'That repeat produced no reminder. Choose an earlier start date.',
     noDiaries: 'Write a diary entry first before attaching a reminder.',
+    presetTomorrow: 'Tomorrow 09:00',
+    preset3d: '+3 days',
+    preset1w: '+1 week',
+    snooze1d: 'Snooze +1d',
+    snooze1w: 'Snooze +1w',
   },
   'zh-TW': {
     title: '日記提醒',
@@ -48,6 +55,7 @@ const copy = {
     paused: '已暫停',
     timezone: '時間顯示時區',
     done: '已取消提醒。',
+    snoozed: '已延後提醒。',
     rootHint: '取消首筆提醒會同時取消整組剩餘提醒。',
     write: '寫日記',
     create: '設定提醒',
@@ -58,6 +66,11 @@ const copy = {
     invalid: '請檢查日記、訊息及提醒時間；時鐘重複時選擇 UTC 時刻。',
     noOccurrence: '這個重複設定沒有產生提醒，請選擇較早的開始日期。',
     noDiaries: '請先寫一篇日記，再為它加上提醒。',
+    presetTomorrow: '明早 09:00',
+    preset3d: '3 天後',
+    preset1w: '1 週後',
+    snooze1d: '延後 1 天',
+    snooze1w: '延後 1 週',
   },
   'zh-CN': {
     title: '日记提醒',
@@ -72,6 +85,7 @@ const copy = {
     paused: '已暂停',
     timezone: '时间显示时区',
     done: '已取消提醒。',
+    snoozed: '已延后提醒。',
     rootHint: '取消首条提醒会同时取消整组剩余提醒。',
     write: '写日记',
     create: '设置提醒',
@@ -82,6 +96,11 @@ const copy = {
     invalid: '请检查日记、消息及提醒时间；时钟重复时选择 UTC 时刻。',
     noOccurrence: '这个重复设置没有生成提醒，请选择较早的开始日期。',
     noDiaries: '请先写一篇日记，再为它加上提醒。',
+    presetTomorrow: '明早 09:00',
+    preset3d: '3 天后',
+    preset1w: '1 周后',
+    snooze1d: '延后 1 天',
+    snooze1w: '延后 1 周',
   },
 }
 export default function Alerts() {
@@ -100,7 +119,9 @@ export default function Alerts() {
     [diaryAttempt, retryDiaries] = useState(0),
     [pending, setPending] = useState<string | null>(null),
     [done, setDone] = useState(false),
-    [created, setCreated] = useState(false)
+    [snoozed, setSnoozed] = useState(false),
+    [created, setCreated] = useState(false),
+    [selectedDiary, setSelectedDiary] = useState<PickerDiary | null>(null)
   // One reminder being composed: the diary it belongs to, its message, and the
   // same local-time plus explicit-instant pair the editor uses, so a repeated
   // clock hour is resolved here exactly as it is there.
@@ -114,7 +135,7 @@ export default function Alerts() {
   const translate = useRef(t)
   translate.current = t
   const mutation = useRef<AbortController | null>(null),
-    diarySelect = useRef<HTMLSelectElement>(null)
+    diaryTrigger = useRef<HTMLButtonElement>(null)
   useEffect(() => () => mutation.current?.abort(), [])
   useEffect(() => {
     const controller = new AbortController()
@@ -181,6 +202,7 @@ export default function Alerts() {
     setPending(id)
     setWriteError(null)
     setDone(false)
+    setSnoozed(false)
     setCreated(false)
     try {
       const result = await api.PUT('/api/alerts/{id}/dismiss', { params: { path: { id } }, signal: controller.signal })
@@ -197,6 +219,43 @@ export default function Alerts() {
     } finally {
       if (!controller.signal.aborted) setPending(null)
     }
+  }
+  async function snooze(id: string, days: number) {
+    if (pending) return
+    const controller = new AbortController()
+    mutation.current = controller
+    setPending(id)
+    setWriteError(null)
+    setDone(false)
+    setSnoozed(false)
+    setCreated(false)
+    try {
+      const triggerAt = new Date(Date.now() + days * 86_400_000).toISOString()
+      const result = await api.PUT('/api/alerts/{id}/snooze', {
+        params: { path: { id } },
+        body: { triggerAt },
+        signal: controller.signal,
+      })
+      if (controller.signal.aborted) return
+      if (!result.response.ok) {
+        setWriteError(apiFailure(result.error, t('failed')))
+        return
+      }
+      window.dispatchEvent(new Event('diary-reminders-changed'))
+      setSnoozed(true)
+      retry(value => value + 1)
+    } catch {
+      if (!controller.signal.aborted) setWriteError(apiFailure(null, t('connection')))
+    } finally {
+      if (!controller.signal.aborted) setPending(null)
+    }
+  }
+  function applyTriggerPreset(daysAhead: number, hour = 9) {
+    const target = new Date()
+    target.setDate(target.getDate() + daysAhead)
+    target.setHours(hour, 0, 0, 0)
+    const next = localTradeValue(target)
+    setDraft(current => ({ ...current, time: next, instant: '' }))
   }
   async function create(event: FormEvent) {
     event.preventDefault()
@@ -216,6 +275,7 @@ export default function Alerts() {
     setPending('create')
     setWriteError(null)
     setDone(false)
+    setSnoozed(false)
     setCreated(false)
     try {
       const result = await api.POST('/api/alerts', { body: body.data, signal: controller.signal })
@@ -283,23 +343,17 @@ export default function Alerts() {
                 <fieldset disabled={pending !== null}>
                   <legend className="sr-only">{c.create}</legend>
                   <div className="plan-grid">
-                    <label>
-                      {c.diary}
-                      <select
-                        ref={diarySelect}
-                        aria-label={c.diary}
-                        required
-                        value={draft.diaryId}
-                        onChange={event => setDraft(current => ({ ...current, diaryId: event.target.value }))}
-                      >
-                        <option value="">—</option>
-                        {diaries.map(diary => (
-                          <option key={diary.id} value={diary.id}>
-                            {formatDay(diary.date)} · {diary.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <div>
+                      <span>{c.diary}</span>
+                      <DiaryPicker
+                        value={selectedDiary}
+                        triggerRef={diaryTrigger}
+                        onChange={diary => {
+                          setSelectedDiary(diary)
+                          setDraft(current => ({ ...current, diaryId: diary?.id ?? '' }))
+                        }}
+                      />
+                    </div>
                     <label>
                       {rc.time}
                       <input
@@ -315,6 +369,29 @@ export default function Alerts() {
                           setDraft(current => ({ ...current, time: edit.value, instant: edit.instant }))
                         }}
                       />
+                      <div className="actions">
+                        <button
+                          type="button"
+                          className="secondary button-compact"
+                          onClick={() => applyTriggerPreset(1, 9)}
+                        >
+                          {c.presetTomorrow}
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary button-compact"
+                          onClick={() => applyTriggerPreset(3, 9)}
+                        >
+                          {c.preset3d}
+                        </button>
+                        <button
+                          type="button"
+                          className="secondary button-compact"
+                          onClick={() => applyTriggerPreset(7, 9)}
+                        >
+                          {c.preset1w}
+                        </button>
+                      </div>
                     </label>
                     {choices.length > 1 && (
                       <label>
@@ -373,6 +450,7 @@ export default function Alerts() {
           </section>
           {created && <p role="status">{c.created}</p>}
           {done && <p role="status">{c.done}</p>}
+          {snoozed && <p role="status">{c.snoozed}</p>}
           {writeError && <FailureNotice failure={writeError} />}
           <section className="panel reminder-list" aria-labelledby="reminder-list-title">
             <div className="section-head">
@@ -391,8 +469,8 @@ export default function Alerts() {
                     type="button"
                     className="secondary"
                     onClick={() => {
-                      diarySelect.current?.scrollIntoView({ block: 'center', behavior: 'auto' })
-                      diarySelect.current?.focus()
+                      diaryTrigger.current?.scrollIntoView({ block: 'center', behavior: 'auto' })
+                      diaryTrigger.current?.focus()
                     }}
                   >
                     {c.create}
@@ -435,14 +513,34 @@ export default function Alerts() {
                         <h3>{row.message}</h3>
                         <div className="plan-header">
                           <Link to={`/diaries/${row.diaryId}`}>{row.diary?.title ?? c.open}</Link>
-                          <ActionButton
-                            className="quiet-button"
-                            pending={pending === row.id}
-                            disabled={pending !== null}
-                            onClick={() => void dismiss(row.id, root, row.message)}
-                          >
-                            {root ? c.series : c.dismiss}
-                          </ActionButton>
+                          <div className="actions">
+                            <ActionButton
+                              type="button"
+                              className="secondary button-compact"
+                              pending={pending === row.id}
+                              disabled={pending !== null}
+                              onClick={() => void snooze(row.id, 1)}
+                            >
+                              {c.snooze1d}
+                            </ActionButton>
+                            <ActionButton
+                              type="button"
+                              className="secondary button-compact"
+                              pending={pending === row.id}
+                              disabled={pending !== null}
+                              onClick={() => void snooze(row.id, 7)}
+                            >
+                              {c.snooze1w}
+                            </ActionButton>
+                            <ActionButton
+                              className="quiet-button"
+                              pending={pending === row.id}
+                              disabled={pending !== null}
+                              onClick={() => void dismiss(row.id, root, row.message)}
+                            >
+                              {root ? c.series : c.dismiss}
+                            </ActionButton>
+                          </div>
                         </div>
                       </li>
                     )

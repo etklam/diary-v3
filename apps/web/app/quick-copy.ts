@@ -79,6 +79,7 @@ export const quickCopy = defineCopy(
     reviewQuarter: '三個月後',
     reviewScheduled: '已安排複盤：',
     reviewScheduleFailed: '暫時無法安排複盤。請稍後再試。',
+    continueFullEditor: '轉至完整編輯器',
   },
   {
     'zh-CN': {
@@ -159,6 +160,7 @@ export const quickCopy = defineCopy(
       reviewQuarter: '三个月后',
       reviewScheduled: '已安排复盘：',
       reviewScheduleFailed: '暂时无法安排复盘。请稍后重试。',
+      continueFullEditor: '转至完整编辑器',
     },
     en: {
       checking: 'Checking this date for an existing diary…',
@@ -238,6 +240,7 @@ export const quickCopy = defineCopy(
       reviewQuarter: 'In three months',
       reviewScheduled: 'Review scheduled for',
       reviewScheduleFailed: 'The review could not be scheduled. Try again later.',
+      continueFullEditor: 'Continue in full editor',
     },
   },
 )

@@ -11,7 +11,7 @@ import type { SurfaceContext } from './context.js'
  * register in the composition root, after authentication.
  */
 export function registerPerformanceSurface(app: Hono<AppEnv>, { db, now, market, logger }: SurfaceContext) {
-  registerPerformanceRoute(app, { db, fail, validationError })
+  registerPerformanceRoute(app, { db, now, fail, validationError })
   registerPortfolioAttentionRoutes(app, { db, now, market, fail, validationError, logger })
   registerCompanyHubRoute(app, { db, now, market, fail, validationError })
 }

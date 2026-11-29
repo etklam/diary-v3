@@ -33,6 +33,10 @@ export const ledgerCopy = {
     record: 'Record a transaction',
     invalid: 'Check the transaction fields. Quantity and price must be positive, with up to 4 decimal places.',
     dateInvalid: 'Enter a valid local trade time and choose its UTC offset if the clock repeats.',
+    tradeTotal: 'Trade total',
+    heldStatus: 'Held: {qty} · Avg cost {avg}',
+    sellAll: 'Sell all',
+    oversellWarning: 'Sale quantity exceeds your current holding ({qty}).',
   },
   'zh-TW': {
     title: '交易記錄',
@@ -67,6 +71,10 @@ export const ledgerCopy = {
     record: '記錄買入',
     invalid: '請檢查交易欄位。數量與價格須為正數，最多 4 位小數。',
     dateInvalid: '請輸入有效的當地交易時間；時間重複時請選擇 UTC 偏移。',
+    tradeTotal: '成交總額',
+    heldStatus: '目前持有 {qty} · 均價 {avg}',
+    sellAll: '全部賣出',
+    oversellWarning: '賣出數量超過目前持倉（{qty}）。',
   },
   'zh-CN': {
     title: '交易记录',
@@ -101,6 +109,10 @@ export const ledgerCopy = {
     record: '记录买入',
     invalid: '请检查交易字段。数量与价格须为正数，最多 4 位小数。',
     dateInvalid: '请输入有效的当地交易时间；时间重复时请选择 UTC 偏移。',
+    tradeTotal: '成交总额',
+    heldStatus: '当前持有 {qty} · 均价 {avg}',
+    sellAll: '全部卖出',
+    oversellWarning: '卖出数量超过当前持仓（{qty}）。',
   },
 }
 export const ledgerEmotions = {

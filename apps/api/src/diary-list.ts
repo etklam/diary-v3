@@ -48,6 +48,12 @@ function diaryPageFilter(db: Database, userId: bigint, query: DiaryListQuery, no
       ),
     )
   }
+  if (query.tag) {
+    const trimmedTag = query.tag.trim()
+    predicates.push(
+      sql`exists (select 1 from unnest(${diaries.tags}) as t(tag) where lower(btrim(t.tag)) = lower(${trimmedTag}))`,
+    )
+  }
   if (query.dateFrom) predicates.push(gte(diaries.date, query.dateFrom))
   if (query.dateTo) predicates.push(lte(diaries.date, query.dateTo))
   if (query.reviewStatus) predicates.push(eq(diaries.reviewStatus, query.reviewStatus))

@@ -241,6 +241,12 @@ export default function Holdings() {
                         <span className="holdings-symbol">
                           <Link to={`/stocks/${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link>
                           <CaptureEntry symbol={row.symbol} />
+                          <Link
+                            className="button quiet-button button-compact"
+                            to={`/diaries/new?symbol=${encodeURIComponent(row.symbol)}&source=company&open=transactions`}
+                          >
+                            {l.record}
+                          </Link>
                         </span>
                       </th>
                       <td>{formatQuantity(locale, row.quantity)}</td>
@@ -283,7 +289,7 @@ export default function Holdings() {
         </>
       )}
       <div className="actions">
-        <Link className="button" to="/diaries/new">
+        <Link className="button" to="/diaries/new?open=transactions">
           {l.record}
         </Link>
         {data && data.holdings.length > 0 && (

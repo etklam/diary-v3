@@ -12,6 +12,12 @@ export const alertDraftSchema = z
   })
   .strict()
 
+export const alertSnoozeRequestSchema = z
+  .object({
+    triggerAt: utcInstantSchema,
+  })
+  .strict()
+
 export const alertCreateRequestSchema = z
   .object({
     diaryId: serializedIdSchema,
@@ -124,6 +130,7 @@ export const alertListResponseSchema = z.array(alertResponseSchema).max(ALERT_MA
 
 export type AlertRecurringMode = z.infer<typeof alertRecurringModeSchema>
 export type AlertDraft = z.infer<typeof alertDraftSchema>
+export type AlertSnoozeRequest = z.infer<typeof alertSnoozeRequestSchema>
 export type AlertCreateRequest = z.infer<typeof alertCreateRequestSchema>
 export type AlertCreateRequestWire = z.infer<typeof alertCreateRequestWireSchema>
 export type AlertResponse = z.infer<typeof alertResponseSchema>

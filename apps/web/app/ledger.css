@@ -199,3 +199,25 @@
   align-items: center;
   gap: var(--space-2);
 }
+
+.buy-row-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-3) 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.buy-row-total {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+
+.buy-row-warning {
+  margin: var(--space-2) 0 0;
+  color: var(--tint-warn-text);
+  font-size: var(--text-sm);
+}

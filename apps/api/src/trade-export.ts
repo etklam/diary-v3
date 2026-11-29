@@ -1,9 +1,14 @@
-import type { Database } from '@diary/db'
+import { transactions, type Database } from '@diary/db'
 import { replayLedger, roundDecimalString } from '@diary/domain/ledger'
+import { and, asc, eq } from 'drizzle-orm'
 import { readUserLedger } from './ledger.js'
 
 function csvField(value: string) {
   return /[,"\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
+}
+
+function safeSpreadsheetText(value: string) {
+  return /^[\s]*[=+\-@]|^[\t\r\n]/.test(value) ? `'${value}` : value
 }
 
 export async function exportClosedTrades(db: Database, userId: bigint, symbol?: string) {
@@ -44,4 +49,39 @@ export function tradeExportFilename(now: Date, symbol?: string) {
   // Keep a safe ASCII attachment name; the CSV retains the exact Unicode symbol.
   const suffix = symbol ? `-${symbol.replace(/[^A-Z0-9._-]/g, '_')}` : ''
   return `trades${suffix}-${now.toISOString().slice(0, 10)}.csv`
+}
+
+export async function exportAllTrades(db: Database, userId: bigint, symbol?: string) {
+  const where = symbol
+    ? and(eq(transactions.userId, userId), eq(transactions.symbol, symbol))
+    : eq(transactions.userId, userId)
+  const rows = await db
+    .select()
+    .from(transactions)
+    .where(where)
+    .orderBy(asc(transactions.tradeDate), asc(transactions.id))
+
+  return [
+    'id,tradeDate,symbol,type,quantity,price,strategy,emotion,notes',
+    ...rows.map(row =>
+      [
+        row.id.toString(),
+        row.tradeDate.toISOString(),
+        safeSpreadsheetText(row.symbol),
+        row.type,
+        row.quantity,
+        row.price,
+        safeSpreadsheetText(row.strategy ?? ''),
+        safeSpreadsheetText(row.emotion ?? ''),
+        safeSpreadsheetText(row.notes ?? ''),
+      ]
+        .map(csvField)
+        .join(','),
+    ),
+  ].join('\n')
+}
+
+export function allTradeExportFilename(now: Date, symbol?: string) {
+  const suffix = symbol ? `-${symbol.replace(/[^A-Z0-9._-]/g, '_')}` : ''
+  return `all-trades${suffix}-${now.toISOString().slice(0, 10)}.csv`
 }

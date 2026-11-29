@@ -21,6 +21,10 @@ export { mergeTimelineEntries, groupTimelineEntries, projectTimelineEntry, diary
 export { mergeActivityEvents, groupActivityEvents, groupActivityDays } from './activity-timeline'
 export { calculatePositionSizing, positionSizingStrategies, validatePositionSizingRatios } from './position-sizing'
 export { calculateTradePlanExecution } from './trade-plan-execution'
+export { computeTradePlanMetrics } from './trade-plan-metrics'
+export type { TradePlanMetricInput, TradePlanMetrics } from './trade-plan-metrics'
+export { parseCsvRecords, inferTradeCsvColumns, mapTradeCsvRows } from './trade-csv'
+export type { TradeCsvColumnMapping, TradeCsvField, TradeCsvParseResult, TradeCsvRowError } from './trade-csv'
 export type {
   TradePlanExecutionCalculation,
   TradePlanExecutionSnapshot,

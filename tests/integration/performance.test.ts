@@ -198,6 +198,8 @@ it('keeps all-history response arrays while bounding top-trade payload projectio
     'emotionBreakdown',
     'bestStrategy',
     'worstStrategy',
+    'currentMonthTradeCount',
+    'currentMonthKey',
   ])
   expect(result).not.toHaveProperty('diaries')
   expect(result).not.toHaveProperty('content')

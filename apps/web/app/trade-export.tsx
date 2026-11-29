@@ -11,6 +11,7 @@ const copy = {
     symbol: 'Symbol (optional)',
     action: 'Download CSV',
     ready: 'CSV download prepared.',
+    moreTools: 'Full diary export, all-trades CSV & CSV batch import',
   },
   'zh-TW': {
     title: '匯出已賣出交易',
@@ -18,6 +19,7 @@ const copy = {
     symbol: '股票代號（選填）',
     action: '下載 CSV',
     ready: 'CSV 已準備下載。',
+    moreTools: '完整日記匯出、全部交易 CSV 與批次匯入',
   },
   'zh-CN': {
     title: '导出已卖出交易',
@@ -25,6 +27,7 @@ const copy = {
     symbol: '股票代码（选填）',
     action: '下载 CSV',
     ready: 'CSV 已准备下载。',
+    moreTools: '完整日记导出、全部交易 CSV 与批量导入',
   },
 }
 
@@ -90,6 +93,9 @@ export function TradeExport() {
           {error.code?.startsWith('AUTH_') && <Link to={signInPath('/stocks')}>{t('login')}</Link>}
         </>
       )}
+      <p className="muted">
+        <Link to="/settings#account-data-tools">{c.moreTools}</Link>
+      </p>
     </section>
   )
 }

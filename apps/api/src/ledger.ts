@@ -3,6 +3,7 @@ import {
   holdingsResponseSchema,
   ledgerTransactionResponseSchema,
   recentClosedTradesResponseSchema,
+  recentStrategiesResponseSchema,
   type LedgerTransactionInput,
   type LedgerTransactionUpdateInput,
   type RecentClosedTradesQuery,
@@ -239,4 +240,20 @@ export function recentClosedTradesFromSnapshot(
       realizedPnLPct: roundDecimalString(trade.realizedPnLPct, 2),
     }))
   return recentClosedTradesResponseSchema.parse({ trades })
+}
+
+export async function listRecentStrategies(db: Database, userId: bigint) {
+  const result = await db.execute(sql`
+    select strategy from (
+      select btrim(t.strategy) as strategy, max(t.trade_date) as last_used, max(t.id) as last_id
+      from transactions t
+      where t.user_id = ${userId} and t.strategy is not null and length(btrim(t.strategy)) > 0
+      group by btrim(t.strategy)
+    ) ranked
+    order by last_used desc, last_id desc, strategy asc
+    limit 50
+  `)
+  return recentStrategiesResponseSchema.parse({
+    strategies: (result.rows as Array<{ strategy: string }>).map(row => row.strategy),
+  })
 }

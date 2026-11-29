@@ -43,6 +43,11 @@ export const watchlistCopy = {
     refreshFailed: 'The latest watchlist could not be loaded. Your confirmed list is still shown.',
     refreshing: 'Updating watchlist…',
     pinnedHint: 'Move a company with Move up and Move down. Pinned companies stay above the rest.',
+    price: 'Last price',
+    dayChange: 'Day change',
+    byChange: 'Day change %',
+    refreshQuotes: 'Refresh quotes',
+    quotesUnavailable: 'Live quotes unavailable right now.',
   },
   'zh-TW': {
     title: '關注清單',
@@ -88,6 +93,11 @@ export const watchlistCopy = {
     refreshFailed: '未能載入最新關注清單，畫面仍保留上次確認的內容。',
     refreshing: '正在更新關注清單…',
     pinnedHint: '用上移及下移調整公司順序。置頂公司會排在其他公司之前。',
+    price: '最新價',
+    dayChange: '單日漲跌',
+    byChange: '單日漲跌幅',
+    refreshQuotes: '更新報價',
+    quotesUnavailable: '目前無法取得即時報價。',
   },
   'zh-CN': {
     title: '关注清单',
@@ -133,6 +143,11 @@ export const watchlistCopy = {
     refreshFailed: '未能载入最新关注清单，画面仍保留上次确认的内容。',
     refreshing: '正在更新关注清单…',
     pinnedHint: '用上移和下移调整公司顺序。置顶公司会排在其他公司之前。',
+    price: '最新价',
+    dayChange: '单日涨跌',
+    byChange: '单日涨跌幅',
+    refreshQuotes: '更新报价',
+    quotesUnavailable: '目前无法获取实时报价。',
   },
 } as const
 

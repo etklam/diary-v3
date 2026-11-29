@@ -83,6 +83,18 @@
   color: var(--action-strong);
 }
 
+.writing-format-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.writing-format-button {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
 .authoring-status {
   margin: 0 0 0 auto;
   color: var(--muted);

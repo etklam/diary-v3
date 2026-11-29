@@ -106,6 +106,7 @@ DELETE /api/stocks/alerts/:id
 GET /api/alerts
 POST /api/alerts
 PUT /api/alerts/:id/dismiss
+PUT /api/alerts/:id/snooze
 GET /api/stats/performance
 GET /api/portfolio/attention
 GET /api/stocks/attention
@@ -267,13 +268,17 @@ GET /api/diaries/activity
 GET /api/diaries/by-date
 GET /api/diaries/recent-tags
 GET /api/diaries/summary
+GET /api/diaries/export
 GET /api/diaries/:id
 PUT /api/diaries/:id
 PUT /api/v2/diaries/:id
 DELETE /api/diaries/:id
 GET /api/stocks/exposure
 GET /api/stocks/holdings
+GET /api/stocks/strategies
 GET /api/stocks/portfolio
 POST /api/stocks/prices
 GET /api/stats/recent-trades
 GET /api/stats/export-trades
+GET /api/stats/export-all-trades
+POST /api/stats/import-trades
