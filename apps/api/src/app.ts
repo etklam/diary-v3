@@ -47,6 +47,7 @@ import {
 import type { RateLimitPolicy, RateLimitResult, RateLimitRuntime } from './rate-limit/index.js'
 import { requestBodyLengthLimit, requestBodyLimit, RequestBodyLimitError } from './request-body-limit.js'
 import { responseCompression } from './response-compression.js'
+import { createApiMetrics } from './metrics.js'
 // Route surfaces, in the order the composition root registers them.
 import type { SurfaceContext } from './surfaces/context.js'
 import { registerMarketSurface } from './surfaces/market-surface.js'
@@ -76,6 +77,7 @@ export type { ApiConfig, AppEnv } from './app-context.js'
 
 export interface AppDependencies {
   databasePool?: Pick<import('pg').Pool, 'connect'>
+  poolStats?: () => { total: number; idle: number; waiting: number }
   onAccountRevoked?: (userId: string) => void
   db: Database
   config: ApiConfig
@@ -104,6 +106,7 @@ export interface AppDependencies {
 export function createApp({
   db,
   databasePool,
+  poolStats,
   config,
   now = () => new Date(),
   randomUUID = nodeRandomUUID,
@@ -125,6 +128,7 @@ export function createApp({
   rateLimiter: injectedRateLimiter,
 }: AppDependencies) {
   const rateLimiter = injectedRateLimiter ?? createMemoryRateLimitRuntime()
+  const metrics = createApiMetrics()
   const app = new Hono<AppEnv>()
   const lastRateLimitLogAt = new Map<string, number>()
 
@@ -226,6 +230,21 @@ export function createApp({
     }
   })
 
+  // Labels use Hono's matched route pattern (for example `/api/diaries/:id`),
+  // not the request path, so identifiers cannot create unbounded series.
+  app.use('*', async (c, next) => {
+    const startedAt = Date.now()
+    let status = 500
+    try {
+      await next()
+      status = c.res?.status ?? 500
+    } finally {
+      const matched = c.req.routePath
+      const route = matched === undefined || matched === '*' || matched === '/*' ? 'unmatched' : matched
+      metrics.observeRequest(c.req.method, route, status, Date.now() - startedAt)
+    }
+  })
+
   // Reject declared oversized bodies before authentication; the bounded read
   // runs after authentication so API-key revocation can observe the request.
   app.use('/api/*', requestBodyLengthLimit())
@@ -240,6 +259,12 @@ export function createApp({
     } catch {
       return c.json({ status: 'not_ready' }, 503)
     }
+  })
+
+  app.get('/metrics', async c => {
+    if (poolStats) metrics.setPool(poolStats())
+    c.header('Cache-Control', 'no-store')
+    return c.text(await metrics.registry.metrics(), 200, { 'Content-Type': metrics.registry.contentType })
   })
 
   app.use(

@@ -35,6 +35,7 @@ describe('production delivery safety', () => {
     const gates = [
       'Tracked secret scan',
       'Install deps',
+      'Dependency audit',
       'Lint',
       'Typecheck',
       'Unit tests',
@@ -129,11 +130,12 @@ describe('production delivery safety', () => {
 
   it('validates every required source manifest', () => {
     expect(() => validateProductionManifests()).not.toThrow()
-    expect(productionManifestFiles).toHaveLength(12)
+    expect(productionManifestFiles).toHaveLength(13)
     expect(productionManifestFiles).toContain('ops/k8s/production/08-ai-worker.yaml')
     expect(productionManifestFiles).toContain('ops/k8s/production/09-research-worker.yaml')
     expect(productionManifestFiles).toContain('ops/k8s/production/10-article-translation-worker.yaml')
     expect(productionManifestFiles).toContain('ops/k8s/production/11-mail-worker.yaml')
+    expect(productionManifestFiles).toContain('ops/k8s/production/12-postgres-backup-cron.yaml')
   })
 
   it('avoids duplicate typecheck and caches Docker dependencies ahead of source copies', () => {
@@ -179,6 +181,7 @@ describe('pre-merge gate', () => {
     for (const gate of [
       'Tracked secret scan',
       'Install deps',
+      'Dependency audit',
       'Lint',
       'Typecheck',
       'Unit tests with coverage floors',
@@ -191,9 +194,11 @@ describe('pre-merge gate', () => {
       expect(step?.['continue-on-error'], gate).not.toBe(true)
     }
     expect(ciWorkflow).toContain('npm run design:check')
+    expect(ciWorkflow).toContain('npm audit --omit=dev --audit-level=high')
     // The floors only hold if the run that measures them is the blocking one.
     expect(ciWorkflow).toContain('npm run test:coverage')
     expect(findStep(steps, 'Publish coverage trend')).toMatchObject({ if: 'always()' })
+    expect(ciWorkflow).toContain('npm run test:integration:coverage')
   })
 
   it('gates the integration suite and leaves the browser suites nightly', () => {
@@ -201,6 +206,7 @@ describe('pre-merge gate', () => {
     const integration = findStep(steps, 'API integration tests')
     expect(integration).toBeTruthy()
     expect(integration?.['continue-on-error']).not.toBe(true)
+    expect(findStep(steps, 'Upload integration coverage')).toMatchObject({ if: 'always()' })
     // The accepted consequence of the tier policy: a browser-only regression
     // merges and is caught by regression.yml, not by this gate.
     expect(ciWorkflow).not.toContain('npm run test:e2e')
@@ -214,6 +220,15 @@ describe('pre-merge gate', () => {
     expect(stepIndex(deploySteps, 'Design checks')).toBeLessThan(
       stepIndex(deploySteps, 'Apply production foundation and run migrations'),
     )
+  })
+
+  it('keeps dependency refresh automated and vulnerability alerts enabled', () => {
+    const renovate = JSON.parse(readFileSync('renovate.json', 'utf8')) as {
+      vulnerabilityAlerts?: { enabled?: boolean }
+      schedule?: string[]
+    }
+    expect(renovate.vulnerabilityAlerts?.enabled).toBe(true)
+    expect(renovate.schedule?.length).toBeGreaterThan(0)
   })
 
   it('records the branch protection the workflow cannot enforce itself', () => {

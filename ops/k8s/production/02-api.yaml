@@ -17,11 +17,23 @@ spec:
         app: diary-v3-api
     spec:
       terminationGracePeriodSeconds: 45
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: migrate
           image: git.913555.xyz/etklam/diary-v3-api:placeholder
           imagePullPolicy: IfNotPresent
           command: ["node", "dist/api/migrate.js"]
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           env:
             - name: DATABASE_URL
               valueFrom:
@@ -30,10 +42,20 @@ spec:
                   key: DATABASE_URL
             - name: MIGRATIONS_FOLDER
               value: /app/packages/db/migrations
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: api
           image: git.913555.xyz/etklam/diary-v3-api:placeholder
           imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
           env:
             - name: DATABASE_URL
               valueFrom:
@@ -128,6 +150,12 @@ spec:
             limits:
               memory: 768Mi
               ephemeral-storage: 2Gi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
@@ -141,3 +169,42 @@ spec:
     - name: http
       port: 3101
       targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: diary-v3-api-ingress
+  namespace: diary-v3
+spec:
+  podSelector:
+    matchLabels:
+      app: diary-v3-api
+  policyTypes:
+    - Ingress
+  ingress:
+    # Web SSR and the same-origin browser proxy reach the API directly.
+    - from:
+        - podSelector:
+            matchLabels:
+              app: diary-v3-web
+      ports:
+        - protocol: TCP
+          port: 3101
+    # Traefik also routes /api and /socket.io to the API.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: TCP
+          port: 3101
+    # Release/rollback smoke pods are created with `kubectl run`, which sets
+    # the `run` label and no application label.
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: run
+                operator: Exists
+      ports:
+        - protocol: TCP
+          port: 3101

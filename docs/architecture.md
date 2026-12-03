@@ -57,6 +57,8 @@ Database constraints, transactions, row locks, and revision checks protect owner
 
 Initialization runs migrations followed by the repeatable [static system seed](../scripts/seed-system.ts). It does not import legacy users, seed demo accounts, or fetch market history. Integrity and concurrency tests use [disposable local PostgreSQL databases](../tests/support/database.ts), controlled external-provider fixtures, and synthetic data.
 
+Production runs a daily logical backup CronJob with 14 local dumps and an optional off-cluster S3 copy; see [PostgreSQL backups](../ops/k8s/production/README.md#postgresql-backups). The database pool bounds connection waits, idle time, and statement/query duration so a stalled database fails fast instead of holding requests indefinitely. Pool settings are documented in the [environment contract](operations/environment-contract.md).
+
 ## Workers and external services
 
 The API image contains twelve built entrypoints: `server`, `ai-worker`, `research-worker`, `article-translation-worker`, `guru-13f-worker`, `guru-analysis-worker`, `mail-worker`, `research-retention`, `rotation`, `market-state`, `migrate`, and `seed-system`. Packaging a worker does not enable or schedule it. Deployment configuration and feature settings determine which processes run.
@@ -74,7 +76,7 @@ Provider credentials remain server-side and stored AI/SMTP secrets are encrypted
 
 ## Resource and security controls
 
-The [request-body wrapper](../apps/api/src/request-body-limit.ts) caps serialized bodies at 8 MiB while allowing authentication and route rate limiting to run before lazy body consumption. [Rate limiting](runbooks/rate-limiting.md) uses memory by default or configured Redis.
+The [request-body wrapper](../apps/api/src/request-body-limit.ts) caps serialized bodies at 8 MiB while allowing authentication and route rate limiting to run before lazy body consumption. [Rate limiting](runbooks/rate-limiting.md) uses memory by default or configured Redis. The API exposes Prometheus metrics at `/metrics` (cluster-internal, bounded route labels), and the public Ingress has per-source rate and in-flight limits; see [monitoring](operations/monitoring.md).
 
 SEC downloads and bundles stage files on disk and stream responses under byte limits, cancellation, deadlines, and a two-slot heavy-response gate. The four metadata caches share a default 64 MiB approximate serialized-byte eviction budget in addition to entry-count caps. The inserting cache retains at least one entry, so the total can exceed that budget; serialized bytes do not measure heap or RSS. See the [2026-10-25 capacity evidence](audits/sec-metadata-cache-2026-10-25.json). Local RSS measurements are not container-memory guarantees.
 

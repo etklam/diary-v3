@@ -12,8 +12,8 @@ only tier that can block a change before it lands. Two jobs:
 
 | Job | Runs | Why this tier |
 | --- | --- | --- |
-| `source-gates` | tracked-secret scan, `lint`, `typecheck`, `test:coverage` (unit suite and measured coverage floors), `contracts:check`, `design:check`, `manifests:check` | Seconds to a couple of minutes, no services, deterministic. |
-| `integration` | `test:integration` against a disposable PostgreSQL | A few minutes, and the higher-value half of the slow tiers. |
+| `source-gates` | tracked-secret scan, `npm audit --omit=dev --audit-level=high`, `lint`, `typecheck`, `test:coverage` (unit suite and measured coverage floors), `contracts:check`, `design:check`, `manifests:check` | Seconds to a couple of minutes, no services, deterministic. |
+| `integration` | `test:integration:coverage` against a disposable PostgreSQL | A few minutes, and the higher-value half of the slow tiers. The coverage artifact makes `auth-session.ts` and `ledger.ts` measurable; their floors follow the first green baseline. |
 
 **Tier policy — the deliberate choice.** Integration gates the merge; the
 browser suites do not. Full Chromium and WebKit critical take 20–36 minutes and
@@ -23,6 +23,11 @@ trade this project wants and because a suite with unowned flakiness
 merge converts a flake into a work stoppage. The consequence is accepted
 explicitly: a change that breaks only a browser flow can merge and will be
 caught by the next nightly run, not before.
+
+Dependency pins are refreshed by Renovate from [renovate.json](../../renovate.json):
+non-major updates are grouped, vulnerability alerts are enabled, and the
+pre-merge gate fails on a high/critical runtime advisory. Build-tool advisories
+stay visible through Renovate without blocking unrelated changes.
 
 **Branch protection is required and is not in this repository.** A failing
 workflow does not by itself prevent a merge or a direct push. The authoritative
@@ -47,9 +52,9 @@ manual `workflow_dispatch` workflow that consumes a successful production
 source SHA, immutable API/Web image digests, and an isolated staging hostname.
 
 The production critical path runs the tracked-secret scan, dependency install,
-lint, one explicit typecheck, unit tests, contracts, design and source-manifest
-checks, then builds and smoke-tests the exact Docker API/Web images before
-pushing.
+the runtime dependency audit, lint, one explicit typecheck, unit tests,
+contracts, design and source-manifest checks, then builds and smoke-tests the
+exact Docker API/Web images before pushing.
 Image IDs are checked again before publication; rendered production manifests
 must use registry digests. Migrations, system seed, production rollout, public
 and API smoke checks, and mutation-aware rollback remain blocking. The

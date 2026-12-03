@@ -139,12 +139,36 @@ describe('release manifest rendering', () => {
     }
   })
 
-  it('pins the application Ingress to the traefik class', () => {
+  it('pins the application Ingress to the traefik class and edge middleware', () => {
     const resources = documents(renderReleaseManifests({ target: 'production', apiImage, webImage }))
     const ingresses = resources.filter(resource => resource.kind === 'Ingress')
     expect(ingresses.length).toBeGreaterThan(1)
     expect(
       ingresses.every(ingress => (ingress.spec as { ingressClassName?: string }).ingressClassName === 'traefik'),
+    ).toBe(true)
+    const application = ingresses.find(ingress => (ingress.metadata as { name: string }).name === 'diary-v3') as {
+      metadata: { annotations: Record<string, string> }
+    }
+    expect(application.metadata.annotations['traefik.ingress.kubernetes.io/router.middlewares']).toContain(
+      'diary-v3-diary-v3-rate-limit@kubernetescrd',
+    )
+    expect(resources.filter(resource => resource.kind === 'Middleware')).toHaveLength(2)
+  })
+
+  it('rewrites Traefik middleware references into the staging namespace', () => {
+    const resources = documents(
+      renderReleaseManifests({ target: 'staging', apiImage, webImage, hostname: 'staging.example.invalid' }),
+    )
+    const application = resources.find(
+      resource => resource.kind === 'Ingress' && (resource.metadata as { name: string }).name === 'diary-v3',
+    ) as { metadata: { annotations: Record<string, string> } }
+    expect(application.metadata.annotations['traefik.ingress.kubernetes.io/router.middlewares']).toBe(
+      'diary-v3-staging-diary-v3-rate-limit@kubernetescrd,diary-v3-staging-diary-v3-inflight@kubernetescrd',
+    )
+    expect(
+      resources
+        .filter(resource => resource.kind === 'Middleware')
+        .every(resource => (resource.metadata as { namespace: string }).namespace === 'diary-v3-staging'),
     ).toBe(true)
   })
 })
@@ -235,4 +259,77 @@ it('renders the always-on account mail worker with optional keys and restricted 
     spec: { policyTypes: ['Egress'], podSelector: { matchLabels: { app: 'diary-v3-mail-worker' } } },
   })
   expect(manifests[1].spec.egress[2].to[0].ipBlock.except).toContain('169.254.0.0/16')
+})
+
+it('renders the daily PostgreSQL logical backup with retention and optional off-cluster upload', () => {
+  const files = renderReleaseManifests({ target: 'production', apiImage, webImage })
+  const backup = files.find(file => file.fileName === '12-postgres-backup-cron.yaml')
+  expect(backup).toBeDefined()
+  const manifests = parseAllDocuments(backup!.contents).map(document => document.toJS())
+  expect(manifests.map(manifest => manifest.kind)).toEqual(['PersistentVolumeClaim', 'CronJob', 'NetworkPolicy'])
+  const cron = manifests[1]
+  expect(cron.spec).toMatchObject({
+    schedule: '15 19 * * *',
+    timeZone: 'Etc/UTC',
+    concurrencyPolicy: 'Forbid',
+  })
+  expect(cron.spec.jobTemplate.spec.template.spec.initContainers[0].command).toEqual(['/bin/sh', '-ec'])
+  expect(backup!.contents).toContain('pg_dump --format=custom --no-owner --no-privileges')
+  expect(backup!.contents).toContain('pg_restore --list')
+  expect(backup!.contents).toContain('key: DATABASE_URL')
+  expect(backup!.contents).toContain('name: diary-v3-backup')
+  expect(backup!.contents).toContain('--sse AES256')
+  expect(manifests[2]).toMatchObject({
+    kind: 'NetworkPolicy',
+    spec: { policyTypes: ['Egress'], podSelector: { matchLabels: { app: 'diary-v3-postgres-backup' } } },
+  })
+})
+
+it('suspends the backup schedule in staging', () => {
+  const resources = documents(
+    renderReleaseManifests({ target: 'staging', apiImage, webImage, hostname: 'staging.example.invalid' }),
+  )
+  const backup = resources.find(
+    resource =>
+      resource.kind === 'CronJob' && (resource.metadata as { name: string }).name === 'diary-v3-postgres-backup',
+  )
+  expect(backup?.spec).toMatchObject({ suspend: true })
+})
+
+it('hardens application workloads and restricts namespace ingress', () => {
+  const resources = documents(renderReleaseManifests({ target: 'production', apiImage, webImage }))
+  for (const name of ['diary-v3-api', 'diary-v3-web', 'diary-v3-postgres']) {
+    const deployment = resources.find(
+      resource => resource.kind === 'Deployment' && (resource.metadata as { name: string }).name === name,
+    ) as
+      | {
+          spec: {
+            template: {
+              spec: {
+                automountServiceAccountToken?: boolean
+                securityContext?: { runAsNonRoot?: boolean; seccompProfile?: { type?: string } }
+                containers: Array<{ securityContext?: { allowPrivilegeEscalation?: boolean } }>
+              }
+            }
+          }
+        }
+      | undefined
+    expect(deployment, name).toBeDefined()
+    const pod = deployment!.spec.template.spec
+    expect(pod.automountServiceAccountToken).toBe(false)
+    expect(pod.securityContext?.runAsNonRoot).toBe(true)
+    expect(pod.securityContext?.seccompProfile?.type).toBe('RuntimeDefault')
+    expect(pod.containers[0]!.securityContext?.allowPrivilegeEscalation).toBe(false)
+  }
+  const policies = resources
+    .filter(resource => resource.kind === 'NetworkPolicy')
+    .map(resource => (resource.metadata as { name: string }).name)
+  expect(policies).toEqual(
+    expect.arrayContaining([
+      'diary-v3-api-ingress',
+      'diary-v3-web-ingress',
+      'diary-v3-postgres-ingress',
+      'diary-v3-postgres-backup-egress',
+    ]),
+  )
 })

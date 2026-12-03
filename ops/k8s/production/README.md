@@ -219,6 +219,69 @@ email runbook](../../../docs/runbooks/account-email.md) for key rotation,
 retention, network, and recovery steps. CI updates the worker image alongside
 the API and restores or removes the worker if a release rollout fails.
 
+## PostgreSQL backups
+
+`12-postgres-backup-cron.yaml` is part of the normal release bundle. It runs a
+daily `pg_dump --format=custom` at 19:15 UTC (03:15 Asia/Taipei), verifies the
+archive with `pg_restore --list`, writes it to the
+`diary-v3-postgres-backups` PVC, and keeps 14 daily dumps. `concurrencyPolicy:
+Forbid` prevents overlapping dumps.
+
+The PVC is on `local-path` storage, so it protects against accidental deletion
+and logical corruption but **not node loss**. For disaster recovery, create the
+optional `diary-v3-backup` Secret with an off-cluster S3-compatible target:
+
+| Key | Required | Purpose |
+| --- | --- | --- |
+| `BACKUP_S3_BUCKET` | Yes, to enable upload | Bucket name. Without it the dump stays on the PVC only. |
+| `BACKUP_S3_PREFIX` | No | Object prefix; defaults to `postgres`. |
+| `AWS_DEFAULT_REGION` | No | Defaults to `us-east-1`. |
+| `AWS_ENDPOINT_URL` | No | S3-compatible endpoint; omit for AWS S3. |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | Yes, with a bucket | Scoped credentials that can only write the backup prefix. |
+
+The upload uses `--sse AES256`. Configure bucket versioning and a lifecycle
+rule that matches the intended retention; the PVC's 14-day prune does not
+delete remote objects. The Job pod has an egress policy limited to PostgreSQL,
+cluster DNS, and public TCP 443. If `AWS_ENDPOINT_URL` points at a private
+in-cluster or private-network S3 endpoint, add that destination to
+`diary-v3-postgres-backup-egress`; the checked-in policy deliberately excludes
+private ranges.
+
+Restore into a fresh database with the existing procedure in
+[restore-60-smoke.md](../../../docs/operations/restore-60-smoke.md), substituting
+the dump selected from the PVC or S3. After enabling the CronJob, run one backup
+immediately rather than waiting for the schedule:
+
+```sh
+kubectl -n diary-v3 create job --from=cronjob/diary-v3-postgres-backup diary-v3-postgres-backup-first
+kubectl -n diary-v3 logs -l app=diary-v3-postgres-backup -f
+```
+
+Then check `kubectl -n diary-v3 get cronjob,job,pod -l
+app=diary-v3-postgres-backup` and record the achieved RPO/RTO in the deployment
+acceptance notes.
+
+## Workload hardening
+
+API and Web run as non-root with `RuntimeDefault` seccomp, no privilege
+escalation, dropped capabilities, and a read-only root filesystem with an
+`emptyDir` mounted at `/tmp` for SEC staging and Node scratch use. PostgreSQL
+runs as its image's `postgres` user with the same seccomp and capability rules.
+
+NetworkPolicies restrict ingress to the API (Web, Traefik, release smoke pods),
+Web (Traefik), and PostgreSQL (API, the four workers, market/seed/migrate jobs,
+and the backup Job). A new workload that talks to PostgreSQL must be added to
+`diary-v3-postgres-ingress`; an operator debugging with a temporary pod must
+either add a reviewed policy or use an allowed label. The backup Job has an
+egress policy limited to PostgreSQL, cluster DNS, and public TCP 443. As with
+the existing worker policies, verify that the cluster CNI enforces
+NetworkPolicy; the default K3s Flannel backend does not.
+
+The public application Ingress carries per-source rate and in-flight limits
+(`diary-v3-rate-limit` and `diary-v3-inflight`); API routes keep their own
+application-level limits. `/metrics` is served by the API but is not routed by
+the public Ingress; see [monitoring](../../../docs/operations/monitoring.md).
+
 ## Optional Redis rate limiting
 
 Redis is not created by the normal release manifests. The separate

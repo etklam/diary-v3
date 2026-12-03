@@ -31,11 +31,13 @@ import { PwaStatus } from './pwa'
 import { pageTitle } from './page-title'
 import { isAdminPath, shellChrome } from './shell-chrome'
 import { NavigationProgress } from './navigation-progress'
+import { useCspNonce } from './csp-nonce'
 import { registerFor } from './registers'
 
 export const meta: MetaFunction = () => [{ title: 'Trade basic — Investment decision diary' }]
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const nonce = useCspNonce()
   const matches = useMatches() as Array<{ data?: unknown }>
   const articleLocale =
     matches
@@ -71,6 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
         <script
+          nonce={nonce}
           dangerouslySetInnerHTML={{
             __html: `try{var t=localStorage.getItem('diary-theme');if(t==='dark'||t==='light'||t==='system')document.documentElement.dataset.theme=t;var m=localStorage.getItem('diary-market-color');if(m==='cn'||m==='cb')document.documentElement.dataset.marketColor=m;var d=t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);document.querySelector('meta[name="theme-color"]').content=d?'#131210':'#f8f6f1'}catch{}`,
           }}
@@ -81,7 +84,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         {children}
         <ScrollRestoration />
-        <Scripts />
+        <Scripts nonce={nonce} />
       </body>
     </html>
   )

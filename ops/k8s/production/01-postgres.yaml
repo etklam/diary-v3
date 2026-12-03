@@ -32,9 +32,22 @@ spec:
       labels:
         app: diary-v3-postgres
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: postgres
           image: postgres@sha256:ef257d85f76e48da1c64832459b59fcaba1a4dac97bf5d7450c77753542eee94
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           ports:
             - name: postgres
               containerPort: 5432
@@ -81,3 +94,34 @@ spec:
     - name: postgres
       port: 5432
       targetPort: postgres
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: diary-v3-postgres-ingress
+  namespace: diary-v3
+spec:
+  podSelector:
+    matchLabels:
+      app: diary-v3-postgres
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values:
+                  - diary-v3-api
+                  - diary-v3-mail-worker
+                  - diary-v3-ai-worker
+                  - diary-v3-research-worker
+                  - diary-v3-article-translation-worker
+                  - diary-v3-postgres-backup
+                  - diary-v3-market
+                  - diary-v3-system-seed
+                  - diary-v3-migrate
+      ports:
+        - protocol: TCP
+          port: 5432

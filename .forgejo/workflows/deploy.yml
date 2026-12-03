@@ -57,6 +57,9 @@ jobs:
       - name: Install deps
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Lint
         run: npm run lint
 
@@ -259,9 +262,9 @@ jobs:
           SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
           SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
-          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/05-market-cron.yaml" "$REMOTE:/tmp/diary-v3-release/"
+          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/05-market-cron.yaml" "$RELEASE_MANIFEST_DIR/12-postgres-backup-cron.yaml" "$REMOTE:/tmp/diary-v3-release/"
           echo 'CRON_MUTATED=true' >> "$GITHUB_ENV"
-          ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/04-ingress.yaml && kubectl apply -f /tmp/diary-v3-release/05-market-cron.yaml"
+          ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/04-ingress.yaml && kubectl apply -f /tmp/diary-v3-release/05-market-cron.yaml && kubectl apply -f /tmp/diary-v3-release/12-postgres-backup-cron.yaml"
 
       - name: Smoke test production
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }

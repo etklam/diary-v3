@@ -6,7 +6,7 @@ import { MARKET_STATE_SYMBOLS } from '../apps/api/src/market-state-universe.js'
 const url = process.env.DATABASE_URL
 if (!url) throw new Error('DATABASE_URL is required')
 
-const database = createDatabase(url)
+const database = createDatabase(url, { statementTimeoutMs: 120_000, queryTimeoutMs: 125_000 })
 const jobId = randomUUID()
 try {
   const now = new Date()

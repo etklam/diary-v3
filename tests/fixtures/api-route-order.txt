@@ -1,8 +1,10 @@
 ALL /*
 ALL /*
+ALL /*
 ALL /api/*
 GET /healthz
 GET /readyz
+GET /metrics
 ALL /api/*
 ALL /api/*
 ALL /api/*

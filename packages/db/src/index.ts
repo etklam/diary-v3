@@ -13,8 +13,50 @@ export * from './schema.js'
 export type Database = NodePgDatabase<typeof schema>
 export type DatabaseTx = Parameters<Parameters<Database['transaction']>[0]>[0]
 
-export function createDatabase(url: string) {
-  const pool = new Pool({ connectionString: url })
+export interface DatabasePoolOptions {
+  max?: number
+  connectionTimeoutMillis?: number
+  idleTimeoutMillis?: number
+  statementTimeoutMs?: number
+  queryTimeoutMs?: number
+  applicationName?: string
+}
+
+function positiveInteger(raw: string | undefined, fallback: number): number {
+  if (raw === undefined) return fallback
+  const value = Number(raw)
+  return Number.isSafeInteger(value) && value > 0 ? value : fallback
+}
+
+/**
+ * Bound every pool wait. The `pg` defaults wait forever for a connection and
+ * impose no statement timeout, so a saturated or stalled database turns into
+ * requests that never settle. Workers and long backfills can raise the
+ * statement/query limits through their environment.
+ */
+function poolOptionsFromEnvironment(): Required<DatabasePoolOptions> {
+  return {
+    max: positiveInteger(process.env.PG_POOL_MAX, 20),
+    connectionTimeoutMillis: positiveInteger(process.env.PG_CONNECTION_TIMEOUT_MS, 5_000),
+    idleTimeoutMillis: positiveInteger(process.env.PG_IDLE_TIMEOUT_MS, 30_000),
+    statementTimeoutMs: positiveInteger(process.env.PG_STATEMENT_TIMEOUT_MS, 30_000),
+    queryTimeoutMs: positiveInteger(process.env.PG_QUERY_TIMEOUT_MS, 35_000),
+    applicationName: process.env.PG_APPLICATION_NAME ?? 'diary-v3',
+  }
+}
+
+export function createDatabase(url: string, options: DatabasePoolOptions = {}) {
+  const defaults = poolOptionsFromEnvironment()
+  const settings = { ...defaults, ...options }
+  const pool = new Pool({
+    connectionString: url,
+    max: settings.max,
+    connectionTimeoutMillis: settings.connectionTimeoutMillis,
+    idleTimeoutMillis: settings.idleTimeoutMillis,
+    statement_timeout: settings.statementTimeoutMs,
+    query_timeout: settings.queryTimeoutMs,
+    application_name: settings.applicationName,
+  })
   // An idle client error (server restart, failover, pg_terminate_backend) is
   // emitted on the pool itself. Without a listener Node raises it as an
   // unhandled 'error' event and terminates the process, so a single database

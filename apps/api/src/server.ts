@@ -30,7 +30,18 @@ const marketData =
     ? createMarketData({ upstream: createFixtureUpstream() })
     : createMarketData({ upstream: createYahooUpstream() })
 const rateLimiter = await createRateLimitRuntime(rateLimitConfig, { logger: console })
-const runtime = createApiRuntime({ db: database.db, databasePool: database.pool, config, marketData, rateLimiter })
+const runtime = createApiRuntime({
+  db: database.db,
+  databasePool: database.pool,
+  poolStats: () => ({
+    total: database.pool.totalCount,
+    idle: database.pool.idleCount,
+    waiting: database.pool.waitingCount,
+  }),
+  config,
+  marketData,
+  rateLimiter,
+})
 const port = Number(process.env.API_PORT ?? 3101)
 const hostname = process.env.API_HOST ?? (nodeEnv === 'production' ? '0.0.0.0' : '127.0.0.1')
 

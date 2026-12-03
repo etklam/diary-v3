@@ -53,6 +53,7 @@ Package export and the API consumer proof do not cover native binaries, simulato
 
 - [Environment contract](operations/environment-contract.md) and [example environment](../.env.example).
 - [CI/CD notes](operations/ci-cd-notes.md): triggers, pre-merge vs. advisory gates, artifacts, and deployment behavior.
+- [Monitoring and alerting](operations/monitoring.md): the API metrics endpoint, example scrape config, and suggested alerts.
 - [End-to-end flakiness](operations/e2e-flakiness.md): per-run flake budget, retry policy, and quarantine rules.
 - [K3s operations](../ops/k8s/README.md): images, seed, migration, scheduled jobs, backup/restore, and local exercises.
 - [Production overlay](../ops/k8s/production/README.md): configuration, release/rollback, article rollout, and worker boundaries.

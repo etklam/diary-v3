@@ -44,6 +44,11 @@ jobs:
       - name: Install deps
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      # Runtime advisories only; build-tool advisories stay visible through
+      # Renovate and the local `npm audit` without blocking unrelated changes.
+      - name: Dependency audit
+        run: npm audit --omit=dev --audit-level=high
+
       - name: Lint
         run: npm run lint
 
@@ -155,7 +160,15 @@ jobs:
         env:
           JWT_SECRET: ci-only-diary-secret-not-for-use-outside-tests-123456
           NODE_ENV: test
-        run: npm run test:integration
+        run: npm run test:integration:coverage
+
+      - name: Upload integration coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-integration
+          path: coverage-integration/
+          retention-days: 14
 
       - name: Stop disposable PostgreSQL
         if: always()

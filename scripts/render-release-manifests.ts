@@ -16,6 +16,7 @@ const releaseManifestFiles = [
   'ops/k8s/production/08-ai-worker.yaml',
   'ops/k8s/production/09-research-worker.yaml',
   'ops/k8s/production/11-mail-worker.yaml',
+  'ops/k8s/production/12-postgres-backup-cron.yaml',
 ] as const
 
 const apiRepository = 'git.913555.xyz/etklam/diary-v3-api'
@@ -97,6 +98,20 @@ export function renderReleaseManifests(options: {
         else {
           if (metadata.namespace !== 'diary-v3') throw new Error(`${file}: unexpected source namespace`)
           metadata.namespace = namespace
+        }
+
+        // Traefik middleware references embed the source namespace. Rewrite
+        // them for staging so the rendered Ingress points at the Middleware
+        // objects rendered into its own namespace.
+        const annotations = record(metadata.annotations)
+        if (annotations) {
+          for (const [key, value] of Object.entries(annotations)) {
+            if (typeof value === 'string' && value.includes('@kubernetescrd'))
+              annotations[key] = value.replace(
+                /(^|,\s*)diary-v3-/g,
+                (_match, prefix: string) => `${prefix}${namespace}-`,
+              )
+          }
         }
 
         const rewriteImages = (value: unknown) => {

@@ -3,6 +3,7 @@ dist/
 build/
 .react-router/
 coverage/
+coverage-integration/
 playwright-report/
 test-results/
 .env

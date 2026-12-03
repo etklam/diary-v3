@@ -16,6 +16,7 @@ export const productionManifestFiles = [
   'ops/k8s/production/09-research-worker.yaml',
   'ops/k8s/production/10-article-translation-worker.yaml',
   'ops/k8s/production/11-mail-worker.yaml',
+  'ops/k8s/production/12-postgres-backup-cron.yaml',
 ]
 
 type Manifest = { kind?: string; metadata?: { name?: string; namespace?: string }; spec?: unknown }
