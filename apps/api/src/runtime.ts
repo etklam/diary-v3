@@ -58,10 +58,10 @@ export function createApiRuntime(dependencies: Omit<AppDependencies, 'onAccountR
     db,
     now: dependencies.now,
     quote: async (symbol, needsHistory) => {
-      // Use the cache: quotes are session-bound now, and daily bars change once
-      // per session. Bypassing both re-downloaded a year of history for every
-      // moving-average alert every five minutes.
-      const quote = await marketData.quote(symbol, false)
+      // A trigger must be based on a fresh provider read; a cached quote would
+      // keep firing through an outage. Daily history, by contrast, changes once
+      // per session, so the cache is correct there.
+      const quote = await marketData.quote(symbol, true)
       // A fallback cached price is useful for reading, not for a new trigger.
       if (quote.source === 'stale') return null
       let historicalCloses

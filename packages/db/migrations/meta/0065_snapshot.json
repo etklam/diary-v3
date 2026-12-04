@@ -8175,15 +8175,6 @@
           "columnsTo": ["id"],
           "onDelete": "set null",
           "onUpdate": "no action"
-        },
-        "research_run_handoff_post_id_posts_id_fk": {
-          "name": "research_run_handoff_post_id_posts_id_fk",
-          "tableFrom": "research_run",
-          "tableTo": "posts",
-          "columnsFrom": ["handoff_post_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},

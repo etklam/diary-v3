@@ -156,7 +156,8 @@ describe('Diary list through HTTP and PostgreSQL ICU', () => {
       'limit=101',
       'limit=0',
       'sortBy=date_desc',
-      'tag=x',
+      // A one-character tag is valid; an all-whitespace one is not.
+      'tag=%20',
       'tags=x',
       'days=3',
       'search=%20',

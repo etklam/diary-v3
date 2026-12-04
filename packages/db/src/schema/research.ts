@@ -138,11 +138,8 @@ export const researchRuns = pgTable(
     currentRevision: integer('current_revision').notNull().default(0),
     version: integer('version').notNull().default(1),
     linkedPostId: bigint('linked_post_id', { mode: 'bigint' }).references(() => posts.id, { onDelete: 'set null' }),
-    // Handoff points at the same post as linkedPostId. Without the FK, deleting
-    // the post left a stale id and blocked re-handoff/retention.
-    handoffPostId: bigint('handoff_post_id', { mode: 'bigint' }).references(() => posts.id, {
-      onDelete: 'set null',
-    }),
+    // Deliberately no FK: handoff provenance must survive post/author deletion.
+    handoffPostId: bigint('handoff_post_id', { mode: 'bigint' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'date' }).defaultNow().notNull(),
   },

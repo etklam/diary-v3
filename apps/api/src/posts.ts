@@ -203,19 +203,18 @@ function containsHan(value: string): boolean {
 }
 
 function textVector(column: SQLWrapper) {
-  // MariaDB's frozen query uses one MATCH(excerpt,title) vector. PostgreSQL
-  // keeps the same combined field boundary and applies unaccent for the
-  // measured cafe/café equivalence. The wrapper is declared IMMUTABLE in
-  // migration 0065 so the matching GIN indexes can be created (PostgreSQL
-  // refuses a STABLE function in an index expression).
-  return sql`to_tsvector('simple', diary_immutable_unaccent(coalesce(${column}, '')))`
+  // One IMMUTABLE function owns the whole document transformation (unaccent +
+  // stopword deletion) so the query expression and the GIN index are identical.
+  return sql`diary_search_vector(coalesce(${column}, ''))`
 }
 
-/** Stopword removal belongs on the query side so the document expression stays indexable. */
+/**
+ * Query words already exclude stopwords in `normalizeSearchWordObjects`.
+ * `ts_delete` has no tsquery overload, and removing it keeps the document
+ * expression indexable.
+ */
 function textQuery(value: string) {
-  let query = sql`to_tsquery('simple', ${value})`
-  for (const stopword of SEARCH_STOPWORDS) query = sql`ts_delete(${query}, ${stopword})`
-  return query
+  return sql`to_tsquery('simple', ${value})`
 }
 
 function searchableExcerpt(fields: { access: SQLWrapper; excerptAuthored: SQLWrapper; excerpt: SQLWrapper }) {
@@ -224,7 +223,7 @@ function searchableExcerpt(fields: { access: SQLWrapper; excerptAuthored: SQLWra
 }
 
 function combinedTextVector(fields: SearchableFields) {
-  return sql`to_tsvector('simple', diary_immutable_unaccent(coalesce(${fields.title}, '') || ' ' || coalesce(${fields.excerpt}, '')))`
+  return sql`diary_search_vector(coalesce(${fields.title}, '') || ' ' || coalesce(${fields.excerpt}, ''))`
 }
 
 function substringMatch(column: SQLWrapper, value: string) {

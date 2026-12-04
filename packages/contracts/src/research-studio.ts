@@ -379,7 +379,7 @@ export type ResearchRunDetail = z.infer<typeof researchRunDetailSchema>
 
 export const researchRunListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+    page: z.coerce.number().int().min(1).max(9_007_199_254_740_991).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     symbol: z
       .string()

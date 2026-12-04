@@ -106,7 +106,7 @@ export function registerMarketRoutes(app: Hono<AppEnv>, dependencies: MarketRout
       })
       return context.json(parsed)
     } catch {
-      return fail(503, 'SYS_EXTERNAL_SERVICE_ERROR', 'SPX session unavailable. Please try again later.')
+      return fail(502, 'SYS_EXTERNAL_SERVICE_ERROR', 'SPX session unavailable. Please try again later.')
     }
   })
 }

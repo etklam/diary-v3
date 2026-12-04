@@ -36,7 +36,7 @@ export const stockNoteListItemSchema = stockNoteResponseSchema
 
 export const stockNoteListParamsSchema = z
   .object({
-    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
+    page: z.coerce.number().int().min(1).max(9_007_199_254_740_991).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     createdVia: z.enum(['USER', 'AGENT']).optional(),
     partnerId: serializedIdSchema.optional(),

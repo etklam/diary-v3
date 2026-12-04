@@ -55,9 +55,10 @@ export function calculateRsi(prices: number[], period = 14): number | null {
     avgLoss = (avgLoss * (period - 1) + loss) / period
   }
 
-  // Match Research Studio: a perfectly flat series has no momentum (50), not
-  // extreme overbought. Only zero losses with positive gains is 100.
-  if (avgLoss === 0) return avgGain === 0 ? 50 : 100
+  // Frozen rotation behaviour: zero average loss is reported as 100, including
+  // a flat series. Research Studio uses 50; the parity fixtures pin the
+  // difference, so do not "fix" one side without a product decision.
+  if (avgLoss === 0) return 100
   const rs = avgGain / avgLoss
   return 100 - 100 / (1 + rs)
 }

@@ -170,23 +170,28 @@ it('enforces owner privacy, invalid Bearer fail-closed, CSRF and strict payloads
   expect(await list(browser)).toHaveLength(1)
 })
 
-it('returns the first 100 watching entries with deterministic ID ties and keeps archived rows persistent', async () => {
+it('caps watching entries at 100 at write time and keeps archived rows persistent', async () => {
   const browser = await login()
   const items = []
-  for (let i = 0; i < 102; i++) items.push(await add(browser, `SYM${i}`))
-  expect((await list(browser)).map((item: { id: string }) => item.id)).toEqual(items.slice(0, 100).map(item => item.id))
-  expect((await update(browser, `/api/stocks/watchlist/${items[101].id}`, { sortOrder: 0 })).status).toBe(200)
-  // Explicit legacy sortOrder writes now shift following rows to keep order keys unique.
-  expect((await list(browser)).slice(0, 3).map((item: { id: string }) => item.id)).toEqual([
-    items[101].id,
-    items[0].id,
-    items[1].id,
-  ])
+  for (let i = 0; i < 100; i++) items.push(await add(browser, `SYM${i}`))
+  expect((await list(browser)).map((item: { id: string }) => item.id)).toEqual(items.map(item => item.id))
+
+  // The read path has always shown at most 100; writes must not create
+  // invisible rows that reorder can never reach.
+  const overflow = await browser.post('/api/stocks/watchlist', { symbol: 'SYM100' })
+  expect(overflow.status).toBe(409)
+  expect(await list(browser)).toHaveLength(100)
+
   expect((await update(browser, `/api/stocks/watchlist/${items[0].id}`, { status: 'ARCHIVED' })).status).toBe(200)
-  expect((await list(browser))[0].id).toBe(items[101].id)
+  expect(await list(browser)).toHaveLength(99)
+  const replacement = await add(browser, 'SYM100')
+  expect(await list(browser)).toHaveLength(100)
   expect(
     (await database.pool.query('select status from stock_watchlists where id = $1', [items[0].id])).rows[0].status,
   ).toBe('ARCHIVED')
+  expect(
+    (await database.pool.query('select status from stock_watchlists where id = $1', [replacement.id])).rows[0].status,
+  ).toBe('WATCHING')
 })
 
 it('moves items atomically within their pinned group and keeps owner isolation', async () => {

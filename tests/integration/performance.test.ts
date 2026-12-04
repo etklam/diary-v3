@@ -75,7 +75,9 @@ it('uses exact persisted trades for all performance projections and source perio
   const result = await response.json()
   expect(result.summary).toMatchObject({ totalClosedTrades: 3, totalRealizedPnL: 10, wins: 1, losses: 1 })
   expect(result.summary.winRate).toBeCloseTo(100 / 3)
-  expect(result.periodStats.map((row: { period: string }) => row.period)).toEqual(['2026-01', '2026-02', '2026-04'])
+  // The default account timezone is Asia/Taipei: the 2026-01-31T23:59:59Z sale
+  // is 2026-02-01 locally, so Jan must not appear.
+  expect(result.periodStats.map((row: { period: string }) => row.period)).toEqual(['2026-02', '2026-04'])
   expect(result.strategyBreakdown).toEqual([
     { name: 'Growth', tradeCount: 1, realizedPnL: 20, winRate: 100 },
     { name: 'Exit', tradeCount: 1, realizedPnL: -10, winRate: 0 },

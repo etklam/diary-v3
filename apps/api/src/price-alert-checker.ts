@@ -162,10 +162,14 @@ export function createPriceAlertChecker(dependencies: {
         .from(priceAlerts)
         .where(and(eq(priceAlerts.isTriggered, false), gt(priceAlerts.id, cursor)))
         .orderBy(asc(priceAlerts.id))
-        .limit(PRICE_ALERT_BATCH_SIZE)
-      const last = pending.at(-1)
-      cursor = last ? last.id : 0n
-      const needsHistory = groupPriceAlertHistoryNeeds(pending)
+        .limit(PRICE_ALERT_BATCH_SIZE + 1)
+      const hasMore = pending.length > PRICE_ALERT_BATCH_SIZE
+      const batch = pending.slice(0, PRICE_ALERT_BATCH_SIZE)
+      // A complete pass resets the cursor so a later tick re-checks the same
+      // rows (edits and re-arms are expected to be observed). Only a truncated
+      // batch keeps the cursor for the next tick.
+      cursor = hasMore ? batch.at(-1)!.id : 0n
+      const needsHistory = groupPriceAlertHistoryNeeds(batch)
       const market = new Map<string, PriceAlertMarketData | null>()
       for (const [symbol, requiresHistory] of needsHistory) {
         if (stopped) return
@@ -176,7 +180,7 @@ export function createPriceAlertChecker(dependencies: {
           dependencies.log({ operation: 'price_alert_quote', jobId, symbol }, error)
         }
       }
-      for (const candidate of pending) {
+      for (const candidate of batch) {
         if (stopped) return
         const snapshot = market.get(candidate.symbol)
         if (!snapshot) continue

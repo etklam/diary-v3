@@ -77,7 +77,7 @@ export const adminGuruResponseSchema = z.object({ data: adminGuruSchema }).stric
 const booleanFilter = z.enum(['true', 'false']).optional()
 export const adminGuruListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).max(1000000).default(1),
+    page: z.coerce.number().int().min(1).max(9_007_199_254_740_991).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     search: z.string().trim().max(200).optional(),
     active: booleanFilter,

@@ -70,7 +70,7 @@ export const reviewQueueQuerySchema = z
   .object({
     // Legacy shared page remains the default for every bucket when the newer
     // bucket-specific page fields are absent.
-    page: z.coerce.number().int().min(1).max(1000000).default(1),
+    page: z.coerce.number().int().min(1).max(9_007_199_254_740_991).default(1),
     limit: z.coerce.number().int().min(1).max(200).default(100),
     overduePage: z.coerce.number().int().min(1).max(1000000).optional(),
     todayPage: z.coerce.number().int().min(1).max(1000000).optional(),
