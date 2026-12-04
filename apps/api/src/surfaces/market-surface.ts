@@ -1,4 +1,4 @@
-import type { Hono } from 'hono'
+import type { Context, Hono } from 'hono'
 import {
   marketRotationMonitorQuerySchema,
   marketRotationMonitorResponseSchema,
@@ -43,6 +43,19 @@ export function registerMarketSurface(
   { secFilings, holidays, databasePool }: MarketSurfaceDependencies,
 ) {
   const { db, config, now, market, consume, clientIp } = context
+
+  // ETF profile reads make four upstream calls per request; market-state reads
+  // are DB-only but public. Both were outside every application limit and only
+  // bounded by the edge. Share the public-read budget per source IP.
+  const limitPublicRead = async (c: Context<AppEnv>) => consume(c, RATE_LIMIT_POLICIES.publicReadIp, 'ip', clientIp(c))
+  app.use('/api/etf/:symbol/:part', async (c, next) => {
+    await limitPublicRead(c)
+    await next()
+  })
+  app.use('/api/market/state/:part', async (c, next) => {
+    await limitPublicRead(c)
+    await next()
+  })
 
   registerMarketRoutes(app, { market, consume, clientIp, fail, validationError })
   registerSecFilingRoutes(app, {

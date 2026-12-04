@@ -400,8 +400,20 @@ export function AdminPostEditor({ id }: { id?: string }) {
   const draftKey = viewer ? `post-editor-draft:${viewer.id}:${id ?? 'new'}` : null
 
   useEffect(() => {
-    if (!id) return
+    if (!id) {
+      setLoading(false)
+      return
+    }
+    // A different :id is a different record. Without this reset the previous
+    // article stayed editable under the new URL while the request was in
+    // flight, and Save could write its content to the new id.
     let active = true
+    setLoading(true)
+    setFailure(null)
+    setSuccess(null)
+    setPublicSlug('')
+    setDraft(blank)
+    setBaseline(blank)
     void sessionFetch(`/api/blog/admin/${encodeURIComponent(id)}`, { cache: 'no-store' })
       .then(async response => {
         if (!active) return
@@ -520,7 +532,7 @@ export function AdminPostEditor({ id }: { id?: string }) {
   }
 
   async function save(status: PostStatus) {
-    if (pendingRef.current) return
+    if (pendingRef.current || loading) return
     const input = postWriteRequestSchema.safeParse({
       title: draft.title,
       content: draft.content,

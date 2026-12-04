@@ -21,11 +21,12 @@ type SavedViewFail = (status: number, code: ErrorCode, message: string) => never
 const diarySavedViewLock = (userId: bigint) =>
   sql`select pg_advisory_xact_lock(hashtextextended(${'diary-saved-views:' + userId.toString()}, 0::bigint))`
 
-function uniqueViolation(error: unknown): boolean {
-  if (!error || typeof error !== 'object') return false
+function uniqueViolation(error: unknown, seen = new Set<object>()): boolean {
+  if (!error || typeof error !== 'object' || seen.has(error)) return false
+  seen.add(error)
   const candidate = error as { code?: unknown; cause?: unknown }
   if (candidate.code === '23505') return true
-  return candidate.cause !== undefined && uniqueViolation(candidate.cause)
+  return candidate.cause !== undefined && uniqueViolation(candidate.cause, seen)
 }
 
 function serializeSavedView(row: SavedViewRow) {

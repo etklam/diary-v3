@@ -55,7 +55,9 @@ export function calculateRsi(prices: number[], period = 14): number | null {
     avgLoss = (avgLoss * (period - 1) + loss) / period
   }
 
-  if (avgLoss === 0) return 100
+  // Match Research Studio: a perfectly flat series has no momentum (50), not
+  // extreme overbought. Only zero losses with positive gains is 100.
+  if (avgLoss === 0) return avgGain === 0 ? 50 : 100
   const rs = avgGain / avgLoss
   return 100 - 100 / (1 + rs)
 }
@@ -148,5 +150,8 @@ export function calculateRollingHigh(prices: number[], lookback: number): number
  * @returns Percentage change (e.g. 10 for +10%).
  */
 export function calculatePerformance(oldPrice: number, newPrice: number): number {
+  // Never emit Infinity/NaN into numeric columns or JSON: a missing/zero prior
+  // close is missing data, not a 0% move but also not a batch-killing overflow.
+  if (!Number.isFinite(oldPrice) || !Number.isFinite(newPrice) || oldPrice <= 0) return 0
   return ((newPrice - oldPrice) / oldPrice) * 100
 }

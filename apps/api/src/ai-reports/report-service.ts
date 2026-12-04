@@ -173,11 +173,8 @@ async function currentProvider(db: Database) {
   return provider ?? null
 }
 
-async function currentPrompt(db: Database, reportType: 'weekly' | 'monthly', now: Date) {
-  return db.transaction(async tx => {
-    await lockAiGlobal(tx)
-    return resolveReportPromptInTransaction(tx, reportType, now)
-  })
+async function currentPromptForPreview(db: Database, reportType: 'weekly' | 'monthly', now: Date) {
+  return db.transaction(tx => resolveReportPromptInTransaction(tx, reportType, now, { lockRuntime: false }))
 }
 
 export class AiReportService {
@@ -443,7 +440,7 @@ export class AiReportService {
       .where(eq(aiRuntimeState.singleton, 'default'))
       .limit(1)
     const provider = await currentProvider(this.db)
-    const prompt = await currentPrompt(this.db, request.periodType, previewNow)
+    const prompt = await currentPromptForPreview(this.db, request.periodType, previewNow)
     const [consent] = await this.db.select().from(aiUserConsents).where(eq(aiUserConsents.userId, userId)).limit(1)
     const workerAvailable = Boolean(
       runtime?.workerHeartbeatAt &&

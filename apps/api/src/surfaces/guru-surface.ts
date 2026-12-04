@@ -25,6 +25,21 @@ export function registerGuruSurface(app: Hono<AppEnv>, { db, now, consume, clien
   // carry the shared public-read budget rather than none at all.
   const consumePublicRead = (context: Context<AppEnv>) =>
     consume(context, RATE_LIMIT_POLICIES.publicReadIp, 'ip', clientIp(context))
+  // The directory (one segment) and `/:slug/analysis` already apply this
+  // limiter inside their registrars. Everything else under /api/gurus is a
+  // public, join-heavy research read and must share the same budget.
+  app.use('/api/gurus/*', async (context, next) => {
+    const parts = context.req.path.split('/').filter(Boolean)
+    const literal = new Set(['consensus', 'stocks', 'sectors', 'compare', 'activity'])
+    const directoryProfile = parts.length === 3 && !literal.has(parts[2]!) && !parts[2]!.endsWith('.csv')
+    const analysis = parts.length === 4 && parts[3] === 'analysis' && !literal.has(parts[2]!)
+    if (!directoryProfile && !analysis) await consumePublicRead(context)
+    await next()
+  })
+  app.use('/api/stocks/:symbol/gurus', async (context, next) => {
+    await consumePublicRead(context)
+    await next()
+  })
   registerGuruResearchRoutes(app, { db, fail, validationError })
   registerGuruConsensusRoutes(app, { db, fail, validationError })
   registerGuruComparisonRoutes(app, { db, now, fail, validationError })

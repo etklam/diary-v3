@@ -100,18 +100,20 @@ export async function parseJson<T>(c: Context<AppEnv>, schema: z.ZodType<T>): Pr
   }
 }
 
-export function isUniqueViolation(error: unknown, constraint?: string): boolean {
-  if (!error || typeof error !== 'object') return false
+function hasDatabaseCode(error: unknown, code: string, constraint: string | undefined, seen: Set<object>): boolean {
+  if (!error || typeof error !== 'object' || seen.has(error)) return false
+  seen.add(error)
   const candidate = error as { code?: unknown; constraint?: unknown; cause?: unknown }
-  const direct = candidate.code === '23505' && (!constraint || candidate.constraint === constraint)
-  return direct || (candidate.cause !== undefined && isUniqueViolation(candidate.cause, constraint))
+  if (candidate.code === code && (!constraint || candidate.constraint === constraint)) return true
+  return candidate.cause !== undefined && hasDatabaseCode(candidate.cause, code, constraint, seen)
+}
+
+export function isUniqueViolation(error: unknown, constraint?: string): boolean {
+  return hasDatabaseCode(error, '23505', constraint, new Set())
 }
 
 export function isForeignKeyViolation(error: unknown, constraint?: string): boolean {
-  if (!error || typeof error !== 'object') return false
-  const candidate = error as { code?: unknown; constraint?: unknown; cause?: unknown }
-  const direct = candidate.code === '23503' && (!constraint || candidate.constraint === constraint)
-  return direct || (candidate.cause !== undefined && isForeignKeyViolation(candidate.cause, constraint))
+  return hasDatabaseCode(error, '23503', constraint, new Set())
 }
 
 export function instant(value: Date | string): string {

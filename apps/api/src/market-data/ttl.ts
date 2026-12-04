@@ -48,9 +48,17 @@ export function getMarketDataCacheTtlSeconds(kind: MarketDataCacheKind, now = ne
     return QUOTE_MARKET_HOURS_TTL_SECONDS
   }
 
-  const target = kind === 'quote' ? getNextQuoteRefreshTime(nyNow) : getNextHistoricalRefreshTime(nyNow)
+  // A quote is only valid for the session it was observed in. Target the next
+  // regular open (never an arbitrary 16:30 or a flat 24h) so a weekend or
+  // pre-open entry can never survive into the next session.
+  const target = kind === 'quote' ? getNextQuoteOpenTime(nyNow) : getNextHistoricalRefreshTime(nyNow)
   const ttlSeconds = Math.ceil((target.getTime() - now.getTime()) / 1000)
 
+  if (kind === 'quote') {
+    // Do not impose the 60s minimum here: a fetch at 09:29:40 must still
+    // expire at 09:30, not 30 seconds into the session.
+    return Math.max(1, Math.min(MAX_MARKET_DATA_TTL_SECONDS, ttlSeconds))
+  }
   return Math.min(MAX_MARKET_DATA_TTL_SECONDS, Math.max(MIN_MARKET_DATA_TTL_SECONDS, ttlSeconds))
 }
 
@@ -98,19 +106,15 @@ function isDuringMarketHours(parts: NewYorkDateTimeParts): boolean {
   return minutes >= 9 * 60 + 30 && minutes < 16 * 60
 }
 
-function getNextQuoteRefreshTime(parts: NewYorkDateTimeParts): Date {
-  if (!isWeekday(parts)) {
-    const monday = addNewYorkDays(parts, daysUntilNextWeekday(parts.dayOfWeek))
-    return newYorkLocalTimeToUtc(monday.year, monday.month, monday.day, 16, 30)
-  }
-
+function getNextQuoteOpenTime(parts: NewYorkDateTimeParts): Date {
   const minutes = parts.hour * 60 + parts.minute
-  if (minutes < 10 * 60) {
-    return newYorkLocalTimeToUtc(parts.year, parts.month, parts.day, 10, 0)
+  if (isWeekday(parts) && minutes < 9 * 60 + 30) {
+    return newYorkLocalTimeToUtc(parts.year, parts.month, parts.day, 9, 30)
   }
 
-  const nextTradingDay = addNewYorkDays(parts, daysUntilNextTradingDay(parts.dayOfWeek))
-  return newYorkLocalTimeToUtc(nextTradingDay.year, nextTradingDay.month, nextTradingDay.day, 10, 0)
+  const days = isWeekday(parts) ? daysUntilNextTradingDay(parts.dayOfWeek) : daysUntilNextWeekday(parts.dayOfWeek)
+  const nextTradingDay = addNewYorkDays(parts, days)
+  return newYorkLocalTimeToUtc(nextTradingDay.year, nextTradingDay.month, nextTradingDay.day, 9, 30)
 }
 
 function getNextHistoricalRefreshTime(parts: NewYorkDateTimeParts): Date {

@@ -15,6 +15,11 @@ spec:
       labels:
         app: diary-v3-mail-worker
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 120
       containers:
         - name: mail-worker

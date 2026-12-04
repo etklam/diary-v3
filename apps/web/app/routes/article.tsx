@@ -474,6 +474,14 @@ export default function Article() {
   )
 
   useEffect(() => {
+    // Alt-tabbing is not evidence that the article changed; throttle the
+    // focus-driven refresh instead of hitting the API on every tab return.
+    let lastFocusRefresh = 0
+    const focusRefresh = () => {
+      if (Date.now() - lastFocusRefresh < 60_000) return
+      lastFocusRefresh = Date.now()
+      void refreshArticle()
+    }
     const onLocalInvalidation = () => {
       void refreshArticle()
     }
@@ -481,10 +489,10 @@ export default function Article() {
       if (event.key === articleCacheInvalidationEvent) void refreshArticle()
     }
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) void refreshArticle()
+      if (event.persisted) focusRefresh()
     }
     const onVisibility = () => {
-      if (document.visibilityState === 'visible') void refreshArticle()
+      if (document.visibilityState === 'visible') focusRefresh()
     }
     window.addEventListener(articleCacheInvalidationEvent, onLocalInvalidation)
     window.addEventListener('storage', onStorage)
@@ -516,7 +524,12 @@ export default function Article() {
   const bodyVisible = !memberLocked && !unavailable && 'content' in post
   const registerPath = `/register?returnTo=${encodeURIComponent(readerPath)}`
   useEffect(() => {
+    document.documentElement.dataset.articleLang = post.resolvedLocale
     document.documentElement.lang = post.resolvedLocale
+    return () => {
+      delete document.documentElement.dataset.articleLang
+      document.documentElement.lang = locale
+    }
   }, [post.resolvedLocale, locale])
   return (
     <article className="diary-reading" lang={post.resolvedLocale}>
@@ -609,6 +622,8 @@ export default function Article() {
           <img
             src={post.coverImage}
             alt={post.title}
+            loading="lazy"
+            decoding="async"
             style={{ width: '100%', height: 'auto', maxHeight: 480, objectFit: 'cover' }}
           />
         )}

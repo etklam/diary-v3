@@ -30,8 +30,8 @@ export function registerPerformanceRoute(
       db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)).limit(1),
     ])
     const scopedRows = parsed.data.symbol ? rows.filter(row => row.symbol === parsed.data.symbol) : rows
-    const result = computePerformanceStats(scopedRows, { period: parsed.data.period })
     const timezone = account?.timezone ?? 'UTC'
+    const result = computePerformanceStats(scopedRows, { period: parsed.data.period, timezone })
     const currentMonthKey = calendarDateInTimezone(now(), timezone).slice(0, 7)
     const currentMonthTradeCount = scopedRows.filter(
       row => calendarDateInTimezone(row.tradeDate, timezone).slice(0, 7) === currentMonthKey,

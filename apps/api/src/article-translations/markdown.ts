@@ -117,6 +117,7 @@ function tableCellContentRange(markdown: string, node: MdNode): TextRange | null
 function discoverUnits(markdown: string, root: MdNode): MarkdownUnit[] {
   const units: MarkdownUnit[] = []
   const visit = (node: MdNode, ancestors: readonly string[]): void => {
+    if (ancestors.length > 128) throw new TranslationProviderError('TRANSLATION_INPUT_TOO_LARGE')
     const nextAncestors = [...ancestors, node.type]
     if (node.type === 'heading') {
       const range = headingContentRange(markdown, node)
@@ -235,16 +236,21 @@ function protectInline(
     return token
   }
   for (let index = 0; index < text.length; ) {
-    if (
-      text[index] === '\r' ||
-      text[index] === '\n' ||
-      ((text[index] === ' ' || text[index] === '\t') && /^[ \t]{2,}(?=\r?\n)/.test(text.slice(index)))
-    ) {
+    const blankLineBreak = (() => {
+      if (text[index] !== ' ' && text[index] !== '\t') return false
+      let cursor = index
+      while (text[cursor] === ' ' || text[cursor] === '\t') cursor++
+      if (cursor - index < 2) return false
+      return text[cursor] === '\r' || text[cursor] === '\n'
+    })()
+    if (text[index] === '\r' || text[index] === '\n' || blankLineBreak) {
       let end = index
       if (text[index] !== '\r' && text[index] !== '\n') while (text[end] === ' ' || text[end] === '\t') end++
       if (text[end] === '\r' && text[end + 1] === '\n') end += 2
       else if (text[end] === '\r' || text[end] === '\n') end++
-      const continuation = text.slice(end).match(/^[ \t]{0,3}(?:>[ \t]*)+/)?.[0]
+      const continuationMatcher = /[ \t]{0,3}(?:>[ \t]*)+/y
+      continuationMatcher.lastIndex = end
+      const continuation = continuationMatcher.exec(text)?.[0]
       if (continuation) end += continuation.length
       else while (text[end] === ' ' || text[end] === '\t') end++
       result += marker(text.slice(index, end), true)
@@ -369,7 +375,12 @@ function prepareUnit(markdown: string, unit: MarkdownUnit): PreparedUnit {
   const markerPrefix = `ZXQ${randomBytes(5).toString('hex').toUpperCase()}P`
   const markers = new Map<string, Marker>()
   const structureOrder: string[] = []
-  const block = protectInline(markdown.slice(unit.range.start, unit.range.end), markerPrefix, markers, structureOrder)
+  const source = markdown.slice(unit.range.start, unit.range.end)
+  // Check the real block size before the per-character protection pass. The
+  // old order paid O(n²) work on a block that was then rejected.
+  if (Buffer.byteLength(source, 'utf8') > MAX_TRANSLATED_BLOCK_BYTES)
+    throw new TranslationProviderError('TRANSLATION_INPUT_TOO_LARGE')
+  const block = protectInline(source, markerPrefix, markers, structureOrder)
   if (Buffer.byteLength(block, 'utf8') > MAX_TRANSLATED_BLOCK_BYTES)
     throw new TranslationProviderError('TRANSLATION_INPUT_TOO_LARGE')
   return { block, markerPrefix, markers, structureOrder }
@@ -407,11 +418,12 @@ function decodedBlock(output: string, prepared: PreparedUnit): string {
 
 function structuralSignature(root: MdNode): string {
   const keys = ['depth', 'ordered', 'start', 'spread', 'align', 'url', 'title', 'identifier', 'label'] as const
-  const visit = (node: MdNode): unknown => {
+  const visit = (node: MdNode, depth = 0): unknown => {
+    if (depth > 128) throw new TranslationProviderError('TRANSLATION_INPUT_TOO_LARGE')
     const attrs: Record<string, unknown> = {}
     for (const key of keys) if (node[key] !== undefined) attrs[key] = node[key]
     if (node.type === 'code' || node.type === 'inlineCode' || node.type === 'html') attrs.value = node.value
-    return [node.type, attrs, (node.children ?? []).map(visit)]
+    return [node.type, attrs, (node.children ?? []).map(child => visit(child, depth + 1))]
   }
   return JSON.stringify(visit(root))
 }

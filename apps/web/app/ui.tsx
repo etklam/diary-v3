@@ -308,7 +308,9 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }
   }, [])
   useEffect(() => {
-    document.documentElement.lang = locale
+    // Article routes own the document language: an English article must not be
+    // announced as the UI locale. They mark the document while mounted.
+    if (!document.documentElement.dataset.articleLang) document.documentElement.lang = locale
     try {
       localStorage.setItem('diary-locale', locale)
     } catch {

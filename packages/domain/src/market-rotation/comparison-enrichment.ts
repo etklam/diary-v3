@@ -116,13 +116,27 @@ export function enrichWithComparison(
     }
   })
 
-  // Step 3: Calculate scope-local performance percentiles
-  const perfValues = rows.map(r => r.twoWeekPerformancePct).filter((v): v is number => v !== null)
-
+  // Step 3: Calculate performance percentiles per percentile pool. The `core`
+  // scope is split into core_etf and mega_cap_stock for the other components;
+  // mixing them here compared high-volatility stocks with low-beta ETFs.
+  const poolKey = (row: EnrichedSnapshotInput) => {
+    if (row.rankScope !== 'core') return row.rankScope
+    const groupType = typeof row.groupType === 'string' ? row.groupType : ''
+    return groupType === 'mega_cap' || groupType === 'single_stock' ? 'core:mega_cap_stock' : 'core:core_etf'
+  }
+  const perfByPool = new Map<string, number[]>()
   for (const row of rows) {
-    if (row.twoWeekPerformancePct !== null && perfValues.length > 0) {
+    if (row.twoWeekPerformancePct === null) continue
+    const key = poolKey(row.latest)
+    const values = perfByPool.get(key) ?? []
+    values.push(row.twoWeekPerformancePct)
+    perfByPool.set(key, values)
+  }
+  for (const row of rows) {
+    if (row.twoWeekPerformancePct === null) continue
+    const perfValues = perfByPool.get(poolKey(row.latest)) ?? []
+    if (perfValues.length > 0)
       row.twoWeekPerformancePercentile = calculatePercentile(perfValues, row.twoWeekPerformancePct)
-    }
   }
 
   // Step 4: Calculate final rotation scores

@@ -61,7 +61,7 @@ export const webEvidenceRequestSchema = z
       .optional(),
     occurredAt: utcInstantSchema,
     idempotencyKey: z.string().trim().min(1).max(128).optional(),
-    metadataJson: z.string().optional(),
+    metadataJson: z.string().max(20_000).optional(),
   })
   .strict()
 
@@ -110,17 +110,19 @@ export function toStockTimelineRecordResponse(item: {
 export const agentTimelineRecordSchema = z
   .object({
     symbol: stockSymbolSchema,
-    summary: z.string().trim().min(1),
+    // Bounded at the write boundary: these fields are returned up to 200 rows
+    // per list, so an unbounded 8 MB summary could become a GB response.
+    summary: z.string().trim().min(1).max(10_000),
     sourceType: agentAllowedSourceTypeSchema,
     sourceTitle: z.string().trim().max(255).optional(),
     sourceUrl: z.string().url().max(1000).optional(),
     sourceDiaryId: serializedIdSchema.optional(),
     sourceExternalId: z.string().max(255).optional(),
-    sourceExcerpt: z.string().optional(),
+    sourceExcerpt: z.string().max(20_000).optional(),
     confidence: z.number().int().min(0).max(100).optional(),
     idempotencyKey: z.string().trim().min(1).max(128),
     occurredAt: utcInstantSchema,
-    metadataJson: z.string().optional(),
+    metadataJson: z.string().max(20_000).optional(),
   })
   .strict()
 export const agentTimelineBatchRequestSchema = z

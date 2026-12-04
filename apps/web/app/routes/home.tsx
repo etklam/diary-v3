@@ -1,10 +1,13 @@
+import { lazy, Suspense } from 'react'
 import { Link, type MetaFunction } from 'react-router'
-import Overview from '../overview'
 import { useSessionState } from '../session'
 import { useUi } from '../ui'
 import { Icon } from '../icons'
 import { TOOLS } from '../tool-shell'
 import '../public.css'
+
+// Public visitors never need the authenticated dashboard chunk.
+const Overview = lazy(() => import('../overview'))
 
 export const meta: MetaFunction = () => [
   { title: 'Trade basic — Trading journal & decision log' },
@@ -129,7 +132,12 @@ const copy = {
 export default function Home() {
   const { locale } = useUi()
   const session = useSessionState()
-  if (session.authenticated === true) return <Overview />
+  if (session.authenticated === true)
+    return (
+      <Suspense fallback={<p role="status">{locale === 'en' ? 'Loading…' : '載入中…'}</p>}>
+        <Overview />
+      </Suspense>
+    )
   const c = copy[locale]
   return (
     <section className="public-page public-home">

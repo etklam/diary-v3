@@ -106,6 +106,9 @@ export const institutionalFilings = pgTable(
   table => [
     unique('institutional_filings_manager_accession_unique').on(table.managerId, table.accession),
     index('institutional_filings_period_idx').on(table.managerId, table.periodEnd, table.filingDate),
+    // The consensus enqueue trigger groups by period_end alone; the composite
+    // index above cannot serve that scan.
+    index('institutional_filings_period_end_idx').on(table.periodEnd),
     index('institutional_filings_status_idx').on(table.status, table.updatedAt),
     check('institutional_filings_accession_valid', sql`${table.accession} ~ '^[0-9]{10}-[0-9]{2}-[0-9]{6}$'`),
     check('institutional_filings_form_valid', sql`${table.form} in ('13F-HR', '13F-HR/A')`),
@@ -274,5 +277,6 @@ export const institutional13fHoldings = pgTable(
       'institutional_13f_holdings_numeric_nonnegative',
       sql`${table.reportedValue} >= 0 and ${table.quantity} >= 0`,
     ),
+    check('institutional_13f_holdings_value_unit_valid', sql`${table.reportedValueUnit} in ('USD', 'THOUSANDS_USD')`),
   ],
 )

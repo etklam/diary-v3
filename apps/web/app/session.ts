@@ -118,7 +118,8 @@ export function clearPrivateSession(broadcast = false, clearDrafts = false) {
             key.startsWith('review-draft:') ||
             key.startsWith('trade-plan-draft:') ||
             key.startsWith('diary-capture-return:') ||
-            key.startsWith('diary-recent-tags:'))
+            key.startsWith('diary-recent-tags:') ||
+            key.startsWith('diary-quick-snippets:'))
         )
           localStorage.removeItem(key)
       }
@@ -129,7 +130,14 @@ export function clearPrivateSession(broadcast = false, clearDrafts = false) {
   if ((broadcast || clearDrafts) && typeof sessionStorage !== 'undefined') {
     try {
       for (const key of Object.keys(sessionStorage))
-        if (key.startsWith('diary-capture-return:') || key.startsWith('review-session:')) sessionStorage.removeItem(key)
+        if (
+          key.startsWith('diary-capture-return:') ||
+          key.startsWith('review-session:') ||
+          key === 'diary-full-handoff' ||
+          key === 'tradePlanPrefill' ||
+          key === 'position-sizing-draft'
+        )
+          sessionStorage.removeItem(key)
     } catch {
       /* Ignore. */
     }

@@ -17,8 +17,9 @@ import { diaryActivityQuerySchema } from '@diary/contracts/diary-activity'
 import { diaryListQuerySchema } from '@diary/contracts/diary-list'
 import { diarySummaryListResponseSchema } from '@diary/contracts/diary-summary'
 import { diaryExportQuerySchema } from '@diary/contracts/export-import'
-import type { Database } from '@diary/db'
-import { currentUtcDate } from '@diary/domain'
+import { users, type Database } from '@diary/db'
+import { calendarDateInTimezone } from '@diary/domain'
+import { eq } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import { databaseId, fail, isUniqueViolation, parseJson, validationError, type AppEnv } from './app-context.js'
 import { createDiary, deleteDiary, serializeDiary, updateDiary } from './diary.js'
@@ -30,6 +31,7 @@ import { readDiaryByDate, readDiaryDetail } from './diary-read.js'
 import { DiaryStockLimitError } from './diary-stocks.js'
 import { LedgerValidationError } from './ledger.js'
 import { listLinkedTradePlans } from './trade-plans.js'
+import { ExportTooLargeError } from './export-guard.js'
 
 export function registerDiaryRoutes(
   app: Hono<AppEnv>,
@@ -40,13 +42,24 @@ export function registerDiaryRoutes(
 ) {
   const { db, now } = dependencies
 
+  /**
+   * An omitted date means "today where the owner lives", not "today in UTC".
+   * The browser always sends its device-local date; API-key callers do not, and
+   * a UTC default filed a Taipei evening under the previous day (and could
+   * collide with that day's diary).
+   */
+  const defaultDiaryDate = async (userId: bigint) => {
+    const [account] = await db.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId)).limit(1)
+    return calendarDateInTimezone(now(), account?.timezone ?? 'UTC')
+  }
+
   app.post('/api/agent/diaries', async c => {
     const key = c.get('apiKey')
     if (!key) fail(401, 'AUTH_TOKEN_INVALID', 'API key required')
     const input = await parseJson(c, createDiaryRequestSchema)
     if (input.appendToToday)
       fail(400, 'SYS_VALIDATION_ERROR', 'appendToToday is not available for API key diary creation')
-    const diaryDate = input.date ?? currentUtcDate(now())
+    const diaryDate = input.date ?? (await defaultDiaryDate(BigInt(key.userId)))
     try {
       const result = await createDiary(db, BigInt(key.userId), input, diaryDate, now, {
         createdVia: 'API_KEY',
@@ -70,7 +83,7 @@ export function registerDiaryRoutes(
     const session = c.get('user')
     if (!session) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
     const input = await parseJson(c, createDiaryRequestSchema)
-    const diaryDate = input.date ?? currentUtcDate(now())
+    const diaryDate = input.date ?? (await defaultDiaryDate(BigInt(session.id)))
     try {
       const result = await createDiary(db, BigInt(session.id), input, diaryDate, now)
       return c.json(
@@ -142,7 +155,13 @@ export function registerDiaryRoutes(
     if (!session) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
     const query = diaryExportQuerySchema.safeParse(c.req.query())
     if (!query.success) validationError(query.error)
-    const exported = await exportUserDiaries(db, BigInt(session.id), query.data.format, now())
+    let exported
+    try {
+      exported = await exportUserDiaries(db, BigInt(session.id), query.data.format, now())
+    } catch (error) {
+      if (error instanceof ExportTooLargeError) fail(413, 'SYS_VALIDATION_ERROR', error.message)
+      throw error
+    }
     c.header('Content-Type', exported.contentType)
     c.header('Content-Disposition', `attachment; filename="${exported.filename}"`)
     c.header('Cache-Control', 'no-store')

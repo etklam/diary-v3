@@ -9,13 +9,14 @@ describe('web document security headers', () => {
     expect(csp).toContain("object-src 'none'")
     expect(csp).toContain("frame-ancestors 'self'")
     expect(csp).toContain("form-action 'self'")
-    expect(csp).toContain("connect-src 'self' wss:")
+    expect(csp).toContain("connect-src 'self'")
+    expect(csp).not.toContain('wss:')
     expect(csp).not.toContain(' ws:')
     expect(csp).toContain("script-src 'self' 'nonce-synthetic-nonce'")
     expect(csp).not.toContain("script-src 'self' 'unsafe-inline'")
     expect(csp).not.toContain('upgrade-insecure-requests')
     expect(contentSecurityPolicy('nonce', { upgradeInsecureRequests: true })).toContain('upgrade-insecure-requests')
-    expect(contentSecurityPolicy('nonce', { allowInsecureWebSocket: true })).toContain("connect-src 'self' wss: ws:")
+    expect(contentSecurityPolicy('nonce', { allowInsecureWebSocket: true })).toContain("connect-src 'self' ws:")
   })
 
   it('stamps the nonce on script tags that React emitted without one', () => {

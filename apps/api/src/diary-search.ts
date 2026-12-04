@@ -7,24 +7,6 @@ export type DiarySearchSnippet = {
   matchEnd: number
 }
 
-function lowerWithOffsets(value: string) {
-  let text = ''
-  const starts: number[] = []
-  const ends: number[] = []
-  let originalOffset = 0
-  for (const character of value) {
-    const start = originalOffset
-    originalOffset += character.length
-    const lowered = character.toLocaleLowerCase()
-    text += lowered
-    for (let index = 0; index < lowered.length; index++) {
-      starts.push(start)
-      ends.push(originalOffset)
-    }
-  }
-  return { text, starts, ends }
-}
-
 function safeStart(value: string, offset: number) {
   return offset > 0 && offset < value.length && (value.charCodeAt(offset) & 0xfc00) === 0xdc00 ? offset - 1 : offset
 }
@@ -38,27 +20,43 @@ function safeEnd(value: string, offset: number) {
     : offset
 }
 
+function escapeRegExp(value: string) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
 /**
  * Return the first bounded substring match in field priority order. Offsets
  * are relative to the returned snippet so the Web client can render text
  * safely without HTML interpolation.
+ *
+ * The match is located with one case-insensitive native regex over the
+ * original string, which keeps offsets exact for surrogate pairs and
+ * case-fold expansions. The previous implementation lowercased the whole
+ * field character-by-character and allocated two offset arrays per field;
+ * that was O(content) with a large constant and blocked the event loop for
+ * seconds on 500 KB diaries.
  */
 export function diarySearchSnippet(
   fields: Array<{ source: DiarySearchMatchSource; value: string | null | undefined }>,
   query: string,
   maxLength = 240,
 ): DiarySearchSnippet | null {
-  const needle = lowerWithOffsets(query.trim()).text
-  if (!needle || maxLength < 1) return null
+  const trimmed = query.trim()
+  if (!trimmed || maxLength < 1) return null
+  let matcher: RegExp
+  try {
+    matcher = new RegExp(escapeRegExp(trimmed), 'iu')
+  } catch {
+    return null
+  }
   for (const field of fields) {
     const value = field.value
     if (!value) continue
-    const lowered = lowerWithOffsets(value)
-    const normalizedStart = lowered.text.indexOf(needle)
-    if (normalizedStart < 0) continue
-    const normalizedEnd = normalizedStart + needle.length
-    const matchStart = lowered.starts[normalizedStart] ?? 0
-    const matchEnd = lowered.ends[normalizedEnd - 1] ?? matchStart
+    matcher.lastIndex = 0
+    const match = matcher.exec(value)
+    if (!match) continue
+    const matchStart = match.index
+    const matchEnd = matchStart + match[0].length
     const matchLength = matchEnd - matchStart
     const boundedLength = Math.max(maxLength, matchLength)
     if (value.length <= boundedLength) return { source: field.source, text: value, matchStart, matchEnd }

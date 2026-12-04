@@ -67,8 +67,14 @@ export interface ReportContextLimits {
   maxRequestBytes?: number
   /** Maximum Unicode code points in all user text fields. */
   maxTextLength?: number
-  /** Maximum source/dependency rows in one snapshot. */
+  /** Maximum period source rows in one snapshot. */
   maxRows?: number
+  /**
+   * Pre-period transaction rows read only to reconstruct the opening holding.
+   * Kept separate from maxRows so a long-lived account can still produce a
+   * report for a short period; the byte/token limits remain the hard ceiling.
+   */
+  maxDependencyRows?: number
   /** Conservative estimated input-token ceiling. */
   maxInputTokens?: number
   /** Bytes-per-token assumption used only for a conservative estimate. */
@@ -79,6 +85,7 @@ export const DEFAULT_REPORT_CONTEXT_LIMITS: Required<ReportContextLimits> = {
   maxRequestBytes: 2_000_000,
   maxTextLength: 500_000,
   maxRows: 10_000,
+  maxDependencyRows: 50_000,
   maxInputTokens: 32_000,
   // One UTF-8 byte per token is a conservative upper estimate of token count
   // for mixed CJK/Latin text. Callers may raise this only with a provider tokenizer.
@@ -828,7 +835,8 @@ export async function buildReportContext(
     transactions: periodTransactions,
     disciplines: availableDisciplines,
   })
-  const totalRows = periodDiaries.length + ledgerRows.length + availableDisciplines.length + holdingEntries.length
+  const periodTransactionCount = ledgerRows.length - openingRows.length
+  const totalRows = periodDiaries.length + periodTransactionCount + availableDisciplines.length + holdingEntries.length
   const inputTokens = Math.ceil(requestBytes / resolvedLimits.bytesPerToken)
   if (requestBytes > resolvedLimits.maxRequestBytes)
     throw new ReportContextTooLargeError('maxRequestBytes', requestBytes, resolvedLimits.maxRequestBytes)
@@ -836,6 +844,8 @@ export async function buildReportContext(
     throw new ReportContextTooLargeError('maxTextLength', textLength, resolvedLimits.maxTextLength)
   if (totalRows > resolvedLimits.maxRows)
     throw new ReportContextTooLargeError('maxRows', totalRows, resolvedLimits.maxRows)
+  if (openingRows.length > resolvedLimits.maxDependencyRows)
+    throw new ReportContextTooLargeError('maxDependencyRows', openingRows.length, resolvedLimits.maxDependencyRows)
   if (inputTokens > resolvedLimits.maxInputTokens)
     throw new ReportContextTooLargeError('maxInputTokens', inputTokens, resolvedLimits.maxInputTokens)
   return { context, sourceManifest, hashInput, inputHash }

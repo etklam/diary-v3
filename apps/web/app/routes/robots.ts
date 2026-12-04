@@ -18,6 +18,9 @@ const DISALLOWED = [
   '/diaries',
   '/discipline',
   '/etf/',
+  // Guru portfolios/analysis are a private member surface served under the
+  // public shell; without this, crawlers indexed empty authenticated pages.
+  '/gurus',
   '/partners',
   '/reviews',
   '/settings',

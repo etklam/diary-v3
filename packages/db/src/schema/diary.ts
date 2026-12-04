@@ -70,6 +70,9 @@ export const diaries = pgTable(
     index('diaries_user_reviewed_idx')
       .on(table.userId, table.reviewedAt.desc(), table.id.desc())
       .where(sql`reviewed_at is not null`),
+    index('diaries_user_pending_review_idx')
+      .on(table.userId, table.reviewDueAt, table.id)
+      .where(sql`review_status <> 'reviewed' and review_due_at is not null`),
   ],
 )
 export const diarySavedViews = pgTable(

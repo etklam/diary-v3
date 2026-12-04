@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, eq, inArray, isNull, lte, ne, or } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm'
 import {
   gurus,
   institutionalManagerDiscovery,
@@ -57,16 +57,15 @@ async function claimManager(
   leaseMs: number,
 ): Promise<ClaimedManager | null> {
   return db.transaction(async tx => {
-    const tracked = await tx
-      .select({ managerId: institutionalManagers.id })
-      .from(institutionalManagers)
-      .innerJoin(gurus, eq(gurus.managerId, institutionalManagers.id))
-      .where(eq(gurus.active, true))
-    for (const manager of tracked)
-      await tx
-        .insert(institutionalManagerDiscovery)
-        .values({ managerId: manager.managerId, nextCheckAt: now })
-        .onConflictDoNothing()
+    // One statement instead of one no-op INSERT per active guru on every 5s
+    // poll (100 gurus meant ~1,200 pointless statements per minute).
+    await tx.execute(sql`
+      insert into institutional_manager_discovery (manager_id, next_check_at)
+      select g.manager_id, ${now}
+      from gurus g
+      where g.active = true
+      on conflict (manager_id) do nothing
+    `)
 
     const [candidate] = await tx
       .select({ managerId: institutionalManagerDiscovery.managerId, cik: institutionalManagers.cik })

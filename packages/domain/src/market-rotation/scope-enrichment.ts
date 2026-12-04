@@ -38,7 +38,7 @@ export interface EnrichedSnapshot extends SnapshotData {
  *   Unknown / legacy `core` groupType defaults to `core_etf` to preserve
  *   backwards compatibility with previously persisted snapshots.
  */
-function getPoolKey(snapshot: SnapshotData): string {
+export function getPoolKey(snapshot: SnapshotData): string {
   if (snapshot.rankScope !== 'core') {
     return snapshot.rankScope
   }

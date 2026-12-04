@@ -55,6 +55,12 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # `tsc --noEmit` cannot catch bundling failures (client/server boundary,
+      # Vite/React Router plugin, esbuild entry). Build before merge, not only
+      # inside the deploy workflow.
+      - name: Build
+        run: npm run build
+
       # Replaces a bare `test:unit`: same suite, plus the coverage floors from
       # docs/audits/coverage-baseline-2026-10-25.md. Every floor is a measured
       # baseline rounded down, so this fails on a collapse rather than on

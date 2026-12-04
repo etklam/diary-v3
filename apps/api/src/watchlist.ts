@@ -16,6 +16,13 @@ import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
 
 type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
+export class WatchlistLimitError extends Error {
+  readonly code = 'WATCHLIST_LIMIT'
+  constructor() {
+    super(`A watchlist can contain at most ${STOCK_WATCHLIST_MAX_ITEMS} companies`)
+    this.name = 'WatchlistLimitError'
+  }
+}
 export const watchlistLock = (userId: bigint) =>
   sql`select pg_advisory_xact_lock(hashtextextended(${'watchlist:' + userId.toString()}, 0::bigint))`
 
@@ -79,6 +86,15 @@ export async function ensureWatchingStock(
     .select({ status: stockWatchlists.status })
     .from(stockWatchlists)
     .where(and(eq(stockWatchlists.userId, userId), eq(stockWatchlists.stockId, stock.id)))
+  // The read path has always been capped at 100; without this check rows 101+
+  // stayed writable but invisible (and reorder never saw them).
+  if (existing?.status !== 'WATCHING') {
+    const [active] = await tx
+      .select({ total: count() })
+      .from(stockWatchlists)
+      .where(and(eq(stockWatchlists.userId, userId), eq(stockWatchlists.status, 'WATCHING')))
+    if ((active?.total ?? 0) >= STOCK_WATCHLIST_MAX_ITEMS) throw new WatchlistLimitError()
+  }
   const [last] = await tx
     .select({ sortOrder: max(stockWatchlists.sortOrder) })
     .from(stockWatchlists)

@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router'
 import { ActionButton, Disclosure, DisclosureSummary, useUi } from './ui'
 import { BrandMark, Icon, type IconName } from './icons'
 import { TOOLS } from './tool-shell'
-import { CaptureChoices } from './quick-entry'
-import { CommandPaletteTrigger } from './command-palette'
+
+// Keep these out of the eager shell bundle; nav is imported by the root layout.
+const CaptureChoices = lazy(() => import('./quick-entry').then(module => ({ default: module.CaptureChoices })))
+const CommandPaletteTrigger = lazy(() =>
+  import('./command-palette').then(module => ({ default: module.CommandPaletteTrigger })),
+)
 import { extraCopy, workspaceCopy } from './destinations'
 import { useReviewCount } from './use-review-count'
 import { usePendingPathname } from './navigation-progress'
@@ -501,7 +505,11 @@ export function MobileMenu({
         {/* Search before Menu: on a phone the bottom bar owns the diary loop, so
           the top bar's job is reaching everything else — by name, or by list. */}
         <div className="mobile-shell-actions">
-          {authenticated === true && <CommandPaletteTrigger compact />}
+          {authenticated === true && (
+            <Suspense fallback={null}>
+              <CommandPaletteTrigger compact />
+            </Suspense>
+          )}
           <button
             type="button"
             className="secondary mobile-menu-trigger"
@@ -537,7 +545,9 @@ export function MobileMenu({
             <section className="mobile-menu-capture" aria-labelledby="mobile-capture-title">
               <h2 id="mobile-capture-title">{label(locale, { en: 'Capture', 'zh-CN': '记录', 'zh-TW': '記錄' })}</h2>
               <div className="quick-entry-controls">
-                <CaptureChoices mobile onNavigate={close} />
+                <Suspense fallback={null}>
+                  <CaptureChoices mobile onNavigate={close} />
+                </Suspense>
               </div>
             </section>
           )}

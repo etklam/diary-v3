@@ -1,5 +1,4 @@
-import { ForegroundReminders } from './foreground-reminders'
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   Links,
   Meta,
@@ -23,11 +22,21 @@ import { BrandMark } from './icons'
 import './tokens.css'
 import './styles.css'
 import './public.css'
-import { QuickEntry } from './quick-entry'
 import { AccountLinks, MobileMenu, NavigationLinks, PublicMenu, PublicNavLinks, useScrollAffordance } from './nav'
-import { CommandPalette, CommandPaletteTrigger } from './command-palette'
-import { DiaryNavigation } from './diary-navigation'
-import { PwaStatus } from './pwa'
+
+// Private-only chrome is split out of the eager shell. Statically importing
+// these pulled Socket.IO, the quick composer and the command palette into the
+// public landing/article bundle (about 250 KB gzip before route data).
+const ForegroundReminders = lazy(() =>
+  import('./foreground-reminders').then(module => ({ default: module.ForegroundReminders })),
+)
+const QuickEntry = lazy(() => import('./quick-entry').then(module => ({ default: module.QuickEntry })))
+const CommandPalette = lazy(() => import('./command-palette').then(module => ({ default: module.CommandPalette })))
+const CommandPaletteTrigger = lazy(() =>
+  import('./command-palette').then(module => ({ default: module.CommandPaletteTrigger })),
+)
+const DiaryNavigation = lazy(() => import('./diary-navigation').then(module => ({ default: module.DiaryNavigation })))
+const PwaStatus = lazy(() => import('./pwa').then(module => ({ default: module.PwaStatus })))
 import { pageTitle } from './page-title'
 import { isAdminPath, shellChrome } from './shell-chrome'
 import { NavigationProgress } from './navigation-progress'
@@ -351,7 +360,16 @@ function Shell() {
           {t('skip')}
         </a>
         <main id="main" tabIndex={-1}>
-          <p role="status">{t('loading')}</p>
+          {viewerError ? (
+            <>
+              <p role="alert">{t('failed')}</p>
+              <button type="button" className="secondary" onClick={() => setViewerAttempt(value => value + 1)}>
+                {t('retry')}
+              </button>
+            </>
+          ) : (
+            <p role="status">{t('loading')}</p>
+          )}
         </main>
       </>
     )
@@ -427,12 +445,16 @@ function Shell() {
               </Link>
             </div>
             <div className="desktop-quick-entry">
-              <QuickEntry />
+              <Suspense fallback={null}>
+                <QuickEntry />
+              </Suspense>
             </div>
             {/* Search sits above the list because the route count exceeds what any
                 sidebar can hold; the list below is the always-visible subset. */}
             <div className="desktop-palette-trigger">
-              <CommandPaletteTrigger />
+              <Suspense fallback={null}>
+                <CommandPaletteTrigger />
+              </Suspense>
             </div>
             <nav className="desktop-nav" aria-label={t('navigation')}>
               <NavigationLinks role={role} showAccount={false} />
@@ -489,8 +511,14 @@ function Shell() {
           className={!publicChrome && wideDiaryBrowsePath ? 'wide-diary-main' : undefined}
           tabIndex={-1}
         >
-          {!publicChrome && <ForegroundReminders />}
-          <PwaStatus />
+          {!publicChrome && (
+            <Suspense fallback={null}>
+              <ForegroundReminders />
+            </Suspense>
+          )}
+          <Suspense fallback={null}>
+            <PwaStatus />
+          </Suspense>
           <Outlet
             context={{
               authenticated: session.authenticated,
@@ -521,8 +549,16 @@ function Shell() {
             </div>
           </footer>
         ) : null}
-        {publicChrome ? null : <CommandPalette role={role} />}
-        {publicChrome ? null : <DiaryNavigation />}
+        {publicChrome ? null : (
+          <Suspense fallback={null}>
+            <CommandPalette role={role} />
+          </Suspense>
+        )}
+        {publicChrome ? null : (
+          <Suspense fallback={null}>
+            <DiaryNavigation />
+          </Suspense>
+        )}
       </div>
     </>
   )

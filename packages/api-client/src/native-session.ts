@@ -121,7 +121,10 @@ export function createNativeSession(options: NativeSessionOptions) {
         await persist(next)
         return next
       } catch (error) {
-        // An uncertain rotation response cannot safely retry the old refresh token.
+        // Deliberately conservative: a network TypeError cannot distinguish a
+        // request that never left the device from one whose response was lost
+        // after the server consumed the one-time rotation token. Clearing is the
+        // only safe option; the regression suite pins this.
         await clear(expected)
         throw error
       }

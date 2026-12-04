@@ -1157,27 +1157,37 @@ export class ResearchStudioService {
     }
   }
 
-  async detail(actorId: bigint, runId: bigint): Promise<ResearchRunDetail> {
+  async detail(actorId: bigint, runId: bigint, options: { includeHistory?: boolean } = {}): Promise<ResearchRunDetail> {
     const row = await this.readRun(actorId, runId)
     if (!row) fail(404, 'RESEARCH_NOT_FOUND', 'Research run not found')
-    const [snapshot] = await this.db
-      .select()
-      .from(researchEvidenceSnapshots)
-      .where(eq(researchEvidenceSnapshots.runId, runId))
-      .orderBy(desc(researchEvidenceSnapshots.version))
-      .limit(1)
-    const revisions = await this.db
-      .select()
-      .from(researchRevisions)
-      .where(eq(researchRevisions.runId, runId))
-      .orderBy(desc(researchRevisions.revision))
-      .limit(1_000)
-    const attempts = await this.db
-      .select()
-      .from(researchAttempts)
-      .where(eq(researchAttempts.runId, runId))
-      .orderBy(desc(researchAttempts.createdAt), desc(researchAttempts.id))
-      .limit(100)
+    const includeHistory = options.includeHistory !== false
+    // The worker only needs a status projection. Loading up to 1,000 full
+    // revisions and their structured JSON after every attempt could buffer
+    // hundreds of MB in the same process that runs generation.
+    const [snapshot] = includeHistory
+      ? await this.db
+          .select()
+          .from(researchEvidenceSnapshots)
+          .where(eq(researchEvidenceSnapshots.runId, runId))
+          .orderBy(desc(researchEvidenceSnapshots.version))
+          .limit(1)
+      : []
+    const revisions = includeHistory
+      ? await this.db
+          .select()
+          .from(researchRevisions)
+          .where(eq(researchRevisions.runId, runId))
+          .orderBy(desc(researchRevisions.revision))
+          .limit(200)
+      : []
+    const attempts = includeHistory
+      ? await this.db
+          .select()
+          .from(researchAttempts)
+          .where(eq(researchAttempts.runId, runId))
+          .orderBy(desc(researchAttempts.createdAt), desc(researchAttempts.id))
+          .limit(100)
+      : []
     const summary = await this.summary(actorId, runId)
     return researchRunDetailSchema.parse({
       ...summary,
@@ -1521,7 +1531,20 @@ export class ResearchStudioService {
         await this.settlePreDispatchFailure(tx, attempt, run, budget, 'RESEARCH_PROVIDER_NOT_CONFIGURED', now)
         return null
       }
-      const payload = this.buildResearchPayload(method, instrument, snapshot)
+      let payload: string
+      try {
+        payload = this.buildResearchPayload(method, instrument, snapshot)
+      } catch (error) {
+        // A payload that cannot be built must settle the intent here. Letting
+        // this throw escape the claim transaction left the oldest
+        // DISPATCH_INTENT permanently selected (and every later run starved).
+        const code: ErrorCode =
+          error instanceof ResearchServiceError && error.code === 'RESEARCH_INPUT_TOO_LARGE'
+            ? 'RESEARCH_INPUT_TOO_LARGE'
+            : 'RESEARCH_EVIDENCE_INVALID'
+        await this.settlePreDispatchFailure(tx, attempt, run, budget, code, now)
+        return null
+      }
       const maxInputTokens = provider?.maxInputTokens ?? 200_000
       if (payload.length > MAX_EVIDENCE_PROMPT_CHARS || safeTokenEstimate(payload) > maxInputTokens) {
         await this.settlePreDispatchFailure(tx, attempt, run, budget, 'RESEARCH_INPUT_TOO_LARGE', now)
@@ -2132,19 +2155,19 @@ export class ResearchStudioService {
           'RESEARCH_PRIVATE_DATA_SENTINEL',
           response,
         )
-        return this.detail(run.requesterId ?? BigInt(0), run.id)
+        return this.detail(run.requesterId ?? BigInt(0), run.id, { includeHistory: false })
       }
       let parsed: unknown
       try {
         parsed = JSON.parse(response.content)
       } catch {
         await this.finishAttempt(attempt.id, run.id, attempt.leaseToken!, 'FAILED', 'RESEARCH_OUTPUT_INVALID', response)
-        return this.detail(run.requesterId ?? BigInt(0), run.id)
+        return this.detail(run.requesterId ?? BigInt(0), run.id, { includeHistory: false })
       }
       const draftResult = researchDraftSchema.safeParse(parsed)
       if (!draftResult.success) {
         await this.finishAttempt(attempt.id, run.id, attempt.leaseToken!, 'FAILED', 'RESEARCH_OUTPUT_INVALID', response)
-        return this.detail(run.requesterId ?? BigInt(0), run.id)
+        return this.detail(run.requesterId ?? BigInt(0), run.id, { includeHistory: false })
       }
       const draft = draftResult.data
       let frozenEvidence: ResearchEvidence
@@ -2157,7 +2180,7 @@ export class ResearchStudioService {
         })
       } catch {
         await this.finishAttempt(attempt.id, run.id, attempt.leaseToken!, 'FAILED', 'RESEARCH_OUTPUT_INVALID', response)
-        return this.detail(run.requesterId ?? BigInt(0), run.id)
+        return this.detail(run.requesterId ?? BigInt(0), run.id, { includeHistory: false })
       }
       const content = renderResearchReport(draft, frozenEvidence)
       const bodyHash = sha256(content)
@@ -2171,7 +2194,7 @@ export class ResearchStudioService {
         bodyHash,
         response,
       )
-      return this.detail(run.requesterId ?? BigInt(0), run.id)
+      return this.detail(run.requesterId ?? BigInt(0), run.id, { includeHistory: false })
     } catch (error) {
       const unknown = error instanceof ResearchTransportError ? error.outcomeUnknown : response === null
       await this.finishAttempt(

@@ -150,13 +150,21 @@ export function useTimeline(queryString: string) {
   )
   useEffect(() => {
     let frame = 0
+    let saveTimer: ReturnType<typeof setTimeout> | undefined
     // A navigation to a shorter page clamps the window scroll to 0 and fires a
     // trailing scroll event while this listener is still attached; recording that
     // 0 would erase the reader's real anchor. Skip once the timeline is gone.
-    const record = () => {
-      frame = 0
+    const persist = () => {
+      saveTimer = undefined
       if (!document.querySelector('.diary-timeline')?.isConnected) return
       saveContext(queryString, { scrollY: window.scrollY })
+    }
+    // Debounce the sessionStorage read+serialize+write. Doing it on every
+    // animation frame put a synchronous storage round trip in the scroll path.
+    const record = () => {
+      frame = 0
+      if (saveTimer) clearTimeout(saveTimer)
+      saveTimer = setTimeout(persist, 150)
     }
     function onScroll() {
       if (!frame) frame = requestAnimationFrame(record)
@@ -164,9 +172,10 @@ export function useTimeline(queryString: string) {
     window.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       window.removeEventListener('scroll', onScroll)
-      if (frame) {
-        cancelAnimationFrame(frame)
-        record()
+      if (frame) cancelAnimationFrame(frame)
+      if (saveTimer) {
+        clearTimeout(saveTimer)
+        persist()
       }
     }
   }, [queryString])

@@ -20,7 +20,13 @@ export type YahooUpstream = {
   quote(symbol: string, signal: AbortSignal): Promise<unknown>
   chart(
     symbol: string,
-    options: { period1: Date; period2: Date; interval: '1d' | '5m' | '1mo'; return: 'array' },
+    options: {
+      period1: Date
+      period2: Date
+      interval: '1d' | '5m' | '1mo'
+      return: 'array'
+      includePrePost?: boolean
+    },
     signal: AbortSignal,
   ): Promise<unknown>
 }
@@ -126,7 +132,24 @@ export function createMarketData(options: {
     queueWaitTimeoutMs: options.queueWaitTimeoutMs,
     overallTimeoutMs: options.overallTimeoutMs,
   })
-  const cache = new Map<string, { data: unknown; fetchedAt: string; expiresAt: number }>()
+  const CACHE_MAX_ENTRIES = 500
+  // Entry-count-only bounds let a handful of `range=max` histories reach the
+  // pod's memory limit. Charge an approximate retained size and evict from the
+  // oldest end until both the count and the byte budget fit.
+  const CACHE_MAX_BYTES = 128 * 1024 * 1024
+  const cache = new Map<string, { data: unknown; fetchedAt: string; expiresAt: number; bytes: number }>()
+  let cacheBytes = 0
+  const estimateBytes = (data: unknown) => {
+    if (Array.isArray(data)) return 64 + data.length * 48
+    return 512
+  }
+  const evictOldest = () => {
+    const oldest = cache.keys().next().value
+    if (oldest === undefined) return
+    const entry = cache.get(oldest)
+    if (entry) cacheBytes -= entry.bytes
+    cache.delete(oldest)
+  }
   async function read<T>(
     key: string,
     kind: 'quote' | 'historical',
@@ -142,16 +165,24 @@ export function createMarketData(options: {
     try {
       const data = await queue.run(key, fetcher, consumerSignal)
       const at = now()
+      const bytes = estimateBytes(data)
       // Keep stale entries until capacity eviction; unrelated writes must not erase fallback data.
-      if (!cache.has(key) && cache.size >= 500) {
-        const oldest = cache.keys().next().value
-        if (oldest) cache.delete(oldest)
+      if (bytes > CACHE_MAX_BYTES) {
+        // A single oversized value is not worth caching; still return it.
+      } else {
+        const existing = cache.get(key)
+        if (existing) cacheBytes -= existing.bytes
+        while (cache.size > 0 && (cache.size >= CACHE_MAX_ENTRIES || cacheBytes + bytes > CACHE_MAX_BYTES)) {
+          evictOldest()
+        }
+        cache.set(key, {
+          data,
+          fetchedAt: at.toISOString(),
+          expiresAt: at.getTime() + (ttlSeconds ?? getMarketDataCacheTtlSeconds(kind, at)) * 1000,
+          bytes,
+        })
+        cacheBytes += bytes
       }
-      cache.set(key, {
-        data,
-        fetchedAt: at.toISOString(),
-        expiresAt: at.getTime() + (ttlSeconds ?? getMarketDataCacheTtlSeconds(kind, at)) * 1000,
-      })
       return { data, source: 'upstream', fetchedAt: at.toISOString() }
     } catch (error) {
       if (error instanceof MarketDataError && error.kind === 'cancelled') throw error
@@ -201,7 +232,15 @@ export function createMarketData(options: {
         const raw = object(
           await options.upstream.chart(
             symbol,
-            { period1: new Date(at.getTime() - 3 * 86400000), period2: at, interval: '5m', return: 'array' },
+            {
+              period1: new Date(at.getTime() - 3 * 86400000),
+              period2: at,
+              interval: '5m',
+              return: 'array',
+              // SPX open/high/low must describe the regular session; Yahoo's
+              // default includes pre/post bars.
+              includePrePost: false,
+            },
             signal,
           ),
         )

@@ -90,6 +90,8 @@ export const refreshTokens = pgTable(
     index('refresh_tokens_user_client_idx').on(table.userId, table.clientType),
     index('refresh_tokens_family_revoked_idx').on(table.familyId, table.revokedAt),
     index('refresh_tokens_parent_id_idx').on(table.parentId),
+    index('refresh_tokens_expiry_idx').on(table.expiresAt),
+    index('refresh_tokens_revoked_idx').on(table.revokedAt),
   ],
 )
 export const partnerLinks = pgTable(

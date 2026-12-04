@@ -11,6 +11,11 @@ spec:
       labels:
         app: diary-v3-system-seed
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: Never
       containers:
         - name: seed

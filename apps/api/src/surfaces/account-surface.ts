@@ -19,7 +19,7 @@ import type { SurfaceContext } from './context.js'
 export function registerAccountSurface(app: Hono<AppEnv>, { db, now, consume }: SurfaceContext) {
   registerAgentStockRoutes(app, { db, now, fail, validationError, parseJson })
   registerApiKeyRoutes(app, { db, now, fail, validationError, parseJson, consume })
-  registerPartnerRoutes(app, { db, now, fail, validationError, parseJson })
+  registerPartnerRoutes(app, { db, now, fail, validationError, parseJson, consume })
   registerDisciplineRoutes(app, { db, now, fail, validationError, parseJson })
   registerAchievementRoutes(app, { db, now, fail, validationError, parseJson })
   registerGoalRoutes(app, { db, now, fail, validationError, parseJson })

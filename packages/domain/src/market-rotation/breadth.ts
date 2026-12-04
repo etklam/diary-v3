@@ -5,7 +5,7 @@ export type BreadthCondition = 'broad_participation' | 'constructive' | 'narrowi
 export type BreadthConfirmation = 'confirming' | 'mixed' | 'warning' | 'unknown'
 
 export function getBreadthCondition(sectorsAbove50dRatio: number | null | undefined): BreadthCondition {
-  if (sectorsAbove50dRatio == null || Number.isNaN(sectorsAbove50dRatio)) return 'unknown'
+  if (sectorsAbove50dRatio == null || !Number.isFinite(sectorsAbove50dRatio)) return 'unknown'
   if (sectorsAbove50dRatio >= 0.7) return 'broad_participation'
   if (sectorsAbove50dRatio >= 0.5) return 'constructive'
   if (sectorsAbove50dRatio >= 0.35) return 'narrowing'

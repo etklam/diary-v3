@@ -93,6 +93,9 @@ export function registerStockNoteRoutes(
     const userId = owner(c),
       symbol = symbolParam(c),
       id = idParam(c)
+    // Read the body before opening the transaction/locking the row. A slow
+    // client must not hold a row lock while it finishes sending JSON.
+    const input = remove ? null : await parseJson(c, stockNoteUpdateRequestSchema)
     const result = await db.transaction(async tx => {
       const [row] = await tx
         .select({ note: stockNotes, stock: stocks })
@@ -107,7 +110,7 @@ export function registerStockNoteRoutes(
         await tx.delete(stockNotes).where(eq(stockNotes.id, id))
         return { success: true }
       }
-      const input = await parseJson(c, stockNoteUpdateRequestSchema)
+      if (!input) throw new Error('Stock note update input missing')
       const [note] = await tx
         .update(stockNotes)
         .set({ ...input, date: input.date ? new Date(input.date) : undefined, updatedAt: now() })

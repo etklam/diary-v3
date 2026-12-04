@@ -205,10 +205,17 @@ function containsHan(value: string): boolean {
 function textVector(column: SQLWrapper) {
   // MariaDB's frozen query uses one MATCH(excerpt,title) vector. PostgreSQL
   // keeps the same combined field boundary and applies unaccent for the
-  // measured cafe/café equivalence.
-  let vector = sql`to_tsvector('simple', unaccent(coalesce(${column}, '')))`
-  for (const stopword of SEARCH_STOPWORDS) vector = sql`ts_delete(${vector}, ${stopword})`
-  return vector
+  // measured cafe/café equivalence. The wrapper is declared IMMUTABLE in
+  // migration 0065 so the matching GIN indexes can be created (PostgreSQL
+  // refuses a STABLE function in an index expression).
+  return sql`to_tsvector('simple', diary_immutable_unaccent(coalesce(${column}, '')))`
+}
+
+/** Stopword removal belongs on the query side so the document expression stays indexable. */
+function textQuery(value: string) {
+  let query = sql`to_tsquery('simple', ${value})`
+  for (const stopword of SEARCH_STOPWORDS) query = sql`ts_delete(${query}, ${stopword})`
+  return query
 }
 
 function searchableExcerpt(fields: { access: SQLWrapper; excerptAuthored: SQLWrapper; excerpt: SQLWrapper }) {
@@ -217,9 +224,7 @@ function searchableExcerpt(fields: { access: SQLWrapper; excerptAuthored: SQLWra
 }
 
 function combinedTextVector(fields: SearchableFields) {
-  let vector = sql`to_tsvector('simple', unaccent(coalesce(${fields.title}, '') || ' ' || coalesce(${fields.excerpt}, '')))`
-  for (const stopword of SEARCH_STOPWORDS) vector = sql`ts_delete(${vector}, ${stopword})`
-  return vector
+  return sql`to_tsvector('simple', diary_immutable_unaccent(coalesce(${fields.title}, '') || ' ' || coalesce(${fields.excerpt}, '')))`
 }
 
 function substringMatch(column: SQLWrapper, value: string) {
@@ -242,10 +247,10 @@ function cjkMatch(term: SearchTerm, fields: SearchableFields): ReturnType<typeof
 function matchesTerm(term: SearchTerm, fields: SearchableFields) {
   const tokenMatch = term.phrase
     ? or(
-        sql`${textVector(fields.title)} @@ to_tsquery('simple', ${term.query})`,
-        sql`${textVector(fields.excerpt)} @@ to_tsquery('simple', ${term.query})`,
+        sql`${textVector(fields.title)} @@ ${textQuery(term.query)}`,
+        sql`${textVector(fields.excerpt)} @@ ${textQuery(term.query)}`,
       )
-    : sql`${combinedTextVector(fields)} @@ to_tsquery('simple', ${term.query})`
+    : sql`${combinedTextVector(fields)} @@ ${textQuery(term.query)}`
   const substring = cjkMatch(term, fields)
   return substring ? or(tokenMatch, substring) : tokenMatch
 }
@@ -634,7 +639,12 @@ export function registerPostRoutes(
       publicView ? eq(posts.status, 'PUBLISHED') : query.status ? eq(posts.status, query.status) : undefined,
       publicView ? isNotNull(posts.publishedAt) : undefined,
       query.category
-        ? inArray(posts.category, [query.category, ...(CATEGORY_ALIASES[query.category] ?? [])])
+        ? inArray(posts.category, [
+            query.category,
+            // Object.hasOwn, not a bare lookup: `constructor`/`__proto__` would
+            // otherwise resolve an inherited value and throw while spreading.
+            ...(Object.hasOwn(CATEGORY_ALIASES, query.category) ? CATEGORY_ALIASES[query.category]! : []),
+          ])
         : undefined,
       query.tag ? ilike(posts.tags, `%${query.tag}%`) : undefined,
       query.search
@@ -697,8 +707,15 @@ export function registerPostRoutes(
     ).safeParse(c.req.query())
     if (!parsed.success) return validationError(parsed.error)
     const query = parsed.data
-    if (publicView && query.search?.trim()) {
-      await consume(c, RATE_LIMIT_POLICIES.publicArticleSearchIp, 'ip', clientIp(c))
+    if (publicView) {
+      // Search has its own, tighter budget; ordinary catalogue pages share the
+      // public-read budget. Both were previously unbounded for non-search reads.
+      await consume(
+        c,
+        query.search?.trim() ? RATE_LIMIT_POLICIES.publicArticleSearchIp : RATE_LIMIT_POLICIES.publicReadIp,
+        'ip',
+        clientIp(c),
+      )
     }
     const explicitLang = explicitLocale(query.lang)
     const preference = publicView && !explicitLang ? await localePreference(c) : null
@@ -898,7 +915,8 @@ export function registerPostRoutes(
   app.get('/api/blog', c => list(c, true))
   app.get('/api/blog/:slug/metadata', async c => {
     c.header('Cache-Control', 'no-store')
-    const row = await readPublic(decodeURIComponent(c.req.param('slug')))
+    await consume(c, RATE_LIMIT_POLICIES.publicReadIp, 'ip', clientIp(c))
+    const row = await readPublic(c.req.param('slug')!)
     if (!row) return fail(404, 'BLOG_NOT_FOUND', 'Post not found')
     const decision = resolveArticleReadAccess(row.post, c.get('user'))
     if (decision === 'NOT_FOUND') return fail(404, 'BLOG_NOT_FOUND', 'Post not found')
@@ -914,7 +932,8 @@ export function registerPostRoutes(
   })
   app.get('/api/blog/:slug', async c => {
     c.header('Cache-Control', 'no-store')
-    const row = await readPublic(decodeURIComponent(c.req.param('slug')))
+    await consume(c, RATE_LIMIT_POLICIES.publicReadIp, 'ip', clientIp(c))
+    const row = await readPublic(c.req.param('slug')!)
     if (!row) return fail(404, 'BLOG_NOT_FOUND', 'Post not found')
     const decision = resolveArticleReadAccess(row.post, c.get('user'))
     if (decision === 'NOT_FOUND') return fail(404, 'BLOG_NOT_FOUND', 'Post not found')

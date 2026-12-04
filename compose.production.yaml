@@ -47,7 +47,9 @@ services:
       target: api
     environment:
       DATABASE_URL: postgresql://diary:diary_local_production@postgres:5432/diary_v3
-      JWT_SECRET: local-disposable-only-change-before-production-8f9b3e5c
+      # Local exercise only. Never commit a usable signing secret; supply one
+      # per run, e.g. `JWT_SECRET=$(openssl rand -hex 32) docker compose ...`.
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (use at least 32 random characters)}
       WEB_ORIGIN: http://127.0.0.1:8080
       API_HOST: 0.0.0.0
       API_PORT: 3101
@@ -78,6 +80,9 @@ services:
       MAIL_WORKER_ID: mail-worker-compose
       MAIL_WORKER_POLL_MS: "1000"
     command: ["node", "dist/api/mail-worker.js"]
+    # The API image healthcheck probes port 3101; a worker listens on no port.
+    healthcheck:
+      disable: true
     depends_on:
       api:
         condition: service_healthy

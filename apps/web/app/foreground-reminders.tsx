@@ -172,6 +172,8 @@ export function ForegroundReminders() {
         setCount(current => Math.max(0, current - 1))
         window.dispatchEvent(new Event('diary-reminders-changed'))
       }
+    } catch {
+      /* Leave the reminder visible; the next poll retries. */
     } finally {
       setPendingId(null)
     }
@@ -188,6 +190,8 @@ export function ForegroundReminders() {
         setCount(current => Math.max(0, current - 1))
         window.dispatchEvent(new Event('diary-reminders-changed'))
       }
+    } catch {
+      /* Leave the reminder visible; the next poll retries. */
     } finally {
       setPendingId(null)
     }

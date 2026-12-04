@@ -147,7 +147,12 @@ export default function PartnerCompare() {
   // Focus revalidation re-runs the bounded query without wiping the screen,
   // so revoked sharing drops already-rendered content while active sessions keep scroll.
   useEffect(() => {
+    let last = 0
     const focused = () => {
+      // The comparison carries up to 60 days of both partners' diary content;
+      // a tab focus is a weak signal, so revalidate at most once a minute.
+      if (Date.now() - last < 60_000) return
+      last = Date.now()
       refresh(value => value + 1)
     }
     window.addEventListener('focus', focused)

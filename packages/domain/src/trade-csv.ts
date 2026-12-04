@@ -134,7 +134,7 @@ function cleanDecimalCell(raw: string): string {
   return raw.trim().replace(/^\$/, '').replaceAll(',', '')
 }
 
-function parseDateCell(raw: string): { date: string; tradeDate: string } | null {
+function parseDateCell(raw: string): { date: string; tradeDate: string; dateOnly: boolean } | null {
   const trimmed = raw.trim()
   if (!trimmed) return null
   const slashOrDash = /^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/.exec(trimmed)
@@ -152,12 +152,15 @@ function parseDateCell(raw: string): { date: string; tradeDate: string } | null 
       return null
     }
     const date = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-    return { date, tradeDate: `${date}T00:00:00.000Z` }
+    // `tradeDate` is only a placeholder for the date-only form. The API
+    // replaces it with an instant at noon in the account timezone, because a
+    // UTC-midnight value renders as the previous day for negative offsets.
+    return { date, tradeDate: `${date}T00:00:00.000Z`, dateOnly: true }
   }
   const parsed = new Date(trimmed)
   if (Number.isNaN(parsed.getTime())) return null
   const iso = parsed.toISOString()
-  return { date: iso.slice(0, 10), tradeDate: iso }
+  return { date: iso.slice(0, 10), tradeDate: iso, dateOnly: false }
 }
 
 function cellAt(record: readonly string[], index: number | null): string {
@@ -234,6 +237,7 @@ export function mapTradeCsvRows(
       price: rawPrice,
       date: parsedDate.date,
       tradeDate: parsedDate.tradeDate,
+      ...(parsedDate.dateOnly ? { dateOnly: true } : {}),
       ...(strategy ? { strategy } : {}),
       ...(emotion ? { emotion } : {}),
       ...(notes ? { notes } : {}),

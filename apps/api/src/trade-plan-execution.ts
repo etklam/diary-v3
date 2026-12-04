@@ -240,7 +240,10 @@ async function createBaseline(
       .limit(1)
       .for('update')
     if (!plan) return fail(404, 'TRADE_PLAN_NOT_FOUND', `Trade plan ${planId} not found`)
-    if (input.expectedPlanUpdatedAt && instant(plan.updatedAt) !== input.expectedPlanUpdatedAt) {
+    if (
+      input.expectedPlanUpdatedAt &&
+      new Date(instant(plan.updatedAt)).getTime() !== new Date(input.expectedPlanUpdatedAt).getTime()
+    ) {
       fail(409, 'DIARY_REVISION_CONFLICT', 'Trade plan changed; reload before confirming the baseline')
     }
     const [latest] = await tx

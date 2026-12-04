@@ -13,6 +13,12 @@ export const diaryExportQuerySchema = z
 
 export const tradeImportRowSchema = ledgerTransactionInputSchema.extend({
   date: calendarDateSchema,
+  /**
+   * Set by the CSV mapper when the source cell named a calendar day without a
+   * time. The API materializes such a row at a deterministic instant in the
+   * account timezone instead of keeping the client's UTC-midnight guess.
+   */
+  dateOnly: z.boolean().optional(),
 })
 
 export const tradeImportRequestSchema = z

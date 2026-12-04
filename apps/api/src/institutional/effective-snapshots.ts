@@ -131,7 +131,14 @@ async function sourceManifest(tx: DatabaseTx, managerId: bigint, periodEnd: stri
   const documentIds = documents.map(document => document.id)
   const artifacts = documentIds.length
     ? await tx
-        .select()
+        // Project only what the manifest uses. `select()` loaded raw_content
+        // (up to 32 MiB per artifact) twice per rebuild for no reason.
+        .select({
+          id: institutionalFilingArtifacts.id,
+          documentId: institutionalFilingArtifacts.documentId,
+          contentSha256: institutionalFilingArtifacts.contentSha256,
+          artifactRef: institutionalFilingArtifacts.artifactRef,
+        })
         .from(institutionalFilingArtifacts)
         .where(inArray(institutionalFilingArtifacts.documentId, documentIds))
         .orderBy(desc(institutionalFilingArtifacts.fetchedAt), desc(institutionalFilingArtifacts.id))

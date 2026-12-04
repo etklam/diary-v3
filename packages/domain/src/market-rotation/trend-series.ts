@@ -72,7 +72,7 @@ export function buildNormalizedTrendSeries(input: BuildTrendSeriesInput): TrendP
 
     const price = priceBySymbolDate.get(buildKey(symbol, date)) ?? null
 
-    if (price == null) {
+    if (price == null || price <= 0) {
       return { date, value: null }
     }
 

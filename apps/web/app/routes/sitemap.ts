@@ -24,7 +24,10 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const rows: { slug: string; updatedAt: string; availableLocales: string[]; sourceLocale: string }[] = []
   let page = 1
   let totalPages = 1
-  while (page <= totalPages) {
+  // Bound the crawl and let the response be cached briefly. Previously every
+  // crawler hit enumerated all pages sequentially with `no-store`.
+  const MAX_PAGES = 200
+  while (page <= Math.min(totalPages, MAX_PAGES)) {
     const response = await fetch(apiUrl(request, `/api/blog?page=${page}&limit=50&sortBy=publishedAt_desc`), {
       cache: 'no-store',
     })
@@ -63,7 +66,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
     .join('')
   return new Response(
     `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>${escapeXml(`${origin}/articles`)}</loc></url>${urls}</urlset>`,
-    { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'no-store' } },
+    {
+      headers: {
+        'Content-Type': 'application/xml; charset=utf-8',
+        'Cache-Control': 'public, max-age=300, s-maxage=300',
+      },
+    },
   )
 }
 

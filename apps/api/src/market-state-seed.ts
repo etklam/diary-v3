@@ -1,5 +1,6 @@
-import type { Database } from '@diary/db'
-import type { Pool } from 'pg'
+import { marketUniverse, type Database } from '@diary/db'
+import { and, eq, inArray } from 'drizzle-orm'
+import type { Pool, PoolClient } from 'pg'
 import { MARKET_STATE_SYMBOLS, MARKET_STATE_UNIVERSE_KEY } from './market-state-universe.js'
 import { upsertMarketUniverseItem } from './market-state-persistence.js'
 
@@ -22,21 +23,19 @@ export async function runMarketStateSeed(dependencies: {
   pool?: Pick<Pool, 'connect'>
   market: MarketQuoteProvider
 }): Promise<MarketStateSeedResult> {
-  const lock = dependencies.pool ? await dependencies.pool.connect() : null
+  let lock: PoolClient | null = null
   const lockKey = `diary:market-state:${MARKET_STATE_UNIVERSE_KEY}`
   let acquired = false
-  if (lock) {
-    acquired =
-      (await lock.query('SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS acquired', [lockKey])).rows[0]
-        ?.acquired === true
-    if (!acquired) {
-      lock.release()
-      throw new Error('This market state universe is already updating')
-    }
-  }
   let successCount = 0
   let failedCount = 0
   try {
+    lock = dependencies.pool ? await dependencies.pool.connect() : null
+    if (lock) {
+      acquired =
+        (await lock.query('SELECT pg_try_advisory_lock(hashtextextended($1,0)) AS acquired', [lockKey])).rows[0]
+          ?.acquired === true
+      if (!acquired) throw new Error('This market state universe is already updating')
+    }
     for (const symbol of MARKET_STATE_SYMBOLS) {
       let raw: Record<string, unknown>
       try {
@@ -65,6 +64,23 @@ export async function runMarketStateSeed(dependencies: {
               : 'UNKNOWN',
       })
       successCount += 1
+    }
+    // The batch reads every active stock in this table, so a symbol removed
+    // from the configured basket must not silently stay in the universe. Only
+    // deactivate when at least one symbol succeeded, so a provider outage does
+    // not empty the universe.
+    if (successCount > 0) {
+      const keep = new Set<string>(MARKET_STATE_SYMBOLS)
+      const active = await dependencies.db
+        .select({ symbol: marketUniverse.symbol })
+        .from(marketUniverse)
+        .where(and(eq(marketUniverse.isActive, true), eq(marketUniverse.assetType, 'stock')))
+      const stale = active.map(row => row.symbol).filter(symbol => !keep.has(symbol))
+      if (stale.length > 0)
+        await dependencies.db
+          .update(marketUniverse)
+          .set({ isActive: false, updatedAt: new Date() })
+          .where(inArray(marketUniverse.symbol, stale))
     }
   } finally {
     if (lock) {

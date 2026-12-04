@@ -23,6 +23,7 @@ export const reorderDisciplinesSchema = z
       .strict(),
   )
   .min(1)
+  .max(500, 'Too many disciplines in one reorder')
   .refine(rows => new Set(rows.map(row => row.id)).size === rows.length, 'Discipline IDs must be unique')
 export const randomDisciplineSchema = z.object({ content: disciplineContentSchema, isCustom: z.boolean() }).strict()
 export type DisciplineResponse = z.infer<typeof disciplineResponseSchema>

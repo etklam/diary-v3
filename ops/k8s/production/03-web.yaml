@@ -6,6 +6,11 @@ metadata:
 spec:
   # CI scales application workloads up only after migrations pass.
   replicas: 1
+  # One replica with hashed assets: a rolling update briefly serves two builds
+  # behind one Service, so an HTML response can reference a chunk the other pod
+  # does not have. Replace in place instead.
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: diary-v3-web

@@ -32,6 +32,7 @@ env:
 jobs:
   deploy-staging:
     runs-on: hk
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -104,6 +105,9 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$SOURCE_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo 'source_sha must be a full Git commit SHA' >&2; exit 1; }
+          # Render manifests from the same revision as the images. Otherwise a
+          # dispatch from another branch combined SHA X images with SHA Y YAML.
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA" || { echo 'workflow checkout does not match source_sha' >&2; exit 1; }
           RELEASE_MANIFEST_DIR=$(mktemp -d /tmp/diary-v3-staging-release.XXXXXX)
           echo "RELEASE_MANIFEST_DIR=$RELEASE_MANIFEST_DIR" >> "$GITHUB_ENV"
           node --import tsx scripts/render-release-manifests.ts \
@@ -136,8 +140,8 @@ jobs:
           printf '%s\n' "$STAGING_SSH_KEY" > "$SSH_KEY"
           printf '%s\n' "$STAGING_KNOWN_HOSTS" > "$KNOWN_HOSTS"
           chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS=(-p "$STAGING_SSH_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS" -i "$SSH_KEY")
-          SCP_OPTS=(-P "$STAGING_SSH_PORT" -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS" -i "$SSH_KEY")
+          SSH_OPTS=(-p "$STAGING_SSH_PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile="$KNOWN_HOSTS" -i "$SSH_KEY")
+          SCP_OPTS=(-P "$STAGING_SSH_PORT" -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile="$KNOWN_HOSTS" -i "$SSH_KEY")
           REMOTE="$STAGING_USER@$STAGING_HOST"
           REMOTE_RELEASE_DIR=/tmp/diary-v3-staging-release
 

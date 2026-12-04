@@ -9,6 +9,9 @@ ALL /api/*
 ALL /api/*
 ALL /api/*
 ALL /api/*
+ALL /api/*
+ALL /api/etf/:symbol/:part
+ALL /api/market/state/:part
 GET /api/market/quote/:symbol
 GET /api/market/historical
 GET /api/market/spx-session
@@ -149,6 +152,8 @@ GET /api/admin/gurus
 GET /api/admin/gurus/:id
 POST /api/admin/gurus
 PUT /api/admin/gurus/:id
+ALL /api/gurus/*
+ALL /api/stocks/:symbol/gurus
 GET /api/gurus/:slug/portfolio
 GET /api/gurus/:slug/changes
 GET /api/gurus/:slug/history

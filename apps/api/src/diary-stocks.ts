@@ -33,11 +33,22 @@ export async function listDiaryStocks(db: Database | Transaction, userId: bigint
 /** Caller holds the Diary row/date lock; links share its write transaction. */
 export async function writeDiaryStocks(tx: Transaction, diaryId: bigint, symbols: string[], replace = false) {
   if (replace) await tx.delete(diaryStocks).where(eq(diaryStocks.diaryId, diaryId))
-  // Stable acquisition order prevents opposite symbol lists from deadlocking.
-  for (const symbol of [...symbols].sort()) {
-    await tx.insert(stocks).values({ symbol }).onConflictDoNothing({ target: stocks.symbol })
-    const [stock] = await tx.select({ id: stocks.id }).from(stocks).where(eq(stocks.symbol, symbol))
-    if (!stock) throw new Error('Stock insert returned no row')
-    await tx.insert(diaryStocks).values({ diaryId, stockId: stock.id }).onConflictDoNothing()
-  }
+  // Stable order prevents opposite symbol lists from deadlocking. Batch the
+  // registry upsert and the association insert instead of three statements per
+  // symbol (up to 10 symbols per save).
+  const ordered = [...new Set(symbols)].sort()
+  if (ordered.length === 0) return
+  await tx
+    .insert(stocks)
+    .values(ordered.map(symbol => ({ symbol })))
+    .onConflictDoNothing({ target: stocks.symbol })
+  const stockRows = await tx
+    .select({ id: stocks.id, symbol: stocks.symbol })
+    .from(stocks)
+    .where(inArray(stocks.symbol, ordered))
+  if (stockRows.length !== ordered.length) throw new Error('Stock insert returned no row')
+  await tx
+    .insert(diaryStocks)
+    .values(stockRows.map(stock => ({ diaryId, stockId: stock.id })))
+    .onConflictDoNothing()
 }

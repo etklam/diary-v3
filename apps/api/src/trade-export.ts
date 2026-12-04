@@ -1,7 +1,24 @@
 import { transactions, type Database } from '@diary/db'
 import { replayLedger, roundDecimalString } from '@diary/domain/ledger'
-import { and, asc, eq } from 'drizzle-orm'
+import { and, asc, eq, sql } from 'drizzle-orm'
 import { readUserLedger } from './ledger.js'
+import { ExportTooLargeError, MAX_EXPORT_BYTES } from './export-guard.js'
+
+async function assertExportFits(db: Database, where: ReturnType<typeof and> | ReturnType<typeof eq>) {
+  const [size] = await db
+    .select({
+      bytes: sql<bigint>`coalesce(sum(
+        coalesce(octet_length(${transactions.notes}), 0)
+        + octet_length(${transactions.symbol})
+        + coalesce(octet_length(${transactions.strategy}), 0)
+        + coalesce(octet_length(${transactions.emotion}), 0)
+      ), 0)::bigint`,
+    })
+    .from(transactions)
+    .where(where)
+  const estimated = Number(size?.bytes ?? 0)
+  if (!Number.isFinite(estimated) || estimated > MAX_EXPORT_BYTES) throw new ExportTooLargeError()
+}
 
 function csvField(value: string) {
   return /[,"\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
@@ -12,6 +29,10 @@ function safeSpreadsheetText(value: string) {
 }
 
 export async function exportClosedTrades(db: Database, userId: bigint, symbol?: string) {
+  await assertExportFits(
+    db,
+    symbol ? and(eq(transactions.userId, userId), eq(transactions.symbol, symbol)) : eq(transactions.userId, userId),
+  )
   const rows = await readUserLedger(db, userId)
   const { closedTrades } = replayLedger(
     rows
@@ -55,6 +76,7 @@ export async function exportAllTrades(db: Database, userId: bigint, symbol?: str
   const where = symbol
     ? and(eq(transactions.userId, userId), eq(transactions.symbol, symbol))
     : eq(transactions.userId, userId)
+  await assertExportFits(db, where)
   const rows = await db
     .select()
     .from(transactions)

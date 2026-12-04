@@ -55,6 +55,7 @@ export const transactions = pgTable(
     index('transactions_diary_owner_idx').on(table.diaryId, table.userId),
     index('transactions_symbol_trade_date_idx').on(table.symbol, table.tradeDate.asc()),
     index('transactions_user_trade_date_idx').on(table.userId, table.tradeDate.asc()),
+    index('transactions_user_symbol_trade_idx').on(table.userId, table.symbol, table.tradeDate.desc(), table.id.desc()),
   ],
 )
 export const tradePlans = pgTable(

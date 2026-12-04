@@ -25,6 +25,8 @@ const config: ApiConfig = {
   secUserAgent: process.env.SEC_USER_AGENT,
   ...(process.env.SEC_CACHE_MAX_BYTES ? { secCacheMaxBytes: Number(process.env.SEC_CACHE_MAX_BYTES) } : {}),
 }
+if (nodeEnv === 'production' && process.env.MARKET_PROVIDER === 'fixture')
+  throw new Error('MARKET_PROVIDER=fixture is not allowed in production')
 const marketData =
   process.env.MARKET_PROVIDER === 'fixture'
     ? createMarketData({ upstream: createFixtureUpstream() })

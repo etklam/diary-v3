@@ -330,10 +330,18 @@ export async function readPromptAudit(db: Database, key: SharedPromptKey) {
 }
 
 /** Pin the effective registry prompt in the legacy table for existing report workers. */
-export async function resolveReportPromptInTransaction(tx: DatabaseTx, reportType: 'weekly' | 'monthly', now: Date) {
+export async function resolveReportPromptInTransaction(
+  tx: DatabaseTx,
+  reportType: 'weekly' | 'monthly',
+  now: Date,
+  options: { lockRuntime?: boolean } = {},
+) {
   const key = `ai-report.${reportType}` as SharedPromptKey
   const resolved = await resolveSharedPrompt(tx, key)
-  const [runtime] = await tx.select().from(aiRuntimeState).where(eq(aiRuntimeState.singleton, 'default')).for('update')
+  const runtimeQuery = tx.select().from(aiRuntimeState).where(eq(aiRuntimeState.singleton, 'default'))
+  // Preview only reads the effective prompt. Taking the global runtime write
+  // lock for it contended with every worker claim and generation.
+  const [runtime] = options.lockRuntime === false ? await runtimeQuery : await runtimeQuery.for('update')
   if (!runtime) return null
   if (resolved.version?.legacyPromptId) {
     const [legacy] = await tx

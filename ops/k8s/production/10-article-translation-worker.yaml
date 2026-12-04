@@ -16,6 +16,11 @@ spec:
       labels:
         app: diary-v3-article-translation-worker
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 150
       containers:
         - name: article-translation-worker

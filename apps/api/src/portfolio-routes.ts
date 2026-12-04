@@ -14,7 +14,8 @@ import { readPortfolioExposure } from './portfolio-exposure.js'
 import { batchQuotePrices, valuePortfolio } from './portfolio.js'
 import { RATE_LIMIT_POLICIES, type RateLimitPolicy } from './rate-limit/index.js'
 import { allTradeExportFilename, exportAllTrades, exportClosedTrades, tradeExportFilename } from './trade-export.js'
-import { importUserTrades } from './trade-import.js'
+import { importUserTrades, TradeImportDateError } from './trade-import.js'
+import { ExportTooLargeError } from './export-guard.js'
 
 export function registerPortfolioRoutes(
   app: Hono<AppEnv>,
@@ -90,7 +91,14 @@ export function registerPortfolioRoutes(
       .strict()
       .safeParse(c.req.query())
     if (!query.success) validationError(query.error)
-    const csv = await exportClosedTrades(db, BigInt(session.id), query.data.symbol)
+    let csv
+    try {
+      csv = await exportClosedTrades(db, BigInt(session.id), query.data.symbol)
+    } catch (error) {
+      if (error instanceof ExportTooLargeError)
+        fail(413, 'SYS_VALIDATION_ERROR', 'Export exceeds the maximum size. Narrow the range and try again.')
+      throw error
+    }
     c.header('Content-Type', 'text/csv; charset=utf-8')
     c.header('Content-Disposition', `attachment; filename="${tradeExportFilename(now(), query.data.symbol)}"`)
     c.header('Cache-Control', 'no-store')
@@ -112,7 +120,14 @@ export function registerPortfolioRoutes(
       .strict()
       .safeParse(c.req.query())
     if (!query.success) validationError(query.error)
-    const csv = await exportAllTrades(db, BigInt(session.id), query.data.symbol)
+    let csv
+    try {
+      csv = await exportAllTrades(db, BigInt(session.id), query.data.symbol)
+    } catch (error) {
+      if (error instanceof ExportTooLargeError)
+        fail(413, 'SYS_VALIDATION_ERROR', 'Export exceeds the maximum size. Narrow the range and try again.')
+      throw error
+    }
     c.header('Content-Type', 'text/csv; charset=utf-8')
     c.header('Content-Disposition', `attachment; filename="${allTradeExportFilename(now(), query.data.symbol)}"`)
     c.header('Cache-Control', 'no-store')
@@ -127,6 +142,9 @@ export function registerPortfolioRoutes(
       c.header('Cache-Control', 'no-store')
       return c.json(await importUserTrades(db, BigInt(session.id), input, now), 201)
     } catch (error) {
+      if (error instanceof TradeImportDateError) {
+        fail(400, 'SYS_VALIDATION_ERROR', 'Validation failed', [{ field: 'tradeDate', message: error.message }])
+      }
       if (error instanceof LedgerValidationError) {
         fail(400, 'SYS_VALIDATION_ERROR', 'Validation failed', [{ field: 'transactions', message: error.message }])
       }

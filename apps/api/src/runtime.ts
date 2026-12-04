@@ -3,7 +3,7 @@ import { createMarketData, createYahooUpstream } from './market-data/index.js'
 import { createServer } from 'node:http'
 import { getRequestListener } from '@hono/node-server'
 import { createApp, type AppDependencies } from './app.js'
-import { createAuthSessionService } from './auth-session.js'
+import { createAuthSessionService, purgeExpiredRefreshTokens } from './auth-session.js'
 import { dismissDiaryAlert } from './alerts.js'
 import { createSocketServer } from './socket-server.js'
 import { createAlertPusher, findUpcomingAlerts } from './alert-pusher.js'
@@ -22,10 +22,12 @@ export function createApiRuntime(dependencies: Omit<AppDependencies, 'onAccountR
   const marketData =
     dependencies.marketData ?? createMarketData({ upstream: createYahooUpstream(), now: dependencies.now })
   const rateLimiter = dependencies.rateLimiter ?? createMemoryRateLimitRuntime()
+  const lifecycle = { shuttingDown: false }
   const app = createApp({
     ...dependencies,
     marketData,
     rateLimiter,
+    shuttingDown: () => lifecycle.shuttingDown,
     onAccountRevoked: userId => sockets.revokeUser(userId),
   })
   const server = createServer(getRequestListener(app.fetch))
@@ -56,13 +58,16 @@ export function createApiRuntime(dependencies: Omit<AppDependencies, 'onAccountR
     db,
     now: dependencies.now,
     quote: async (symbol, needsHistory) => {
-      const quote = await marketData.quote(symbol, true)
+      // Use the cache: quotes are session-bound now, and daily bars change once
+      // per session. Bypassing both re-downloaded a year of history for every
+      // moving-average alert every five minutes.
+      const quote = await marketData.quote(symbol, false)
       // A fallback cached price is useful for reading, not for a new trigger.
       if (quote.source === 'stale') return null
       let historicalCloses
       if (needsHistory) {
         try {
-          const history = await marketData.historical(symbol, '1y', true)
+          const history = await marketData.historical(symbol, '1y', false)
           historicalCloses = history.source === 'stale' ? null : history.data
         } catch {
           historicalCloses = null
@@ -79,12 +84,31 @@ export function createApiRuntime(dependencies: Omit<AppDependencies, 'onAccountR
         error: error instanceof Error ? error.name : 'Unknown',
       }),
   })
+  // Refresh rows are otherwise only removed one account at a time; native
+  // rotation adds a row per refresh, so they need a periodic sweep.
+  const purge = () => {
+    void purgeExpiredRefreshTokens(db, dependencies.now?.() ?? new Date()).catch(() => undefined)
+  }
+  purge()
+  const purgeTimer = setInterval(purge, 6 * 60 * 60_000)
+  purgeTimer.unref?.()
+
   let closing: Promise<void> | undefined
   function close() {
     closing ??= (async () => {
+      lifecycle.shuttingDown = true
+      clearInterval(purgeTimer)
+      // Start closing the listener (socket.io closes the HTTP server) before
+      // market/timers/rate-limit teardown, so new requests stop being accepted
+      // while existing ones drain. A bounded deadline keeps a held connection
+      // from blocking the process past the orchestrator's grace period.
       const stopping = Promise.all([pusher.stop(), priceChecker.stop()])
-      await Promise.all([marketData.close(), stopping, rateLimiter.close()])
-      await sockets.close()
+      const closeSockets = sockets.close()
+      const deadline = new Promise<void>(resolve => {
+        const timer = setTimeout(resolve, 20_000)
+        timer.unref?.()
+      })
+      await Promise.race([Promise.all([closeSockets, marketData.close(), stopping, rateLimiter.close()]), deadline])
     })()
     return closing
   }

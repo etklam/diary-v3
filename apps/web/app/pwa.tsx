@@ -91,8 +91,12 @@ export function PwaStatus() {
   async function install() {
     const prompt = state.installPrompt
     if (!prompt) return
-    await prompt.prompt()
-    setState(current => ({ ...current, installPrompt: null }))
+    try {
+      await prompt.prompt()
+      setState(current => ({ ...current, installPrompt: null }))
+    } catch {
+      /* The browser may withdraw the prompt; keep the control for a retry. */
+    }
   }
 
   function dismissInstall() {

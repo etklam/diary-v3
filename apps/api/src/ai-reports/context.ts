@@ -40,6 +40,11 @@ export async function readReportContext(
   // returns AI_REPORT_CONTEXT_TOO_LARGE without truncating the provider input.
   // This also bounds memory before the limit check for each source family.
   const sourceRowLimit = maxRows + 1
+  const configuredDependencyRows = input.limits?.maxDependencyRows ?? DEFAULT_REPORT_CONTEXT_LIMITS.maxDependencyRows
+  const maxDependencyRows = Number.isFinite(configuredDependencyRows)
+    ? Math.max(0, Math.floor(configuredDependencyRows))
+    : DEFAULT_REPORT_CONTEXT_LIMITS.maxDependencyRows
+  const dependencyRowLimit = maxDependencyRows + 1
   const diaryRows = await tx
     .select()
     .from(diaries)
@@ -52,12 +57,29 @@ export async function readReportContext(
     )
     .orderBy(asc(diaries.date), asc(diaries.id))
     .limit(sourceRowLimit)
-  const transactionRows = await tx
+  // Period rows and pre-period dependency rows have different purposes and
+  // different budgets. Reading one ascending slice capped at maxRows used to
+  // return the *oldest* 10,001 rows for a long-lived account, so the report
+  // could never be built even when the period itself held a single trade.
+  const periodTransactionRows = await tx
     .select()
     .from(transactions)
-    .where(and(eq(transactions.userId, input.userId), lt(transactions.tradeDate, new Date(period.effectiveEndInstant))))
+    .where(
+      and(
+        eq(transactions.userId, input.userId),
+        gte(transactions.tradeDate, new Date(period.startInstant)),
+        lt(transactions.tradeDate, new Date(period.effectiveEndInstant)),
+      ),
+    )
     .orderBy(asc(transactions.tradeDate), asc(transactions.id))
     .limit(sourceRowLimit)
+  const dependencyTransactionRows = await tx
+    .select()
+    .from(transactions)
+    .where(and(eq(transactions.userId, input.userId), lt(transactions.tradeDate, new Date(period.startInstant))))
+    .orderBy(asc(transactions.tradeDate), asc(transactions.id))
+    .limit(dependencyRowLimit)
+  const transactionRows = [...dependencyTransactionRows, ...periodTransactionRows]
   const disciplineRows = await tx
     .select()
     .from(disciplines)

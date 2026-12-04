@@ -68,8 +68,12 @@ export function buildSnapshot(meta: SnapshotMeta, prices: DailyPrice[]): Snapsho
   // Close prices for indicator calculations (traditional: use close, not adjustedClose)
   const closePrices = prices.map(p => p.close)
 
-  // Last price: prefer adjustedClose, fallback to close
-  const lastPrice = latest.adjustedClose || latest.close
+  // Last price: prefer a positive adjustedClose, fallback to close. `||`
+  // silently treated 0 as missing and mixed bases.
+  const lastPrice =
+    latest.adjustedClose !== null && latest.adjustedClose !== undefined && latest.adjustedClose > 0
+      ? latest.adjustedClose
+      : latest.close
 
   // Daily change: previous day → today
   let dailyChangePct: number | null = null

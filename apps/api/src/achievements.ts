@@ -47,6 +47,7 @@ export function registerAchievementRoutes(
       .from(personalAchievements)
       .where(eq(personalAchievements.userId, userId))
       .orderBy(desc(personalAchievements.date), desc(personalAchievements.id))
+      .limit(1_000)
 
   app.get('/api/achievements', async c => c.json(achievementListSchema.parse((await list(owner(c))).map(serialize))))
 

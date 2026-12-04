@@ -234,6 +234,9 @@ export const aiReports = pgTable(
     index('ai_reports_user_period_idx').on(table.userId, table.reportType, table.periodStart.desc(), table.id.desc()),
     index('ai_reports_job_claim_idx').on(table.status, table.leaseExpiresAt, table.queuedAt, table.id),
     index('ai_reports_input_hash_idx').on(table.userId, table.inputSnapshotHash),
+    index('ai_reports_body_purge_idx')
+      .on(table.finishedAt)
+      .where(sql`input_snapshot_encrypted is not null and status not in ('queued', 'running')`),
     check('ai_reports_revision_positive', sql`${table.revision} > 0`),
     check('ai_reports_period_order', sql`${table.periodEndExclusive} > ${table.periodStart}`),
     check('ai_reports_locale_valid', sql`${table.locale} in ('zh-TW', 'zh-CN', 'en')`),

@@ -27,8 +27,20 @@ const priorityBuckets = ['overdue', 'today', 'upcoming'] as const,
   secondaryBuckets = ['unscheduled', 'completed'] as const
 // Day difference between an instant and now counted in account-local calendar
 // days, so the text matches the bucket classification instead of UTC days.
-const dayKey = (timezone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' })
+const dayFormatters = new Map<string, Intl.DateTimeFormat>()
+const dayKey = (timezone: string) => {
+  let formatter = dayFormatters.get(timezone)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    })
+    dayFormatters.set(timezone, formatter)
+  }
+  return formatter
+}
 export function accountDayDiff(instant: string, now: Date, timezone: string): number {
   const day = (date: Date) => {
     const parts = dayKey(timezone).formatToParts(date)

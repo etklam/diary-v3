@@ -41,6 +41,8 @@ export interface RawTransactionRecord {
 
 export interface PerformanceConfig {
   period: GroupPeriod
+  /** Account IANA timezone for period buckets and equity-curve dates. */
+  timezone?: string
 }
 
 // ─── Output types ─────────────────────────────────────────────────────────────
@@ -109,19 +111,20 @@ export function computePerformanceStats(rawTxs: RawTransactionRecord[], config: 
     })),
   )
 
+  const timezone = config.timezone ?? 'UTC'
   const winRateResult = calcWinRate(closedTrades)
   const drawdownResult = calcRealizedDrawdown(closedTrades)
-  const equityCurveWithDates = buildEquityCurveWithDates(closedTrades)
+  const equityCurveWithDates = buildEquityCurveWithDates(closedTrades, timezone)
 
-  const grouped = groupByPeriod(closedTrades, 'month')
+  const grouped = groupByPeriod(closedTrades, 'month', timezone)
   const periodStatsResult = calcPeriodStats(grouped)
   // Sharpe must consume percentage returns (monthly return = the month's
   // ΣrealizedPnL / Σclosed cost basis), not raw dollar P&L — otherwise large
   // position months get amplified, detached from the actual return rate.
-  const monthlyReturnPcts = buildMonthlyReturnPcts(closedTrades)
+  const monthlyReturnPcts = buildMonthlyReturnPcts(closedTrades, timezone)
   const sharpeResult = calcSharpe(monthlyReturnPcts)
 
-  const requestedGrouped = config.period === 'month' ? grouped : groupByPeriod(closedTrades, config.period)
+  const requestedGrouped = config.period === 'month' ? grouped : groupByPeriod(closedTrades, config.period, timezone)
   const requestedPeriodStats = config.period === 'month' ? periodStatsResult : calcPeriodStats(requestedGrouped)
 
   // Filter before slicing: slice(0,5).filter would drop the 6th-ranked winner

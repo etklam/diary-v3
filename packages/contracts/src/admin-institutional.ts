@@ -2,7 +2,11 @@ import { z } from 'zod'
 import { calendarDateSchema, serializedIdSchema, utcInstantSchema } from './common.js'
 
 const sourceUrlSchema = z.url({ protocol: /^https$/ }).max(2048)
-const decimalSchema = z.string().regex(/^(?:0|[1-9]\d*)(?:\.\d{1,12})?$/, 'Enter a non-negative decimal')
+// numeric(24,12) allows 12 integer digits; reject longer inputs before PostgreSQL
+// raises a numeric field overflow.
+const decimalSchema = z
+  .string()
+  .regex(/^(?:0|[1-9]\d{0,11})(?:\.\d{1,12})?$/, 'Enter a non-negative decimal that fits numeric(24,12)')
 const positiveDecimalSchema = decimalSchema.refine(value => Number(value) > 0, 'Value must be positive')
 
 export const institutionalSecurityIdentifierTypeSchema = z.enum(['CUSIP', 'FIGI', 'TICKER'])

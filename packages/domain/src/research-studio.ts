@@ -1357,6 +1357,7 @@ export function calculateResearchMetrics(
   const closes = indicatorBars.map(bar => bar.close)
   const ema10 = emaSeries(closes, 10)
   const ema20 = emaSeries(closes, 20)
+  const sma10 = smaSeries(closes, 10)
   const sma50 = smaSeries(closes, 50)
   const sma200 = smaSeries(closes, 200)
   const ema12 = emaSeries(closes, 12)
@@ -1441,7 +1442,7 @@ export function calculateResearchMetrics(
     sma50: latestValue(sma50),
     sma200: latestValue(sma200),
     sma30Week: latestValue(weekSma30),
-    sma10Slope5Pct: slope(ema10, 5, lastIndex),
+    sma10Slope5Pct: slope(sma10, 5, lastIndex),
     ema10Slope5Pct: slope(ema10, 5, lastIndex),
     ema20Slope5Pct: slope(ema20, 5, lastIndex),
     sma50Slope5Pct: slope(sma50, 5, lastIndex),

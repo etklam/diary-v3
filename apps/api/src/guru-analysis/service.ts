@@ -21,6 +21,8 @@ import { GURU_ANALYSIS_PROMPT_KEY } from './prompt.js'
 
 const INVALIDATION_LOCK = 'guru-analysis-invalidation-consumer'
 const FAILURE_BACKOFF_MS = 60_000
+const MAX_EVENT_ATTEMPTS = 5
+const RETIRED_RETRY_MS = 365 * 86_400_000
 const REGENERATION_COOLDOWN_MS = 60_000
 
 export class GuruAnalysisError extends Error {
@@ -344,22 +346,27 @@ export async function runPendingGuruAnalysisInvalidationOnce(db: Database, now =
         .from(guruAnalysisEventDeliveries)
         .where(eq(guruAnalysisEventDeliveries.eventId, attemptedEventId!))
         .limit(1)
+      const nextCount = (previous?.attemptCount ?? 0) + 1
+      const retired = nextCount >= MAX_EVENT_ATTEMPTS
+      const nextAttemptAt = retired
+        ? new Date(now.getTime() + RETIRED_RETRY_MS)
+        : new Date(now.getTime() + FAILURE_BACKOFF_MS)
       await tx
         .insert(guruAnalysisEventDeliveries)
         .values({
           eventId: attemptedEventId!,
           attemptCount: 1,
-          nextAttemptAt: new Date(now.getTime() + FAILURE_BACKOFF_MS),
+          nextAttemptAt,
           lastError: 'GURU_ANALYSIS_INVALIDATION_FAILED',
-          processedAt: null,
+          processedAt: retired ? now : null,
         })
         .onConflictDoUpdate({
           target: guruAnalysisEventDeliveries.eventId,
           set: {
-            attemptCount: (previous?.attemptCount ?? 0) + 1,
-            nextAttemptAt: new Date(now.getTime() + FAILURE_BACKOFF_MS),
+            attemptCount: nextCount,
+            nextAttemptAt,
             lastError: 'GURU_ANALYSIS_INVALIDATION_FAILED',
-            processedAt: null,
+            processedAt: retired ? now : null,
           },
         })
     })

@@ -3460,6 +3460,9 @@
                 "date": {
                   "type": "string",
                   "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+                },
+                "dateOnly": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -17952,7 +17955,7 @@
                     },
                     "quantity": {
                       "type": "string",
-                      "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$"
+                      "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,12})?$"
                     },
                     "quantityType": {
                       "type": "string",
@@ -17963,7 +17966,7 @@
                     },
                     "reportedValue": {
                       "type": "string",
-                      "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$"
+                      "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,12})?$"
                     },
                     "putCall": {
                       "type": [
@@ -18783,7 +18786,7 @@
                   "string",
                   "null"
                 ],
-                "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$"
+                "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,12})?$"
               },
               "comparable": {
                 "type": "boolean"
@@ -18894,7 +18897,7 @@
                     "string",
                     "null"
                   ],
-                  "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$"
+                  "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,12})?$"
                 },
                 "comparable": {
                   "type": "boolean"
@@ -34147,6 +34150,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -34836,6 +34840,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -35541,6 +35546,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -36668,6 +36674,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -37511,6 +37518,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -37612,6 +37620,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -38410,7 +38419,8 @@
                     "maxLength": 128
                   },
                   "metadataJson": {
-                    "type": "string"
+                    "type": "string",
+                    "maxLength": 20000
                   }
                 },
                 "required": [
@@ -38965,6 +38975,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -43105,14 +43116,12 @@
                               "targetId": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 32,
-                                "pattern": "^[A-Za-z0-9.]+$"
+                                "maxLength": 32
                               },
                               "symbol": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 32,
-                                "pattern": "^[A-Za-z0-9.]+$"
+                                "maxLength": 32
                               },
                               "priority": {
                                 "type": "integer",
@@ -43207,8 +43216,7 @@
                                   "null"
                                 ],
                                 "minLength": 1,
-                                "maxLength": 32,
-                                "pattern": "^[A-Za-z0-9.]+$"
+                                "maxLength": 32
                               },
                               "priority": {
                                 "type": "integer",
@@ -43405,14 +43413,12 @@
                               "targetId": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 32,
-                                "pattern": "^[A-Za-z0-9.]+$"
+                                "maxLength": 32
                               },
                               "symbol": {
                                 "type": "string",
                                 "minLength": 1,
-                                "maxLength": 32,
-                                "pattern": "^[A-Za-z0-9.]+$"
+                                "maxLength": 32
                               },
                               "priority": {
                                 "type": "integer",
@@ -43507,8 +43513,7 @@
                                   "null"
                                 ],
                                 "minLength": 1,
-                                "maxLength": 32,
-                                "pattern": "^[A-Za-z0-9.]+$"
+                                "maxLength": 32
                               },
                               "priority": {
                                 "type": "integer",
@@ -44161,14 +44166,12 @@
                                           "targetId": {
                                             "type": "string",
                                             "minLength": 1,
-                                            "maxLength": 32,
-                                            "pattern": "^[A-Za-z0-9.]+$"
+                                            "maxLength": 32
                                           },
                                           "symbol": {
                                             "type": "string",
                                             "minLength": 1,
-                                            "maxLength": 32,
-                                            "pattern": "^[A-Za-z0-9.]+$"
+                                            "maxLength": 32
                                           },
                                           "priority": {
                                             "type": "integer",
@@ -44263,8 +44266,7 @@
                                               "null"
                                             ],
                                             "minLength": 1,
-                                            "maxLength": 32,
-                                            "pattern": "^[A-Za-z0-9.]+$"
+                                            "maxLength": 32
                                           },
                                           "priority": {
                                             "type": "integer",
@@ -45400,20 +45402,24 @@
                           "diaryId": {
                             "anyOf": [
                               {
-                                "type": "string"
+                                "type": "string",
+                                "pattern": "^[1-9]\\d{0,18}$"
                               },
                               {
-                                "type": "number"
+                                "type": "integer",
+                                "exclusiveMinimum": 0
                               }
                             ]
                           },
                           "diary_id": {
                             "anyOf": [
                               {
-                                "type": "string"
+                                "type": "string",
+                                "pattern": "^[1-9]\\d{0,18}$"
                               },
                               {
-                                "type": "number"
+                                "type": "integer",
+                                "exclusiveMinimum": 0
                               },
                               {
                                 "type": "null"
@@ -45432,10 +45438,12 @@
                           "diaryId": {
                             "anyOf": [
                               {
-                                "type": "string"
+                                "type": "string",
+                                "pattern": "^[1-9]\\d{0,18}$"
                               },
                               {
-                                "type": "number"
+                                "type": "integer",
+                                "exclusiveMinimum": 0
                               },
                               {
                                 "type": "null"
@@ -45445,10 +45453,12 @@
                           "diary_id": {
                             "anyOf": [
                               {
-                                "type": "string"
+                                "type": "string",
+                                "pattern": "^[1-9]\\d{0,18}$"
                               },
                               {
-                                "type": "number"
+                                "type": "integer",
+                                "exclusiveMinimum": 0
                               }
                             ]
                           }
@@ -47111,7 +47121,8 @@
                   ],
                   "additionalProperties": false
                 },
-                "minItems": 1
+                "minItems": 1,
+                "maxItems": 500
               }
             }
           }
@@ -50815,7 +50826,8 @@
                         },
                         "summary": {
                           "type": "string",
-                          "minLength": 1
+                          "minLength": 1,
+                          "maxLength": 10000
                         },
                         "sourceType": {
                           "type": "string",
@@ -50847,7 +50859,8 @@
                           "maxLength": 255
                         },
                         "sourceExcerpt": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 20000
                         },
                         "confidence": {
                           "type": "integer",
@@ -50864,7 +50877,8 @@
                           "format": "date-time"
                         },
                         "metadataJson": {
-                          "type": "string"
+                          "type": "string",
+                          "maxLength": 20000
                         }
                       },
                       "required": [
@@ -51340,6 +51354,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -58889,7 +58904,7 @@
                       },
                       "newSharesPerOldShare": {
                         "type": "string",
-                        "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$"
+                        "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,12})?$"
                       }
                     },
                     "required": [
@@ -58952,7 +58967,7 @@
                       },
                       "newSharesPerOldShare": {
                         "type": "string",
-                        "pattern": "^(?:0|[1-9]\\d*)(?:\\.\\d{1,12})?$"
+                        "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,12})?$"
                       }
                     },
                     "required": [
@@ -59271,6 +59286,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -64124,6 +64140,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -64502,6 +64519,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,
@@ -71058,6 +71076,7 @@
             "schema": {
               "type": "integer",
               "minimum": 1,
+              "maximum": 1000000,
               "default": 1
             },
             "required": false,

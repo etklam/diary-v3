@@ -10,6 +10,8 @@ import { partnerLinks, users, diaries, type Database } from '@diary/db'
 import { eq, or, sql, desc } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
+import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
+import type { RateLimitPolicy } from './rate-limit/types.js'
 import type { AppEnv } from './app-context.js'
 export function registerPartnerRoutes(
   app: Hono<AppEnv>,
@@ -19,9 +21,10 @@ export function registerPartnerRoutes(
     fail: (status: number, code: ErrorCode, message: string) => never
     validationError: (error: z.ZodError) => never
     parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail, validationError, parseJson, consume } = dependencies
   type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
   const owner = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
@@ -173,8 +176,11 @@ export function registerPartnerRoutes(
     return c.json(partnerCompareResponseSchema.parse(result))
   })
   app.post('/api/partners', async c => {
-    const viewer = owner(c),
-      input = await parseJson(c, invitePartnerSchema)
+    const viewer = owner(c)
+    // The 404/409/200 distinction is an account-existence oracle; cap invites
+    // per authenticated account so it cannot be enumerated at will.
+    await consume(c, RATE_LIMIT_POLICIES.partnerInviteUser, 'user', viewer.toString())
+    const input = await parseJson(c, invitePartnerSchema)
     const link = await db.transaction(async tx => {
       const [partner] = await tx
         .select({ id: users.id })

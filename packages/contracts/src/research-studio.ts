@@ -114,8 +114,16 @@ export const researchSourceRecordSchema = z
   .object({
     sourceId: z.string().regex(/^[A-Z][A-Z0-9_.-]{1,80}$/),
     purpose: z.string().regex(/^[a-z][a-z0-9_.-]{1,80}$/),
-    requestedUrl: z.string().url().nullable(),
-    resolvedUrl: z.string().url().nullable(),
+    // z.url() alone accepts javascript:/data:; the UI renders resolvedUrl as a
+    // link, and requestedUrl is already treated as untrusted.
+    requestedUrl: z
+      .string()
+      .url({ protocol: /^https?$/ })
+      .nullable(),
+    resolvedUrl: z
+      .string()
+      .url({ protocol: /^https?$/ })
+      .nullable(),
     publisher: z.string().max(255).nullable(),
     title: z.string().max(500).nullable(),
     retrievedAt: utcInstantSchema.nullable(),
@@ -371,7 +379,7 @@ export type ResearchRunDetail = z.infer<typeof researchRunDetailSchema>
 
 export const researchRunListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
     limit: z.coerce.number().int().min(1).max(50).default(20),
     symbol: z
       .string()

@@ -594,30 +594,41 @@ export default function Watchlist() {
     void (async () => {
       const nextQuotes: Record<string, MarketQuote> = {}
       let hadError = false
-      for (let i = 0; i < symbols.length; i += 25) {
-        if (controller.signal.aborted) return
-        const chunk = symbols.slice(i, i + 25)
-        try {
-          const result = await api.POST('/api/stocks/prices', { body: { symbols: chunk }, signal: controller.signal })
-          if (
-            controller.signal.aborted ||
-            requestEpoch !== privateEpoch.current ||
-            requestSessionRevision !== getSessionRevision()
-          )
-            return
-          if (result.response.ok && result.data && typeof result.data === 'object') {
-            for (const [symbol, raw] of Object.entries(result.data)) {
-              const parsed = marketQuoteSchema.safeParse(raw)
-              if (parsed.success) nextQuotes[symbol] = parsed.data
+      // Chunks are independent HTTP requests; run them together instead of
+      // paying one round trip after another.
+      const chunks: string[][] = []
+      for (let i = 0; i < symbols.length; i += 25) chunks.push(symbols.slice(i, i + 25))
+      await Promise.all(
+        chunks.map(async chunk => {
+          if (controller.signal.aborted) return
+          try {
+            const result = await api.POST('/api/stocks/prices', { body: { symbols: chunk }, signal: controller.signal })
+            if (
+              controller.signal.aborted ||
+              requestEpoch !== privateEpoch.current ||
+              requestSessionRevision !== getSessionRevision()
+            )
+              return
+            if (result.response.ok && result.data && typeof result.data === 'object') {
+              for (const [symbol, raw] of Object.entries(result.data)) {
+                const parsed = marketQuoteSchema.safeParse(raw)
+                if (parsed.success) nextQuotes[symbol] = parsed.data
+              }
+            } else {
+              hadError = true
             }
-          } else {
+          } catch {
+            if (controller.signal.aborted) return
             hadError = true
           }
-        } catch {
-          if (controller.signal.aborted) return
-          hadError = true
-        }
-      }
+        }),
+      )
+      if (
+        controller.signal.aborted ||
+        requestEpoch !== privateEpoch.current ||
+        requestSessionRevision !== getSessionRevision()
+      )
+        return
       if (
         controller.signal.aborted ||
         requestEpoch !== privateEpoch.current ||

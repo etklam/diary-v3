@@ -104,6 +104,7 @@ export function registerAiReportRoutes(app: Hono<AppEnv>, dependencies: AiRouteD
 
   app.post('/api/ai/reports/preview', async context => {
     const id = userId(context)
+    await consume(context, RATE_LIMIT_POLICIES.aiReportPreview, 'user', id.toString())
     const input = await parseJson(context, aiReportPreviewRequestSchema)
     const value = await invoke(context, () => service.preview(id, input))
     return context.json(aiReportPreviewSchema.parse(value))

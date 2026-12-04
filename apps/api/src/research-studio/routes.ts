@@ -33,6 +33,7 @@ import {
   type ResearchTransport,
 } from './service.js'
 import type { ResearchSourcePolicy } from './source-policy.js'
+import { ResearchSourceError } from './sources.js'
 
 export interface ResearchRouteDependencies {
   db: Database
@@ -106,6 +107,14 @@ export function registerResearchRoutes(app: Hono<AppEnv>, dependencies: Research
       return await operation()
     } catch (error) {
       if (error instanceof ResearchServiceError) return fail(statusFor(error), error.code, error.message)
+      // A policy/evidence rejection used to escape as a generic 500. Surface it
+      // as an actionable conflict (or 503 when the source is retryable).
+      if (error instanceof ResearchSourceError)
+        return fail(
+          error.retryable ? 503 : 409,
+          'RESEARCH_SOURCE_POLICY_BLOCKED',
+          `Research source unavailable: ${error.code}`,
+        )
       throw error
     }
   }

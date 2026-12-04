@@ -1,5 +1,6 @@
 import { data, Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction, type HeadersArgs } from 'react-router'
 import { decodeDisciplineShare, parseDisciplineShare } from '@diary/contracts/discipline-share'
+import { canonicalOrigin } from '../site-origin'
 import { useUi } from '../ui'
 import '../trade-plan.css'
 export function loader({ request }: LoaderFunctionArgs) {
@@ -8,10 +9,15 @@ export function loader({ request }: LoaderFunctionArgs) {
   try {
     if (!encoded) throw new Error('Missing share payload')
     const preview = parseDisciplineShare(decodeDisciplineShare(encoded))
-    return data({ preview, encoded, origin: url.origin }, { headers: { 'Referrer-Policy': 'no-referrer' } })
+    return data(
+      { preview, encoded, origin: canonicalOrigin(request.url) },
+      {
+        headers: { 'Referrer-Policy': 'no-referrer' },
+      },
+    )
   } catch {
     return data(
-      { preview: null, encoded: null, origin: url.origin },
+      { preview: null, encoded: null, origin: canonicalOrigin(request.url) },
       { status: 400, headers: { 'Referrer-Policy': 'no-referrer' } },
     )
   }

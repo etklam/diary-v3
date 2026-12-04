@@ -230,7 +230,7 @@ export type ResearchSearchConfiguration = {
   query: (instrument: Pick<ResearchInstrumentProfile, 'symbol' | 'name' | 'exchange'>, asOf: Date) => string
 }
 
-class ResearchSourceError extends Error {
+export class ResearchSourceError extends Error {
   constructor(
     readonly code: string,
     message: string,

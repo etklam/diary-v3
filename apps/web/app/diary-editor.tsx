@@ -764,12 +764,17 @@ export function DiaryEditor({
     pushedTags.current = tags
     setForm(current => ({ ...current, tags }))
   }
-  const draftValue = {
-    ...sources,
-    ...(id ? { baseRevision: revisionRef.current } : {}),
-    ...(captureRef.current ? { captureContext: captureRef.current } : {}),
-    ...(appendUncertain ? { uncertainAppend: true } : {}),
-  }
+  // Stable identity so unrelated renders (save state, focus, preview) do not
+  // restart the 600ms draft-persistence debounce.
+  const draftValue = useMemo(
+    () => ({
+      ...sources,
+      ...(id ? { baseRevision: revisionRef.current } : {}),
+      ...(captureRef.current ? { captureContext: captureRef.current } : {}),
+      ...(appendUncertain ? { uncertainAppend: true } : {}),
+    }),
+    [sources, id, appendUncertain],
+  )
   const { flushDraft, suppressDraft } = useDraftLifecycle({
     key: draftKey,
     value: draftValue,
@@ -814,9 +819,13 @@ export function DiaryEditor({
     const confirmed = canonicalState(next)
     baselineRef.current = confirmed
     setBaseline(confirmed)
+    // The revision belongs to the record whose fields were just adopted. It
+    // used to be captured only at mount, so switching records could send the
+    // previous record's expectedRevision with the new content.
+    revisionRef.current = initial.revision ?? 1
     setSaveState('idle')
     setError(null)
-  }, [captureContext, initial.date, restorable])
+  }, [captureContext, initial.date, initial.revision, restorable])
   useEffect(() => {
     const before = (event: BeforeUnloadEvent) => {
       if (dirtyRef.current) {

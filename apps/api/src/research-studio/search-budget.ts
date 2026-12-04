@@ -69,7 +69,9 @@ export function createPostgresTavilySearchBudget(db: Database): TavilySearchBudg
           .set({
             status,
             returnedResults: input.returnedResults,
-            billedCredits: input.billedCredits === null ? null : String(input.billedCredits),
+            // numeric(12,3); round explicitly instead of relying on PostgreSQL's
+            // silent cast, so the stored value is the value we chose.
+            billedCredits: input.billedCredits === null ? null : input.billedCredits.toFixed(3),
             settledAt: now,
           })
           .where(eq(researchSearchReservations.reservationId, reservation.reservationId))

@@ -57,6 +57,7 @@ export function registerApiKeyRoutes(
       .from(apiKeyCredentials)
       .where(eq(apiKeyCredentials.userId, viewer))
       .orderBy(desc(apiKeyCredentials.createdAt), desc(apiKeyCredentials.id))
+      .limit(200)
     return c.json({ keys: rows.map(serialize) })
   })
   app.post('/api/api-keys', async c => {

@@ -32,6 +32,8 @@ import { GURU_PORTFOLIO_ANALYTICS_VERSION } from '@diary/domain/guru-portfolio-a
 
 const CONSENSUS_REBUILD_LOCK = 'guru-consensus-rebuild-worker'
 const FAILURE_BACKOFF_MS = 60_000
+const MAX_EVENT_ATTEMPTS = 5
+const RETIRED_RETRY_MS = 365 * 86_400_000
 
 function stableJson(value: unknown): string {
   if (typeof value === 'bigint') return JSON.stringify(value.toString())
@@ -579,11 +581,15 @@ export async function runPendingGuruConsensusRebuildOnce(db: Database, now = new
         .where(eq(guruConsensusRebuildRequests.periodEnd, attemptedPeriod!))
         .limit(1)
       if (!request) return
+      const nextCount = request.attemptCount + 1
       await tx
         .update(guruConsensusRebuildRequests)
         .set({
-          attemptCount: request.attemptCount + 1,
-          nextAttemptAt: new Date(now.getTime() + FAILURE_BACKOFF_MS),
+          attemptCount: nextCount,
+          nextAttemptAt:
+            nextCount >= MAX_EVENT_ATTEMPTS
+              ? new Date(now.getTime() + RETIRED_RETRY_MS)
+              : new Date(now.getTime() + FAILURE_BACKOFF_MS),
           lastError: 'GURU_CONSENSUS_REBUILD_FAILED',
           updatedAt: now,
         })

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID as nodeRandomUUID } from 'node:crypto'
 import { apiErrorResponseSchema } from '@diary/contracts'
 import { apiKeyCredentials, users, type Database } from '@diary/db'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { Hono, type Context, type MiddlewareHandler } from 'hono'
 import { cors } from 'hono/cors'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
@@ -48,6 +48,7 @@ import type { RateLimitPolicy, RateLimitResult, RateLimitRuntime } from './rate-
 import { requestBodyLengthLimit, requestBodyLimit, RequestBodyLimitError } from './request-body-limit.js'
 import { responseCompression } from './response-compression.js'
 import { createApiMetrics } from './metrics.js'
+import { WatchlistLimitError } from './watchlist.js'
 // Route surfaces, in the order the composition root registers them.
 import type { SurfaceContext } from './surfaces/context.js'
 import { registerMarketSurface } from './surfaces/market-surface.js'
@@ -101,6 +102,8 @@ export interface AppDependencies {
   smtpHostLookup?: (hostname: string) => Promise<string[]>
   smtpAllowedPrivateHosts?: string
   rateLimiter?: RateLimitRuntime
+  /** True once shutdown has begun; readiness must fail before acceptance stops. */
+  shuttingDown?: () => boolean
 }
 
 export function createApp({
@@ -126,11 +129,26 @@ export function createApp({
   smtpHostLookup,
   smtpAllowedPrivateHosts,
   rateLimiter: injectedRateLimiter,
+  shuttingDown,
 }: AppDependencies) {
   const rateLimiter = injectedRateLimiter ?? createMemoryRateLimitRuntime()
   const metrics = createApiMetrics()
   const app = new Hono<AppEnv>()
   const lastRateLimitLogAt = new Map<string, number>()
+  // Ambient cookie refresh has no client-side single-flight. Without this, a
+  // burst of requests with an expired access cookie each ran its own refresh
+  // transaction, serialized on the same user advisory lock.
+  const ambientRefreshes = new Map<string, ReturnType<typeof session.refreshWebSession>>()
+  const refreshAmbientSession = (token: string) => {
+    const key = createHash('sha256').update(token).digest('hex')
+    const existing = ambientRefreshes.get(key)
+    if (existing) return existing
+    const pending = session.refreshWebSession(token).finally(() => {
+      if (ambientRefreshes.get(key) === pending) ambientRefreshes.delete(key)
+    })
+    ambientRefreshes.set(key, pending)
+    return pending
+  }
 
   const consumeRateLimit = async (
     context: Context<AppEnv>,
@@ -251,6 +269,9 @@ export function createApp({
 
   app.get('/healthz', c => c.json({ status: 'ok' }))
   app.get('/readyz', async c => {
+    // Stop routing new traffic before dependencies are torn down. Kubernetes
+    // removes the endpoint on this signal while existing requests drain.
+    if (shuttingDown?.()) return c.json({ status: 'not_ready' }, 503)
     try {
       await db.execute(sql`select 1`)
       if (rateLimiter.mode === 'redis' && !rateLimiter.ready) return c.json({ status: 'not_ready' }, 503)
@@ -272,8 +293,23 @@ export function createApp({
     cors({
       origin: config.webOrigin,
       credentials: true,
-      allowHeaders: ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-Request-ID', 'X-API-Key'],
-      allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+      allowHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-CSRF-Token',
+        'X-Request-ID',
+        'X-API-Key',
+        'X-Diary-Search-Snippet',
+        'X-Watchlist-Features',
+      ],
+      exposeHeaders: [
+        'X-Request-ID',
+        'X-Portfolio-Ledger-Revision',
+        'X-Market-Data-Source',
+        'X-Market-Data-Fetched-At',
+        'Retry-After',
+      ],
+      allowMethods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     }),
   )
 
@@ -287,22 +323,38 @@ export function createApp({
       const token = apiKey !== undefined ? apiKey.trim() : match![1]!
       if (apiKey !== undefined || token.startsWith('dva_')) {
         if (!/^dva_[0-9a-f]{48}$/.test(token)) fail(401, 'AUTH_TOKEN_INVALID', 'Invalid token')
+        const keyHash = createHash('sha256').update(token).digest('hex')
         const [credential] = await db
-          .update(apiKeyCredentials)
-          .set({ lastUsedAt: now() })
-          .where(
-            and(
-              eq(apiKeyCredentials.keyHash, createHash('sha256').update(token).digest('hex')),
-              isNull(apiKeyCredentials.revokedAt),
-            ),
-          )
-          .returning({
+          .select({
             id: apiKeyCredentials.id,
             userId: apiKeyCredentials.userId,
             label: apiKeyCredentials.label,
             scope: apiKeyCredentials.scope,
+            lastUsedAt: apiKeyCredentials.lastUsedAt,
           })
+          .from(apiKeyCredentials)
+          .where(and(eq(apiKeyCredentials.keyHash, keyHash), isNull(apiKeyCredentials.revokedAt)))
+          .limit(1)
         if (!credential) fail(401, 'AUTH_TOKEN_INVALID', 'Invalid token')
+        // Record usage at most once a minute per key. The previous unconditional
+        // UPDATE made every API-key request a write and serialized on the row.
+        const timestamp = now()
+        if (credential.lastUsedAt === null || timestamp.getTime() - credential.lastUsedAt.getTime() >= 60_000) {
+          void db
+            .update(apiKeyCredentials)
+            .set({ lastUsedAt: timestamp })
+            .where(
+              and(
+                eq(apiKeyCredentials.id, credential.id),
+                isNull(apiKeyCredentials.revokedAt),
+                or(
+                  isNull(apiKeyCredentials.lastUsedAt),
+                  lt(apiKeyCredentials.lastUsedAt, new Date(timestamp.getTime() - 60_000)),
+                ),
+              ),
+            )
+            .catch(() => undefined)
+        }
         c.set('apiKey', { ...credential, id: String(credential.id), userId: String(credential.userId) })
         c.set('authTransport', 'api-key')
         await consumeRateLimit(c, RATE_LIMIT_POLICIES.apiKeyRequest, 'api_key', String(credential.id))
@@ -340,7 +392,7 @@ export function createApp({
     }
     if (refreshToken) {
       try {
-        const refreshed = await session.refreshWebSession(refreshToken)
+        const refreshed = await refreshAmbientSession(refreshToken)
         setAccessCookie(c, refreshed.accessToken)
         c.set('user', refreshed.sessionUser)
         c.set('authTransport', 'cookie')
@@ -352,6 +404,14 @@ export function createApp({
     await next()
   }
   app.use('/api/*', authentication)
+
+  // Credentialed responses are never shared-cacheable. Individual routes may
+  // narrow this (for example public articles set their own shared policy for
+  // anonymous readers), but the default must be private.
+  app.use('/api/*', async (c, next) => {
+    if (c.get('user') || c.get('apiKey')) c.header('Cache-Control', 'private, no-store')
+    await next()
+  })
 
   app.use('/api/*', async (c, next) => {
     const method = c.req.method.toUpperCase()
@@ -501,9 +561,11 @@ export function createApp({
     const apiError =
       error instanceof RequestBodyLimitError
         ? new ApiError(413, 'SYS_VALIDATION_ERROR', error.message)
-        : error instanceof ApiError
-          ? error
-          : new ApiError(500, 'SYS_INTERNAL_ERROR', 'Internal server error')
+        : error instanceof WatchlistLimitError
+          ? new ApiError(409, 'SYS_VALIDATION_ERROR', error.message)
+          : error instanceof ApiError
+            ? error
+            : new ApiError(500, 'SYS_INTERNAL_ERROR', 'Internal server error')
     if (apiError.statusCode === 429 && apiError.code === 'AUTH_RATE_LIMITED') {
       c.header('Retry-After', String(c.get('rateLimitRetryAfterSeconds') ?? 60))
     }

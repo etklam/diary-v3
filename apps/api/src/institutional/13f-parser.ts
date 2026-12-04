@@ -29,8 +29,15 @@ export interface Parsed13fDocument {
 }
 
 function decodeXml(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+  // CDATA is literal text: unwrapping it first and then running the entity
+  // replacements altered literal `&amp;`/`&lt;` inside CDATA. Protect those
+  // sections while the rest of the element is decoded, then restore them.
+  const cdata: string[] = []
+  const protectedValue = value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, (_match, inner: string) => {
+    cdata.push(inner)
+    return `CDATA${cdata.length - 1}`
+  })
+  const decoded = protectedValue
     .replace(/&#x([0-9a-f]+);/gi, (match, code: string) => decodeCodePoint(match, Number.parseInt(code, 16)))
     .replace(/&#(\d+);/g, (match, code: string) => decodeCodePoint(match, Number.parseInt(code, 10)))
     .replace(/&lt;/g, '<')
@@ -38,6 +45,7 @@ function decodeXml(value: string): string {
     .replace(/&quot;/g, '"')
     .replace(/&apos;|&#39;/g, "'")
     .replace(/&amp;/g, '&')
+  return decoded.replace(/CDATA(\d+)/g, (_match, index: string) => cdata[Number(index)] ?? '')
 }
 
 function decodeCodePoint(original: string, codePoint: number): string {

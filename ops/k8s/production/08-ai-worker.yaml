@@ -16,6 +16,11 @@ spec:
       labels:
         app: diary-v3-ai-worker
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       terminationGracePeriodSeconds: 150
       containers:
         - name: ai-worker

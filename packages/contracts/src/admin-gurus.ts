@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { serializedIdSchema, utcInstantSchema } from './common.js'
 
 // Reserve the directory's aggregate routes before public profiles are added.
-const reservedSlugs = new Set(['consensus', 'activity', 'stocks', 'sectors', 'compare'])
+const reservedSlugs = new Set(['consensus', 'activity', 'stocks', 'sectors', 'compare', 'notifications'])
 export const guruSlugSchema = z
   .string()
   .trim()

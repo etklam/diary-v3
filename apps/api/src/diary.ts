@@ -124,6 +124,11 @@ export async function createDiary(
   },
 ) {
   return db.transaction(async tx => {
+    // Lock order is load-bearing: every ledger mutation in this codebase takes
+    // the user ledger lock before a Diary-specific lock. Import takes
+    // ledger -> date, so create/append must do the same or a concurrent import
+    // and create can deadlock (PostgreSQL 40P01).
+    await tx.execute(ledgerUserLock(userId))
     // A row lock cannot protect an absent diary. Serialize both create and
     // append on the logical owner/date key so an append racing the first
     // create re-reads the committed row instead of losing either body.
@@ -131,7 +136,6 @@ export async function createDiary(
       ${`diary:${userId.toString()}:${date}`}, 0
     ))`)
     if ((input.transactions?.length ?? 0) > 0) {
-      await tx.execute(ledgerUserLock(userId))
       await validateLedgerAdditions(tx, userId, input.transactions ?? [])
     }
 

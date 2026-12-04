@@ -131,8 +131,8 @@ export function registerInvestmentThesisRoutes(
         .where(and(eq(investmentTheses.userId, userId), eq(investmentTheses.stockId, stock.id)))
         .for('update')
       if (
-        input.expectedUpdatedAt !== undefined &&
-        (existing?.updatedAt.toISOString() ?? null) !== input.expectedUpdatedAt
+        input.expectedUpdatedAt != null &&
+        (existing === undefined || existing.updatedAt.getTime() !== new Date(input.expectedUpdatedAt).getTime())
       )
         return fail(409, 'INVESTMENT_THESIS_REVISION_CONFLICT', 'Thesis changed; reload before saving')
       const timestamp = now(),
@@ -172,7 +172,7 @@ export function registerInvestmentThesisRoutes(
         .where(and(eq(investmentTheses.userId, userId), eq(stocks.symbol, symbol)))
         .for('update', { of: investmentTheses })
       if (!row) return fail(404, 'INVESTMENT_THESIS_NOT_FOUND', 'Thesis not found')
-      if (row.thesis.updatedAt.toISOString() !== input.expectedUpdatedAt)
+      if (new Date(row.thesis.updatedAt).getTime() !== new Date(input.expectedUpdatedAt).getTime())
         return fail(409, 'INVESTMENT_THESIS_REVISION_CONFLICT', 'Thesis changed; reload before saving')
       const timestamp = new Date(Math.max(now().getTime(), row.thesis.updatedAt.getTime() + 1))
       const [thesis] = await tx
@@ -203,7 +203,10 @@ export function registerInvestmentThesisRoutes(
         .for('update', { of: investmentTheses })
       if (!row) return fail(404, 'INVESTMENT_THESIS_NOT_FOUND', `Investment Thesis for ${symbol} not found`)
       const current = row.thesis
-      if (input.expectedUpdatedAt && current.updatedAt.toISOString() !== input.expectedUpdatedAt)
+      if (
+        input.expectedUpdatedAt &&
+        new Date(current.updatedAt).getTime() !== new Date(input.expectedUpdatedAt).getTime()
+      )
         return fail(409, 'INVESTMENT_THESIS_REVISION_CONFLICT', 'Thesis changed; reload before saving')
       if (current.status !== 'ACTIVE')
         return fail(409, 'INVESTMENT_THESIS_NOT_ACTIVE', 'Investment Thesis is not active')

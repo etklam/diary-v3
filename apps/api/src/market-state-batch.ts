@@ -6,6 +6,7 @@ import { persistRotationPrices } from './rotation-prices.js'
 import type { createMarketData } from './market-data/index.js'
 import { MARKET_STATE_UNIVERSE_KEY } from './market-state-universe.js'
 import { upsertMarketBreadthRows } from './market-state-persistence.js'
+import { completedRotationDate } from './rotation-batch.js'
 
 export class MarketStateBatchBusy extends Error {
   constructor() {
@@ -77,25 +78,43 @@ export async function runMarketStateBatch(
     let successfulSymbolCount = 0
     let failedSymbolCount = 0
     let fetchedPriceCount = 0
-    for (const symbol of symbols) {
-      let read: Awaited<ReturnType<MarketData['dailyPrices']>>
-      try {
-        read = await dependencies.market.dailyPrices(symbol, range)
-      } catch {
-        failedSymbolCount += 1
-        continue
-      }
-      if (read.source === 'stale') {
-        failedSymbolCount += 1
-        continue
-      }
-      // Persistence failures must escape the provider-failure handling above;
-      // a database error cannot be reported as a successful partial update.
-      await persistRotationPrices(dependencies.db, read.data)
-      successfulSymbolCount += 1
-      fetchedPriceCount += read.data.length
-      for (const row of read.data) fetchedDateKeys.add(row.date)
-    }
+    const complete = completedRotationDate(dependencies.now?.() ?? new Date())
+    // The provider queue already caps upstream concurrency; four workers keep
+    // a 213-symbol run well inside the 30-minute job deadline instead of
+    // spending most of it waiting on one request at a time.
+    let nextSymbol = 0
+    await Promise.all(
+      Array.from({ length: Math.min(4, symbols.length) }, async () => {
+        while (nextSymbol < symbols.length) {
+          const symbol = symbols[nextSymbol++]!
+          let read: Awaited<ReturnType<MarketData['dailyPrices']>>
+          try {
+            read = await dependencies.market.dailyPrices(symbol, range)
+          } catch {
+            failedSymbolCount += 1
+            continue
+          }
+          if (read.source === 'stale') {
+            failedSymbolCount += 1
+            continue
+          }
+          // Yahoo includes the still-forming daily bar during a session. Breadth
+          // is a completed-session metric; persisting a partial close marked it
+          // fresh and fed allocation guidance from an incomplete day.
+          const completedRows = read.data.filter(row => complete(row.date))
+          if (completedRows.length === 0) {
+            failedSymbolCount += 1
+            continue
+          }
+          // Persistence failures must escape the provider-failure handling above;
+          // a database error cannot be reported as a successful partial update.
+          await persistRotationPrices(dependencies.db, completedRows)
+          successfulSymbolCount += 1
+          fetchedPriceCount += completedRows.length
+          for (const row of completedRows) fetchedDateKeys.add(row.date)
+        }
+      }),
+    )
 
     const datesToCalculate = [...fetchedDateKeys].sort().slice(-targetDays).map(dateFromKey)
     if (datesToCalculate.length === 0) {

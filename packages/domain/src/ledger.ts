@@ -153,6 +153,11 @@ export function replayLedger(entries: readonly LedgerEntry[]) {
     const symbol = entry.symbol.trim().toUpperCase()
     const quantity = scaled(entry.quantity, QUANTITY_SCALE)
     const price = scaled(entry.price, QUANTITY_SCALE)
+    // This module is exported and can be reached without the API's positive
+    // numeric schema. A negative SELL would increase the position and a zero
+    // price would make a later cost-basis division throw a generic error.
+    if (quantity <= 0n || price <= 0n)
+      throw new LedgerValidationError(symbol, `Quantity and price must be positive for ${symbol}`)
     const position = positions.get(symbol) ?? { quantity: 0n, totalCost: fraction(0n) }
     if (entry.type === 'BUY') {
       position.quantity += quantity

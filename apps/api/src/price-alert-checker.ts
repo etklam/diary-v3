@@ -3,9 +3,11 @@ import { calendarDateInTimezone } from '@diary/domain'
 import { PRICE_ALERT_MOVING_AVG_PERIODS } from '@diary/contracts/price-alerts'
 import { priceAlerts, type Database } from '@diary/db'
 import { isCompletedRegularMarketDay } from './market-data/ttl.js'
-import { asc, eq } from 'drizzle-orm'
+import { and, asc, eq, gt } from 'drizzle-orm'
 
 const PRICE_CHECK_INTERVAL = 5 * 60_000
+/** Bound one tick so a large installation cannot monopolize the market queue. */
+const PRICE_ALERT_BATCH_SIZE = 500
 export type PriceAlertHistoricalClose = { timestamp: number; close: number }
 export type PriceAlertMarketData = {
   currentPrice: number | null
@@ -148,15 +150,21 @@ export function createPriceAlertChecker(dependencies: {
 }) {
   let running: Promise<void> | undefined,
     timer: ReturnType<typeof setInterval> | undefined,
-    stopped = false
+    stopped = false,
+    cursor = 0n
   async function check() {
     const jobId = randomUUID()
     try {
+      // Rotate through the pending set instead of always scanning every
+      // untriggered alert of every account in one tick.
       const pending = await dependencies.db
         .select({ id: priceAlerts.id, symbol: priceAlerts.symbol, type: priceAlerts.type })
         .from(priceAlerts)
-        .where(eq(priceAlerts.isTriggered, false))
+        .where(and(eq(priceAlerts.isTriggered, false), gt(priceAlerts.id, cursor)))
         .orderBy(asc(priceAlerts.id))
+        .limit(PRICE_ALERT_BATCH_SIZE)
+      const last = pending.at(-1)
+      cursor = last ? last.id : 0n
       const needsHistory = groupPriceAlertHistoryNeeds(pending)
       const market = new Map<string, PriceAlertMarketData | null>()
       for (const [symbol, requiresHistory] of needsHistory) {

@@ -97,9 +97,9 @@ describe('database schema decomposition', () => {
   })
 
   it('left the migration history alone', () => {
-    // The split is a TypeScript move. A new SQL file here would mean the schema
-    // changed, which is exactly what it must not do.
+    // The split is a TypeScript move; 0065 is a separate, deliberate hardening
+    // migration (handoff FK, review/plan/search indexes, token retention).
     const migrations = readdirSync('packages/db/migrations').filter(file => file.endsWith('.sql'))
-    expect(migrations).toHaveLength(65)
+    expect(migrations).toHaveLength(66)
   })
 })

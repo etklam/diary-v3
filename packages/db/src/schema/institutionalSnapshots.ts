@@ -132,6 +132,10 @@ export const institutionalEffectiveHoldings = pgTable(
       sql`${table.reportedValue} >= 0 and ${table.quantity} >= 0 and ${table.quantityType} in ('SH', 'PRN')`,
     ),
     check(
+      'institutional_effective_holdings_value_unit_valid',
+      sql`${table.reportedValueUnit} in ('USD', 'THOUSANDS_USD')`,
+    ),
+    check(
       'institutional_effective_holdings_mapping_valid',
       sql`(${table.mappingStatus} in ('MATCHED', 'MANUAL_OVERRIDE') and ${table.securityId} is not null) or (${table.mappingStatus} in ('AMBIGUOUS', 'UNRESOLVED') and ${table.securityId} is null)`,
     ),

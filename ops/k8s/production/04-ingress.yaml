@@ -7,9 +7,6 @@ metadata:
     cert-manager.io/cluster-issuer: letsencrypt-cloudflare
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
     traefik.ingress.kubernetes.io/router.tls: "true"
-    # Bound the unauthenticated SSR surface. API routes have their own
-    # application rate limits; this protects document and asset requests.
-    traefik.ingress.kubernetes.io/router.middlewares: diary-v3-diary-v3-rate-limit@kubernetescrd,diary-v3-diary-v3-inflight@kubernetescrd
 spec:
   # The sibling system Ingress already pins this; without it the router depends
   # on an ambient default IngressClass.
@@ -38,13 +35,6 @@ spec:
                 name: diary-v3-api
                 port:
                   name: http
-          - path: /
-            pathType: Prefix
-            backend:
-              service:
-                name: diary-v3-web
-                port:
-                  name: http
     - host: www.trade-basic.com
       http:
         paths:
@@ -62,6 +52,39 @@ spec:
                 name: diary-v3-api
                 port:
                   name: http
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: diary-v3-web-app
+  namespace: diary-v3
+  annotations:
+    cert-manager.io/cluster-issuer: letsencrypt-cloudflare
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # Bound the unauthenticated SSR surface only. Attaching these middleware to
+    # the API/socket routers capped long-lived Socket.IO connections and API
+    # bursts at the edge in ways the application limits did not intend.
+    traefik.ingress.kubernetes.io/router.middlewares: diary-v3-diary-v3-rate-limit@kubernetescrd,diary-v3-diary-v3-inflight@kubernetescrd
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts: [trade-basic.com, www.trade-basic.com]
+      secretName: trade-basic-com-tls
+  rules:
+    - host: trade-basic.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: diary-v3-web
+                port:
+                  name: http
+    - host: www.trade-basic.com
+      http:
+        paths:
           - path: /
             pathType: Prefix
             backend:
@@ -88,14 +111,10 @@ spec:
     - host: trade-basic.com
       http:
         paths:
+          # Readiness is a kubelet-only probe. It runs `select 1` per request,
+          # so publishing it without the application/edge limits let anonymous
+          # traffic consume the database pool.
           - path: /healthz
-            pathType: Exact
-            backend:
-              service:
-                name: diary-v3-api
-                port:
-                  name: http
-          - path: /readyz
             pathType: Exact
             backend:
               service:
@@ -106,13 +125,6 @@ spec:
       http:
         paths:
           - path: /healthz
-            pathType: Exact
-            backend:
-              service:
-                name: diary-v3-api
-                port:
-                  name: http
-          - path: /readyz
             pathType: Exact
             backend:
               service:

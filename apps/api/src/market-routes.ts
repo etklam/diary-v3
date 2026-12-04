@@ -8,7 +8,7 @@ import {
   spxSessionSummarySchema,
 } from '../../../packages/contracts/src/market'
 import type { AppEnv } from './app'
-import type { createMarketData, MarketRead } from './market-data'
+import { MarketDataError, type createMarketData, type MarketRead } from './market-data'
 import { buildSpxSessionSummary } from './market-data/session'
 import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
 import type { RateLimitPolicy } from './rate-limit/types.js'
@@ -73,11 +73,26 @@ export function registerMarketRoutes(app: Hono<AppEnv>, dependencies: MarketRout
     if (!context.get('user')) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
     await limit(context)
     try {
-      const [quote, intraday] = await Promise.all([
+      let [quote, intraday] = await Promise.all([
         market.quote('SPX', false, context.req.raw.signal),
         market.intraday('SPX', context.req.raw.signal),
       ])
-      const summary = spxSessionSummarySchema.parse(buildSpxSessionSummary(quote.data, intraday.data))
+      let summary
+      try {
+        summary = buildSpxSessionSummary(quote.data, intraday.data)
+      } catch (error) {
+        // A cached quote can predate the current session boundary while fresh
+        // intraday bars already belong to it. Bypass the cache once before
+        // failing: the TTL fix prevents new entries from crossing an open, but
+        // a process that was already running can still hold an old value.
+        if (!(error instanceof MarketDataError)) throw error
+        ;[quote, intraday] = await Promise.all([
+          market.quote('SPX', true, context.req.raw.signal),
+          market.intraday('SPX', context.req.raw.signal),
+        ])
+        summary = buildSpxSessionSummary(quote.data, intraday.data)
+      }
+      const parsed = spxSessionSummarySchema.parse(summary)
       const source =
         quote.source === 'stale' || intraday.source === 'stale'
           ? 'stale'
@@ -85,13 +100,13 @@ export function registerMarketRoutes(app: Hono<AppEnv>, dependencies: MarketRout
             ? 'upstream'
             : 'cache'
       metadata(context, {
-        data: summary,
+        data: parsed,
         source,
         fetchedAt: quote.fetchedAt < intraday.fetchedAt ? quote.fetchedAt : intraday.fetchedAt,
       })
-      return context.json(summary)
+      return context.json(parsed)
     } catch {
-      return fail(502, 'SYS_EXTERNAL_SERVICE_ERROR', 'SPX session unavailable. Please try again later.')
+      return fail(503, 'SYS_EXTERNAL_SERVICE_ERROR', 'SPX session unavailable. Please try again later.')
     }
   })
 }

@@ -4364,6 +4364,7 @@ export interface components {
                 /** @enum {string} */
                 type: "BUY" | "SELL";
                 date: string;
+                dateOnly?: boolean;
             }[];
             defaultTitlePrefix?: string;
         };

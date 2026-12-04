@@ -89,6 +89,7 @@ describe('trade-csv helpers', () => {
         price: '182.4',
         date: '2026-10-05',
         tradeDate: '2026-10-05T00:00:00.000Z',
+        dateOnly: true,
         strategy: 'Breakout',
         notes: 'Starter',
       },
@@ -99,6 +100,7 @@ describe('trade-csv helpers', () => {
         price: '410',
         date: '2026-10-06',
         tradeDate: '2026-10-06T00:00:00.000Z',
+        dateOnly: true,
         notes: 'Trim',
       },
     ])

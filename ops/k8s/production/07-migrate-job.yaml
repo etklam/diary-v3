@@ -11,6 +11,11 @@ spec:
       labels:
         app: diary-v3-migrate
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
       restartPolicy: OnFailure
       containers:
         - name: migrate

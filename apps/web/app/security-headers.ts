@@ -25,7 +25,9 @@ export function contentSecurityPolicy(nonce: string, options: SecurityHeaderOpti
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: https:",
     "font-src 'self'",
-    `connect-src 'self' wss:${options.allowInsecureWebSocket ? ' ws:' : ''}`,
+    // 'self' already covers the same-origin WebSocket; a bare `wss:` allowed
+    // exfiltration to any host if script execution were ever achieved.
+    `connect-src 'self'${options.allowInsecureWebSocket ? ' ws:' : ''}`,
     "manifest-src 'self'",
     "worker-src 'self'",
     "media-src 'self'",

@@ -163,9 +163,14 @@ export default function Seasonality() {
   const { locale } = useUi()
   const c = copy[locale]
   const session = useSessionState()
-  const [timeZone, setTimeZone] = useState(fallbackTimezone)
+  // Empty during SSR/first render so the server and client markup agree; the
+  // device zone (then the account zone) is applied after mount.
+  const [timeZone, setTimeZone] = useState('')
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
   const [copyFallback, setCopyFallback] = useState<string | null>(null)
+  useEffect(() => {
+    setTimeZone(fallbackTimezone())
+  }, [])
   useEffect(() => {
     if (session.authenticated !== true) return
     let active = true
@@ -182,8 +187,9 @@ export default function Seasonality() {
     }
   }, [session.authenticated, session.revision])
 
+  const zone = timeZone || 'UTC'
   const now = new Date()
-  const currentMonth = seasonalityMonthInTimezone(now, timeZone)
+  const currentMonth = seasonalityMonthInTimezone(now, zone)
   const nextMonth = currentMonth === 12 ? 1 : currentMonth + 1
   const current = seasonalityMonthData(currentMonth)!
   const next = seasonalityMonthData(nextMonth)!

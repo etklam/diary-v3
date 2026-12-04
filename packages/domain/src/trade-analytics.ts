@@ -73,10 +73,17 @@ export interface PeriodStats {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 import { replayLedger } from './ledger.js'
+import { calendarDateInTimezone } from './calendar-date.js'
 
-function periodKey(date: Date, period: GroupPeriod): string {
-  const y = date.getUTCFullYear()
-  const m = date.getUTCMonth() + 1 // 1-12
+/**
+ * Grouping follows the owner's civil calendar, not UTC. A sale at 05:00 in
+ * Taipei is the previous UTC month; the ledger UI and the current-month
+ * counter already use the account timezone, so the analytics must too.
+ */
+function periodKey(date: Date, period: GroupPeriod, timezone = 'UTC'): string {
+  const [yearText, monthText] = calendarDateInTimezone(date, timezone).split('-')
+  const y = Number(yearText)
+  const m = Number(monthText) // 1-12
   if (period === 'year') return `${y}`
   if (period === 'quarter') return `${y}-Q${Math.ceil(m / 3)}`
   return `${y}-${String(m).padStart(2, '0')}`
@@ -236,11 +243,15 @@ export function calcSharpe(returns: number[], riskFreeRate = 0, periodsPerYear =
  * groupByPeriod
  * Group closed trades by time period.
  */
-export function groupByPeriod(trades: ClosedTrade[], period: GroupPeriod): Map<string, ClosedTrade[]> {
+export function groupByPeriod(
+  trades: ClosedTrade[],
+  period: GroupPeriod,
+  timezone = 'UTC',
+): Map<string, ClosedTrade[]> {
   const result = new Map<string, ClosedTrade[]>()
 
   for (const trade of trades) {
-    const key = periodKey(trade.sellDate, period)
+    const key = periodKey(trade.sellDate, period, timezone)
     const existing = result.get(key) ?? []
     existing.push(trade)
     result.set(key, existing)
@@ -284,12 +295,12 @@ export function calcPeriodStats(grouped: Map<string, ClosedTrade[]>): PeriodStat
  *
  * Edge case: empty array → [].
  */
-export function buildMonthlyReturnPcts(trades: ClosedTrade[]): number[] {
+export function buildMonthlyReturnPcts(trades: ClosedTrade[], timezone = 'UTC'): number[] {
   if (!trades.length) return []
 
   const byMonth = new Map<string, { pnl: number; basis: number }>()
   for (const trade of trades) {
-    const key = periodKey(trade.sellDate, 'month')
+    const key = periodKey(trade.sellDate, 'month', timezone)
     const agg = byMonth.get(key) ?? { pnl: 0, basis: 0 }
     agg.pnl += trade.realizedPnL
     agg.basis += trade.sellQuantity * trade.avgCostBasis
@@ -326,7 +337,7 @@ export interface EquityCurvePoint {
   cumPnL: number // cumulative P&L (from the first trade onward, starting at 0)
 }
 
-export function buildEquityCurveWithDates(trades: ClosedTrade[]): EquityCurvePoint[] {
+export function buildEquityCurveWithDates(trades: ClosedTrade[], timezone = 'UTC'): EquityCurvePoint[] {
   if (!trades.length) return []
 
   const sorted = [...trades].sort((a, b) => a.sellDate.getTime() - b.sellDate.getTime())
@@ -335,7 +346,7 @@ export function buildEquityCurveWithDates(trades: ClosedTrade[]): EquityCurvePoi
   return sorted.map(trade => {
     cumPnL += trade.realizedPnL
     return {
-      date: trade.sellDate.toISOString().slice(0, 10),
+      date: calendarDateInTimezone(trade.sellDate, timezone),
       cumPnL: Math.round(cumPnL * 100) / 100,
     }
   })

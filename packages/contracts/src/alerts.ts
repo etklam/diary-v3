@@ -25,9 +25,14 @@ export const alertCreateRequestSchema = z
   })
   .strict()
 
-// The frozen standalone handler accepted any JSON string/number here and let
-// the ownership query decide whether the referenced Diary exists.
-const legacyAlertIdSchema = z.union([z.string(), z.number()])
+// The frozen handler kept the wire shape loose, but the route passed the value
+// straight to BigInt(), so `"abc"`/`1.5` produced a 500. Constrain it to the same
+// positive decimal-string range every other id uses; the ownership query still
+// decides whether the Diary exists.
+const legacyAlertIdSchema = z.union([
+  z.string().regex(/^[1-9]\d{0,18}$/, 'Invalid diary id'),
+  z.number().int().positive().safe(),
+])
 const legacyTriggerAtSchema = z
   .union([z.string(), z.date()])
   .refine(value => !Number.isNaN(new Date(value).getTime()), 'trigger_at must be a valid date')

@@ -136,7 +136,7 @@ export const tradePlanExecutionCandidateSchema = z
 
 export const tradePlanExecutionCandidatesQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   })
   .strict()
@@ -157,7 +157,7 @@ export const tradePlanExecutionCandidatesResponseSchema = z
 
 export const tradePlanExecutionBaselineHistoryQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
   })
   .strict()

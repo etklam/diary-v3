@@ -7,9 +7,11 @@ import {
 import type { QuickNoteTemplateData, QuickNoteTemplateKind } from './quick-types'
 
 function formatQuickTradeDecimal(value: string, scale: number): string {
-  const rounded = roundDecimalString(value, scale).replace(/^-/, '')
+  const roundedSigned = roundDecimalString(value, scale)
+  const rounded = roundedSigned.replace(/^-/, '')
   const [integer, fraction = ''] = rounded.split('.')
-  const sign = value.startsWith('-') && /[1-9]/.test(value) ? '-' : '+'
+  // Derive the sign from the rounded result: -0.004 rounds to 0, not "-0".
+  const sign = roundedSigned.startsWith('-') && /[1-9]/.test(rounded) ? '-' : '+'
   return sign + integer + (scale ? '.' + fraction.padEnd(scale, '0') : '')
 }
 

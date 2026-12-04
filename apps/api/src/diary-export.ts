@@ -1,13 +1,34 @@
 import { DIARY_EXPORT_MAX_ENTRIES } from '@diary/contracts/export-import'
 import { diaries, transactions, type Database } from '@diary/db'
-import { and, asc, desc, eq, inArray } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import { listDiaryStocks } from './diary-stocks.js'
+import { ExportTooLargeError, MAX_EXPORT_BYTES } from './export-guard.js'
 
 function escapeMdCell(value: string) {
   return value.replaceAll('|', '\\|').replaceAll('\r', ' ').replaceAll('\n', ' ')
 }
 
 export async function exportUserDiaries(db: Database, userId: bigint, format: 'json' | 'markdown', now: Date) {
+  // Preflight the dominant text columns before reading rows and building one
+  // in-memory string. Serialized JSON (pretty-printed) roughly doubles this.
+  const [diarySize] = await db
+    .select({
+      bytes: sql<bigint>`coalesce(sum(
+        octet_length(${diaries.content}) + octet_length(${diaries.title})
+        + coalesce(octet_length(${diaries.thesis}), 0)
+        + coalesce(octet_length(${diaries.risk}), 0)
+        + coalesce(octet_length(${diaries.execution}), 0)
+      ), 0)::bigint`,
+    })
+    .from(diaries)
+    .where(eq(diaries.userId, userId))
+  const [transactionSize] = await db
+    .select({ bytes: sql<bigint>`coalesce(sum(coalesce(octet_length(${transactions.notes}), 0)), 0)::bigint` })
+    .from(transactions)
+    .where(eq(transactions.userId, userId))
+  const estimatedBytes = Number(diarySize?.bytes ?? 0) + Number(transactionSize?.bytes ?? 0)
+  if (!Number.isFinite(estimatedBytes) || estimatedBytes > MAX_EXPORT_BYTES) throw new ExportTooLargeError()
+
   const payload = await db.transaction(
     async tx => {
       const diaryRows = await tx

@@ -8,7 +8,7 @@ import {
 } from '@diary/contracts'
 import { refreshTokens, users, type Database, type DatabaseTx } from '@diary/db'
 import bcrypt from 'bcryptjs'
-import { and, eq, isNull, sql } from 'drizzle-orm'
+import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
 
 export const ACCESS_COOKIE = 'access-token'
@@ -64,6 +64,20 @@ export function authUser(row: typeof users.$inferSelect) {
 
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex')
+}
+
+/**
+ * Tokens older than the refresh lifetime are unusable, and rotated rows have no
+ * further replay value. Deleting them keeps native rotation from growing the
+ * table forever (one row per refresh, per device).
+ */
+export async function purgeExpiredRefreshTokens(db: Database, now = new Date()) {
+  const expiredBefore = new Date(now.getTime() - REFRESH_SECONDS * 1000 - 86_400_000)
+  const revokedBefore = new Date(now.getTime() - REFRESH_SECONDS * 1000)
+  return db
+    .delete(refreshTokens)
+    .where(or(lt(refreshTokens.expiresAt, expiredBefore), lt(refreshTokens.revokedAt, revokedBefore)))
+    .returning({ id: refreshTokens.id })
 }
 
 /** Serializes every session issue/revoke operation for one account. */

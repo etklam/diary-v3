@@ -199,7 +199,13 @@ export function QuickComposer({
   // The writing area must not wait on the account read. The device date seeds the
   // draft, the account read corrects it, and the composer is only remounted when
   // a *different* account is confirmed — never on the first confirmation.
-  const deviceDate = initialDate ?? calendarDateInTimezone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone)
+  // Resolve the device date after mount: reading `new Date()` and the device
+  // timezone during SSR produced a different date input on hydration.
+  const [deviceDate, setDeviceDate] = useState(initialDate ?? '')
+  useEffect(() => {
+    if (initialDate) return
+    setDeviceDate(calendarDateInTimezone(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone))
+  }, [initialDate])
   const typed = useRef(false),
     confirmedId = useRef<string | null>(null),
     [generation, setGeneration] = useState(0)
@@ -663,13 +669,17 @@ function Composer({
     )
       return
     const value = draftValueForStorage(form, uncertain)
-    try {
-      localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }))
-      setSavedDraft(true)
-      setDraftError(false)
-    } catch {
-      setDraftError(true)
-    }
+    // Debounce the whole-draft write; this effect runs on every keystroke.
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }))
+        setSavedDraft(true)
+        setDraftError(false)
+      } catch {
+        setDraftError(true)
+      }
+    }, 500)
+    return () => clearTimeout(timer)
   }, [draftChecked, form, key, restorable, session.authenticated, uncertain])
   function change(patch: Partial<Draft>) {
     dirtyRef.current = true
@@ -705,9 +715,11 @@ function Composer({
   // The account timezone is authoritative for today's date, but never overrides a
   // date the author chose or one carried in from a capture link.
   useEffect(() => {
-    if (!accountDate || initialDate || dateTouched.current) return
-    setForm(current => (current.date === accountDate ? current : { ...current, date: accountDate }))
-  }, [accountDate, initialDate])
+    if (initialDate || dateTouched.current) return
+    const target = accountDate ?? deviceDate
+    if (!target) return
+    setForm(current => (current.date === target ? current : { ...current, date: target }))
+  }, [accountDate, deviceDate, initialDate])
   function saveSnippets(value: Snippet[]) {
     setSnippets(value)
     if (!snippetKey) return

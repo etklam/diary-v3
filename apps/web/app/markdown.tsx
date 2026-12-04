@@ -46,7 +46,7 @@ export function Markdown({
             ),
           img: props =>
             allowImages ? (
-              <img {...props} alt={props.alt ?? ''} />
+              <img {...props} alt={props.alt ?? ''} loading="lazy" decoding="async" />
             ) : (
               <span className="markdown-image-blocked" role="note">
                 {blockedImage}

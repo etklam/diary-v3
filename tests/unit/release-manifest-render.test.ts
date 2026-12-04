@@ -146,12 +146,16 @@ describe('release manifest rendering', () => {
     expect(
       ingresses.every(ingress => (ingress.spec as { ingressClassName?: string }).ingressClassName === 'traefik'),
     ).toBe(true)
-    const application = ingresses.find(ingress => (ingress.metadata as { name: string }).name === 'diary-v3') as {
-      metadata: { annotations: Record<string, string> }
-    }
+    const application = ingresses.find(
+      ingress => (ingress.metadata as { name: string }).name === 'diary-v3-web-app',
+    ) as { metadata: { annotations: Record<string, string> } }
     expect(application.metadata.annotations['traefik.ingress.kubernetes.io/router.middlewares']).toContain(
       'diary-v3-diary-v3-rate-limit@kubernetescrd',
     )
+    const apiIngress = ingresses.find(ingress => (ingress.metadata as { name: string }).name === 'diary-v3') as {
+      metadata: { annotations?: Record<string, string> }
+    }
+    expect(apiIngress.metadata.annotations?.['traefik.ingress.kubernetes.io/router.middlewares']).toBeUndefined()
     expect(resources.filter(resource => resource.kind === 'Middleware')).toHaveLength(2)
   })
 
@@ -160,7 +164,7 @@ describe('release manifest rendering', () => {
       renderReleaseManifests({ target: 'staging', apiImage, webImage, hostname: 'staging.example.invalid' }),
     )
     const application = resources.find(
-      resource => resource.kind === 'Ingress' && (resource.metadata as { name: string }).name === 'diary-v3',
+      resource => resource.kind === 'Ingress' && (resource.metadata as { name: string }).name === 'diary-v3-web-app',
     ) as { metadata: { annotations: Record<string, string> } }
     expect(application.metadata.annotations['traefik.ingress.kubernetes.io/router.middlewares']).toBe(
       'diary-v3-staging-diary-v3-rate-limit@kubernetescrd,diary-v3-staging-diary-v3-inflight@kubernetescrd',

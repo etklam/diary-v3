@@ -27,6 +27,8 @@ import {
 
 const ANALYTICS_EVENT_LOCK = 'guru-portfolio-analytics-event-consumer'
 const FAILURE_BACKOFF_MS = 60_000
+const MAX_EVENT_ATTEMPTS = 5
+const RETIRED_RETRY_MS = 365 * 86_400_000
 
 interface EffectivePortfolioInput {
   id: bigint
@@ -468,22 +470,27 @@ export async function runPendingGuruPortfolioAnalyticsOnce(db: Database, now = n
         .from(guruAnalyticsEventDeliveries)
         .where(eq(guruAnalyticsEventDeliveries.eventId, attemptedEventId!))
         .limit(1)
+      const nextCount = (previous?.attemptCount ?? 0) + 1
+      const retired = nextCount >= MAX_EVENT_ATTEMPTS
+      const nextAttemptAt = retired
+        ? new Date(now.getTime() + RETIRED_RETRY_MS)
+        : new Date(now.getTime() + FAILURE_BACKOFF_MS)
       await tx
         .insert(guruAnalyticsEventDeliveries)
         .values({
           eventId: attemptedEventId!,
           attemptCount: 1,
-          nextAttemptAt: new Date(now.getTime() + FAILURE_BACKOFF_MS),
+          nextAttemptAt,
           lastError: 'GURU_ANALYTICS_REBUILD_FAILED',
-          processedAt: null,
+          processedAt: retired ? now : null,
         })
         .onConflictDoUpdate({
           target: guruAnalyticsEventDeliveries.eventId,
           set: {
-            attemptCount: (previous?.attemptCount ?? 0) + 1,
-            nextAttemptAt: new Date(now.getTime() + FAILURE_BACKOFF_MS),
+            attemptCount: nextCount,
+            nextAttemptAt,
             lastError: 'GURU_ANALYTICS_REBUILD_FAILED',
-            processedAt: null,
+            processedAt: retired ? now : null,
           },
         })
     })

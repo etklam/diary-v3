@@ -56,6 +56,16 @@ describe('diarySearchSnippet', () => {
     expect(result!.text.slice(result!.matchStart, result!.matchEnd)).toBe(query)
   })
 
+  it('scans a full-size diary without per-character allocation', () => {
+    const value = `${'需求仍未確認回升。'.repeat(62_500)}needle`
+    const started = performance.now()
+    const result = diarySearchSnippet([{ source: 'content', value }], 'needle')
+    const elapsed = performance.now() - started
+    expect(result?.text.slice(result.matchStart, result.matchEnd)).toBe('needle')
+    // Generous bound: the previous implementation took seconds at this size.
+    expect(elapsed).toBeLessThan(500)
+  })
+
   it('rounds context around a long query without splitting a surrogate pair', () => {
     const query = 'q'.repeat(498)
     const value = '🙂'.repeat(100) + query + '🙂'.repeat(100)

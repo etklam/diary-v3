@@ -103,7 +103,7 @@ export const tradePlanUpdateSchema = z
 export const tradePlanSortSchema = z.enum(['updatedAt-desc', 'createdAt-desc', 'symbol-asc']).default('updatedAt-desc')
 export const tradePlanListQuerySchema = z
   .object({
-    page: z.coerce.number().int().min(1).default(1),
+    page: z.coerce.number().int().min(1).max(1_000_000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     status: tradePlanStatusSchema.optional(),
     symbol: tradePlanWriteFields.symbol.optional(),

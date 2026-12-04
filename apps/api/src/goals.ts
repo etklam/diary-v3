@@ -60,6 +60,7 @@ export function registerGoalRoutes(
         sql`${personalGoals.targetDate} asc nulls last`,
         desc(personalGoals.id),
       )
+      .limit(500)
 
   app.get('/api/goals', async c => c.json(goalListSchema.parse((await list(owner(c))).map(serialize))))
 
