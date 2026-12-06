@@ -273,8 +273,12 @@ jobs:
           SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
           printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
           SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE run smoke-\$RANDOM --rm -i --restart=Never --image=curlimages/curl --command -- curl -fsS --max-time 10 http://diary-v3-api:3101/healthz"
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE run smoke-\$RANDOM --rm -i --restart=Never --image=curlimages/curl --command -- curl -fsS --max-time 10 http://diary-v3-api:3101/readyz"
+          # A fresh `kubectl run` pod is refused until the NetworkPolicy controller
+          # syncs its IP into the ingress ipsets, so probe from the web pod the
+          # policy already admits instead of weakening diary-v3-api-ingress.
+          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/healthz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
+          # Same sync latency applies to readiness; use the admitted web pod.
+          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/readyz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
           ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE wait --for=condition=Ready certificate/trade-basic-com-tls --timeout=300s"
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/)" = 200
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/articles)" = 200
@@ -301,7 +305,11 @@ jobs:
           fi
           if [ "${WEB_MUTATED:-false}" = true ] && [ -n "${WEB_IMAGE_BEFORE:-}" ]; then ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE set image deployment/diary-v3-web web='$WEB_IMAGE_BEFORE' && kubectl -n $DEPLOY_NAMESPACE scale deployment/diary-v3-web --replicas='$WEB_REPLICAS_BEFORE' && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-web --timeout=300s"; fi
           if [ "${API_MUTATED:-false}" = true ] && [ -n "${API_IMAGE_BEFORE:-}" ]; then ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE set image deployment/diary-v3-api api='$API_IMAGE_BEFORE' migrate='$API_IMAGE_BEFORE' && kubectl -n $DEPLOY_NAMESPACE scale deployment/diary-v3-api --replicas='$API_REPLICAS_BEFORE' && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-api --timeout=300s"; fi
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE run rollback-smoke-\$RANDOM --rm -i --restart=Never --image=curlimages/curl --command -- curl -fsS --max-time 10 http://diary-v3-api:3101/healthz"
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE run rollback-smoke-\$RANDOM --rm -i --restart=Never --image=curlimages/curl --command -- curl -fsS --max-time 10 http://diary-v3-api:3101/readyz"
+          # A fresh `kubectl run` pod is refused until the NetworkPolicy controller
+          # syncs its IP into the ingress ipsets, so probe from the web pod the
+          # policy already admits instead of weakening diary-v3-api-ingress.
+          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/healthz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
+          # Same sync latency applies to readiness; use the admitted web pod.
+          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/readyz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/)" = 200
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/articles)" = 200
