@@ -20,6 +20,9 @@ export const productionManifestFiles = [
 ]
 
 type Manifest = { kind?: string; metadata?: { name?: string; namespace?: string }; spec?: unknown }
+type SecurityContext = { runAsNonRoot?: unknown; runAsUser?: unknown }
+type Container = { name?: string; securityContext?: SecurityContext }
+type PodSpec = { securityContext?: SecurityContext; containers?: Container[]; initContainers?: Container[] }
 
 /**
  * Workloads whose correctness depends on there being exactly one process.
@@ -45,6 +48,25 @@ function collectImages(value: unknown, images: string[] = []): string[] {
       else collectImages(item, images)
     }
   return images
+}
+
+/**
+ * Any object holding a `containers` array is a pod spec (Deployment, Job, or
+ * CronJob jobTemplate). Finding them structurally keeps the rule independent of
+ * each workload kind's nesting.
+ */
+function collectPodSpecs(value: unknown, specs: PodSpec[] = []): PodSpec[] {
+  if (Array.isArray(value)) for (const item of value) collectPodSpecs(item, specs)
+  else if (value && typeof value === 'object') {
+    const record = value as Record<string, unknown>
+    if (Array.isArray(record.containers)) specs.push(record as PodSpec)
+    for (const item of Object.values(record)) collectPodSpecs(item, specs)
+  }
+  return specs
+}
+
+function isNumericUser(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value)
 }
 
 export function validateProductionManifests(
@@ -85,6 +107,23 @@ export function validateProductionManifests(
         if (/:latest(?:$|@)/.test(image)) errors.push(`${file}: latest image is forbidden (${image})`)
         if (requireDigests && !/@sha256:[a-f0-9]{64}$/.test(image))
           errors.push(`${file}: image must use a sha256 digest (${image})`)
+      }
+      // A named image user (the API/Web images end with `USER node`) cannot be
+      // proven non-root, so the kubelet refuses to start the container. Pin a
+      // numeric user wherever runAsNonRoot applies, at pod or container level.
+      for (const pod of collectPodSpecs(manifest.spec)) {
+        const podSecurity = pod.securityContext ?? {}
+        for (const container of [...(pod.initContainers ?? []), ...(pod.containers ?? [])]) {
+          const security = container.securityContext ?? {}
+          const inheritsNonRoot = security.runAsNonRoot !== false && podSecurity.runAsNonRoot === true
+          if (security.runAsNonRoot !== true && !inheritsNonRoot) continue
+          const runAsUser = security.runAsUser ?? podSecurity.runAsUser
+          if (!isNumericUser(runAsUser))
+            errors.push(
+              `${file}: container "${container.name ?? '<unnamed>'}" sets runAsNonRoot: true but has no numeric runAsUser; ` +
+                'the kubelet cannot verify a named image user is non-root, so pin runAsUser (for example 1000)',
+            )
+        }
       }
     }
   }
