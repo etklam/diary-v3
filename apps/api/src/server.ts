@@ -25,7 +25,11 @@ const config: ApiConfig = {
   secUserAgent: process.env.SEC_USER_AGENT,
   ...(process.env.SEC_CACHE_MAX_BYTES ? { secCacheMaxBytes: Number(process.env.SEC_CACHE_MAX_BYTES) } : {}),
 }
-if (nodeEnv === 'production' && process.env.MARKET_PROVIDER === 'fixture')
+// The release smoke harness runs the production build with fixture market data.
+// Allow that only behind a test-only opt-in a real deployment never sets, and
+// keep every other production start rejected rather than trusting NODE_ENV alone.
+const fixtureMarketAllowed = process.env.DIARY_ALLOW_FIXTURE_MARKET === '1'
+if (nodeEnv === 'production' && process.env.MARKET_PROVIDER === 'fixture' && !fixtureMarketAllowed)
   throw new Error('MARKET_PROVIDER=fixture is not allowed in production')
 const marketData =
   process.env.MARKET_PROVIDER === 'fixture'

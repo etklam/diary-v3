@@ -151,6 +151,7 @@ if (usesDockerImages) {
     DATABASE_URL: database.url,
     JWT_SECRET: 'release-e2e-only-secret-never-use-in-production-123456',
     MARKET_PROVIDER: 'fixture',
+    DIARY_ALLOW_FIXTURE_MARKET: '1',
     NODE_ENV: 'production',
     WEB_ORIGIN: e2eBaseURL,
     // Synthetic clients declare distinct forwarded addresses so each scenario
@@ -170,6 +171,7 @@ if (usesDockerImages) {
     DATABASE_URL: database.url,
     JWT_SECRET: 'release-e2e-only-secret-never-use-in-production-123456',
     MARKET_PROVIDER: 'fixture',
+    DIARY_ALLOW_FIXTURE_MARKET: '1',
     NODE_ENV: 'production',
     WEB_ORIGIN: e2eBaseURL,
     // Synthetic clients declare distinct forwarded addresses so each scenario
