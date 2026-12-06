@@ -1,12 +1,17 @@
 import { randomBytes } from 'node:crypto'
-import { renderToString } from 'react-dom/server'
+import { PassThrough, Transform } from 'node:stream'
+import { StringDecoder } from 'node:string_decoder'
+import { createReadableStreamFromReadable } from '@react-router/node'
+import { renderToPipeableStream } from 'react-dom/server'
 import { ServerRouter, type EntryContext } from 'react-router'
 import { CspNonceContext } from './csp-nonce'
-import { addScriptNonce, applySecurityHeaders } from './security-headers'
+import { applySecurityHeaders } from './security-headers'
 import { canonicalOrigin } from './site-origin'
 
 const direction =
   '<!-- THESIS: Keep original decisions and later evidence legible. OWN-WORLD: Cold white, ink green, flat agenda rows, system sans. STORY: Record today, revisit later. FIRST VIEWPORT: 216px navigation, task heading, one writing action; narrow screens stack. FORM: Decision agenda, candidate 4, seed 4587f8b7. FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance -->'
+export const streamTimeout = 5_000
+
 function createNonce(): string {
   return randomBytes(16).toString('base64')
 }
@@ -48,21 +53,65 @@ export default function handleRequest(
     allowInsecureWebSocket: process.env.NODE_ENV !== 'production',
   })
   if (request.method === 'HEAD') return new Response(null, { status, headers })
-  try {
-    // React Router and React emit a few internal inline scripts without a
-    // nonce even when one is supplied. Rendering the document in one pass lets
-    // the response stamp the same nonce on every script tag, keeping the strict
-    // `script-src` policy complete; the document is small enough to buffer.
-    const html = renderToString(
+  // Streaming is what makes the document hydratable: React's hydration markers
+  // and the router's handoff script are flushed as a real document stream. The
+  // same `nonce` reaches the render option, `<ServerRouter>` and the document
+  // shell, so every inline script React, the router or the layout emits carries
+  // it without rewriting the markup after the fact.
+  return new Promise((resolve, reject) => {
+    let shellRendered = false
+    let prefix = ''
+    let inserted = false
+    const decoder = new StringDecoder('utf8')
+    // Preserve the direction comment without interrupting Router's hydration stream.
+    const withDirection = new Transform({
+      transform(chunk, _encoding, callback) {
+        if (inserted) {
+          callback(null, decoder.write(chunk))
+          return
+        }
+        prefix += decoder.write(chunk)
+        if (prefix.includes('<body>')) {
+          inserted = true
+          callback(null, prefix.replace('<body>', `<body>${direction}`))
+          prefix = ''
+        } else callback()
+      },
+      flush(callback) {
+        prefix += decoder.end()
+        if (prefix) this.push(prefix)
+        callback()
+      },
+    })
+    const timeout = setTimeout(() => abort(), streamTimeout + 1000)
+    const { pipe, abort } = renderToPipeableStream(
       <CspNonceContext.Provider value={nonce}>
         <ServerRouter context={context} url={request.url} nonce={nonce} />
       </CspNonceContext.Provider>,
+      {
+        nonce,
+        onShellReady() {
+          shellRendered = true
+          const body = new PassThrough({
+            final(callback) {
+              clearTimeout(timeout)
+              callback()
+            },
+          })
+          headers.set('Content-Type', 'text/html; charset=utf-8')
+          body.pipe(withDirection)
+          pipe(body)
+          resolve(new Response(createReadableStreamFromReadable(withDirection), { status, headers }))
+        },
+        onShellError(error) {
+          clearTimeout(timeout)
+          reject(error)
+        },
+        onError(error) {
+          status = 500
+          if (shellRendered) console.error(error)
+        },
+      },
     )
-    headers.set('Content-Type', 'text/html; charset=utf-8')
-    const document = `<!DOCTYPE html>${addScriptNonce(html, nonce).replace('<body>', `<body>${direction}`)}`
-    return new Response(document, { status, headers })
-  } catch (error) {
-    console.error(error)
-    throw error
-  }
+  })
 }

@@ -36,19 +36,6 @@ export function contentSecurityPolicy(nonce: string, options: SecurityHeaderOpti
   return directives.join('; ')
 }
 
-/**
- * React Router/React emit a few internal inline scripts without a nonce even
- * when the public `<Scripts nonce>` path is used. The document is rendered in
- * one pass, so stamping the same nonce on every script tag that lacks one keeps
- * the strict `script-src` policy complete without weakening it.
- */
-export function addScriptNonce(html: string, nonce: string): string {
-  return html.replace(
-    /<script(?![^>]*\snonce=)([^>]*)>/gi,
-    (_match, attributes: string) => `<script nonce="${nonce}"${attributes}>`,
-  )
-}
-
 export function applySecurityHeaders(headers: Headers, nonce: string, options: SecurityHeaderOptions = {}): void {
   if (!headers.has('Content-Security-Policy'))
     headers.set('Content-Security-Policy', contentSecurityPolicy(nonce, options))

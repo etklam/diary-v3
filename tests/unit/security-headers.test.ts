@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addScriptNonce, applySecurityHeaders, contentSecurityPolicy } from '../../apps/web/app/security-headers'
+import { applySecurityHeaders, contentSecurityPolicy } from '../../apps/web/app/security-headers'
 
 describe('web document security headers', () => {
   it('emits a nonce-based script policy with no object, base or form escape hatches', () => {
@@ -17,16 +17,6 @@ describe('web document security headers', () => {
     expect(csp).not.toContain('upgrade-insecure-requests')
     expect(contentSecurityPolicy('nonce', { upgradeInsecureRequests: true })).toContain('upgrade-insecure-requests')
     expect(contentSecurityPolicy('nonce', { allowInsecureWebSocket: true })).toContain("connect-src 'self' ws:")
-  })
-
-  it('stamps the nonce on script tags that React emitted without one', () => {
-    const html =
-      '<script id="_R_">boot()</script><script nonce="old">keep()</script><script type="module">import("x")</script>'
-    const stamped = addScriptNonce(html, 'fresh')
-    expect(stamped).toContain('<script nonce="fresh" id="_R_">')
-    expect(stamped).toContain('<script nonce="old">keep()</script>')
-    expect(stamped).toContain('<script nonce="fresh" type="module">')
-    expect(stamped.match(/nonce=/g)).toHaveLength(3)
   })
 
   it('sets transport and permission controls without overwriting route-owned values', () => {
