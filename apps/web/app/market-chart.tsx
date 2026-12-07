@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import {
   AreaSeries,
@@ -13,6 +13,7 @@ import {
   createSeriesMarkers,
   type IChartApi,
   type ISeriesApi,
+  type ISeriesMarkersPluginApi,
   type SeriesMarker,
   type SeriesType,
   type Time,
@@ -29,11 +30,49 @@ import {
   computeRsi,
   computeSma,
 } from '@diary/domain/indicators'
+import {
+  computeRulerMetrics,
+  createDrawingId,
+  filterDrawingsForReplay,
+  readChartDrawings,
+  writeChartDrawings,
+  type ChartDrawing,
+  type DrawingAnchor,
+  type DrawingTool,
+  type RulerMetrics,
+} from './chart-drawings'
+import { ChartDrawingsPrimitive } from './chart-primitives'
+import {
+  MIN_REPLAY_BARS,
+  REPLAY_SPEEDS,
+  createInitialReplayState,
+  exitBarReplay,
+  seekReplay,
+  setReplaySpeed,
+  sliceReplayBars,
+  startBarReplay,
+  stepReplayBackward,
+  stepReplayForward,
+  toggleReplayPlaying,
+  type BarReplayState,
+  type ReplaySpeedMs,
+} from './chart-replay'
 import { resolveChartTheme, type MarketChartTheme } from './chart-theme'
 import { defineCopy } from './locale-copy'
-import { formatAmount, formatCount, formatDay, formatQuantity } from './market-display'
+import {
+  formatAmount,
+  formatCount,
+  formatDay,
+  formatQuantity,
+  formatSignedAmount,
+  formatSignedPercent,
+  marketClass,
+} from './market-display'
+import { useSessionState } from './session'
 import { api, useUi } from './ui'
 import './market-chart.css'
+
+const useClientLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect
 
 export type ChartStyle = 'candlestick' | 'bar' | 'line' | 'area' | 'heikin-ashi'
 
@@ -110,6 +149,28 @@ const chartCopy = defineCopy(
       tradePlans: '交易計劃',
       priceAlerts: '價格提醒',
     },
+    drawingToolsLabel: '繪圖工具',
+    drawHorizontal: '水平線',
+    drawTrendline: '趨勢線',
+    drawRuler: '測距尺',
+    clearDrawings: '清除繪圖',
+    cancelTool: '取消',
+    drawPromptHorizontal: '點選圖表或按 Enter 放置水平線。',
+    drawPromptStart: '點選起點位置，或使用方向鍵後按 Enter。',
+    drawPromptEnd: '點選終點位置完成繪製（Esc 取消）。',
+    drawingsListLabel: '圖表標記清單',
+    removeDrawing: '刪除',
+    barsUnit: '根',
+    daysUnit: '天',
+    replayToggle: 'K 線回放',
+    replayRegionLabel: 'K 線回放控制列',
+    replayStepBack: '上一根',
+    replayPlay: '播放',
+    replayPause: '暫停',
+    replayStepForward: '下一根',
+    replaySpeed: '速度',
+    replayScrubber: '回放進度',
+    replayExit: '結束回放',
     staleNotice: '圖表暫時顯示上次成功取得的 K 線資料。',
     unavailableNotice: '互動式圖表暫時無法載入；下方歷史收盤價表格仍可正常使用。',
     loading: '正在載入圖表…',
@@ -171,6 +232,28 @@ const chartCopy = defineCopy(
         tradePlans: '交易计划',
         priceAlerts: '价格提醒',
       },
+      drawingToolsLabel: '绘图工具',
+      drawHorizontal: '水平线',
+      drawTrendline: '趋势线',
+      drawRuler: '测距尺',
+      clearDrawings: '清除绘图',
+      cancelTool: '取消',
+      drawPromptHorizontal: '点击图表或按 Enter 放置水平线。',
+      drawPromptStart: '点击起点位置，或使用方向键后按 Enter。',
+      drawPromptEnd: '点击终点位置完成绘制（Esc 取消）。',
+      drawingsListLabel: '图表标记清单',
+      removeDrawing: '删除',
+      barsUnit: '根',
+      daysUnit: '天',
+      replayToggle: 'K 线回放',
+      replayRegionLabel: 'K 线回放控制栏',
+      replayStepBack: '上一根',
+      replayPlay: '播放',
+      replayPause: '暂停',
+      replayStepForward: '下一根',
+      replaySpeed: '速度',
+      replayScrubber: '回放进度',
+      replayExit: '结束回放',
       staleNotice: '图表暂时显示上次成功获取的 K 线数据。',
       unavailableNotice: '交互式图表暂时无法加载；下方历史收盘价表格仍可正常使用。',
       loading: '正在加载图表…',
@@ -231,6 +314,28 @@ const chartCopy = defineCopy(
         tradePlans: 'Trade plans',
         priceAlerts: 'Price alerts',
       },
+      drawingToolsLabel: 'Drawing tools',
+      drawHorizontal: 'Horizontal',
+      drawTrendline: 'Trendline',
+      drawRuler: 'Ruler',
+      clearDrawings: 'Clear drawings',
+      cancelTool: 'Cancel',
+      drawPromptHorizontal: 'Click the chart or press Enter to place a horizontal level.',
+      drawPromptStart: 'Pick the starting point on the chart, or step with arrows and press Enter.',
+      drawPromptEnd: 'Pick the ending point to finish (Esc to cancel).',
+      drawingsListLabel: 'Chart drawings',
+      removeDrawing: 'Remove',
+      barsUnit: 'bars',
+      daysUnit: 'd',
+      replayToggle: 'Bar replay',
+      replayRegionLabel: 'Bar replay controls',
+      replayStepBack: 'Step back',
+      replayPlay: 'Play',
+      replayPause: 'Pause',
+      replayStepForward: 'Step forward',
+      replaySpeed: 'Speed',
+      replayScrubber: 'Replay progress',
+      replayExit: 'Exit replay',
       staleNotice: 'Chart is showing the last successful OHLCV data.',
       unavailableNotice:
         'Interactive chart is temporarily unavailable; the closing price table below remains accessible.',
@@ -338,10 +443,26 @@ export default function MarketChart({
 }) {
   const { locale } = useUi()
   const c = chartCopy[locale]
+  const session = useSessionState()
   const stageRef = useRef<HTMLDivElement>(null)
   const chartContainerRef = useRef<HTMLDivElement>(null)
+
   const chartApiRef = useRef<IChartApi | null>(null)
   const mainSeriesRef = useRef<ISeriesApi<SeriesType, Time> | null>(null)
+  const volumeSeriesRef = useRef<ISeriesApi<'Histogram', Time> | null>(null)
+  const sma20SeriesRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const sma50SeriesRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const ema20SeriesRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const bollUpperRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const bollMiddleRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const bollLowerRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const rsiSeriesRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const macdHistRef = useRef<ISeriesApi<'Histogram', Time> | null>(null)
+  const macdLineRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const macdSignalRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const atrSeriesRef = useRef<ISeriesApi<'Line', Time> | null>(null)
+  const markersPluginRef = useRef<ISeriesMarkersPluginApi<Time> | null>(null)
+  const drawingsPrimitiveRef = useRef<ChartDrawingsPrimitive | null>(null)
 
   const [interval, setInterval] = useState<MarketInterval>('1d')
   const [chartStyle, setChartStyle] = useState<ChartStyle>('candlestick')
@@ -355,9 +476,25 @@ export default function MarketChart({
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [clickedPrice, setClickedPrice] = useState<number | null>(null)
   const [selectedBarTime, setSelectedBarTime] = useState<number | null>(null)
+  const [themeState, setThemeState] = useState<MarketChartTheme>(() => resolveChartTheme())
+
+  const [accountId, setAccountId] = useState<string | null>(null)
+  const [activeTool, setActiveTool] = useState<DrawingTool>('none')
+  const [draftAnchor, setDraftAnchor] = useState<DrawingAnchor | null>(null)
+  const [hoverAnchor, setHoverAnchor] = useState<DrawingAnchor | null>(null)
+  const [drawings, setDrawings] = useState<ChartDrawing[]>([])
+  const [replay, setReplay] = useState<BarReplayState>(createInitialReplayState)
+
   const activeIndexRef = useRef<number | null>(null)
   activeIndexRef.current = activeIndex
-  const [themeState, setThemeState] = useState<MarketChartTheme>(() => resolveChartTheme())
+  const activeToolRef = useRef<DrawingTool>('none')
+  activeToolRef.current = activeTool
+  const draftAnchorRef = useRef<DrawingAnchor | null>(null)
+  draftAnchorRef.current = draftAnchor
+  const drawingsRef = useRef<ChartDrawing[]>([])
+  drawingsRef.current = drawings
+  const overlaysRef = useRef<CompanyHubResponse | null>(null)
+  overlaysRef.current = overlays
 
   useEffect(() => {
     setThemeState(resolveChartTheme())
@@ -375,6 +512,46 @@ export default function MarketChart({
       media?.removeEventListener('change', updateTheme)
     }
   }, [])
+
+  // Fetch the account identifier strictly for authenticated sessions so guest
+  // visits never touch private endpoints or device-local drawing storage.
+  useEffect(() => {
+    if (session.authenticated !== true) {
+      setAccountId(null)
+      setDrawings([])
+      setActiveTool('none')
+      setDraftAnchor(null)
+      setHoverAnchor(null)
+      setReplay(exitBarReplay())
+      return
+    }
+    const controller = new AbortController()
+    api
+      .GET('/api/auth/me', { signal: controller.signal })
+      .then(result => {
+        if (controller.signal.aborted) return
+        setAccountId(result.response.ok && result.data ? result.data.data.id : null)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAccountId(null)
+      })
+    return () => controller.abort()
+  }, [session.authenticated, session.identity])
+
+  useEffect(() => {
+    setActiveTool('none')
+    setDraftAnchor(null)
+    setHoverAnchor(null)
+    if (session.authenticated !== true || !accountId) {
+      setDrawings([])
+      return
+    }
+    setDrawings(readChartDrawings(accountId, symbol))
+  }, [accountId, symbol, session.authenticated])
+
+  useEffect(() => {
+    setReplay(exitBarReplay())
+  }, [symbol, range, interval])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -414,30 +591,51 @@ export default function MarketChart({
     return () => controller.abort()
   }, [symbol, range, interval])
 
-  const displayBars = useMemo(() => (chartStyle === 'heikin-ashi' ? computeHeikinAshi(bars) : bars), [bars, chartStyle])
+  useEffect(() => {
+    if (!replay.active || !replay.playing || bars.length === 0) return
+    const timer = window.setInterval(() => {
+      setReplay(current => stepReplayForward(current, bars.length))
+    }, replay.speedMs)
+    return () => window.clearInterval(timer)
+  }, [replay.active, replay.playing, replay.speedMs, bars.length])
+
+  const visibleBars = useMemo(() => sliceReplayBars(bars, replay), [bars, replay])
+  const hasBars = visibleBars.length > 0
+
+  const visibleBarsRef = useRef<readonly MarketOhlcvBar[]>(visibleBars)
+  visibleBarsRef.current = visibleBars
+
+  const displayBars = useMemo(
+    () => (chartStyle === 'heikin-ashi' ? computeHeikinAshi(visibleBars) : visibleBars),
+    [visibleBars, chartStyle],
+  )
 
   const computedIndicators = useMemo(() => {
-    const sma20 = indicators.sma ? computeSma(bars, 20) : []
-    const sma50 = indicators.sma ? computeSma(bars, 50) : []
-    const ema20 = indicators.ema ? computeEma(bars, 20) : []
-    const boll = indicators.boll ? computeBollingerBands(bars, 20, 2) : []
-    const rsi = indicators.rsi ? computeRsi(bars, 14) : []
-    const macd = indicators.macd ? computeMacd(bars, 12, 26, 9) : []
-    const atr = indicators.atr ? computeAtr(bars, 14) : []
+    const sma20 = indicators.sma ? computeSma(visibleBars, 20) : []
+    const sma50 = indicators.sma ? computeSma(visibleBars, 50) : []
+    const ema20 = indicators.ema ? computeEma(visibleBars, 20) : []
+    const boll = indicators.boll ? computeBollingerBands(visibleBars, 20, 2) : []
+    const rsi = indicators.rsi ? computeRsi(visibleBars, 14) : []
+    const macd = indicators.macd ? computeMacd(visibleBars, 12, 26, 9) : []
+    const atr = indicators.atr ? computeAtr(visibleBars, 14) : []
     return { sma20, sma50, ema20, boll, rsi, macd, atr }
-  }, [bars, indicators])
+  }, [visibleBars, indicators])
 
   const barIndexByTime = useMemo(() => {
     const map = new Map<number, number>()
-    bars.forEach((bar, index) => map.set(bar.timestamp, index))
+    visibleBars.forEach((bar, index) => map.set(bar.timestamp, index))
     return map
-  }, [bars])
+  }, [visibleBars])
 
-  const barDays = useMemo(() => bars.map(bar => barDayUtc(bar.timestamp)), [bars])
+  const barIndexByTimeRef = useRef<Map<number, number>>(barIndexByTime)
+  barIndexByTimeRef.current = barIndexByTime
+
+  const barTimestamps = useMemo(() => visibleBars.map(bar => bar.timestamp), [visibleBars])
+  const barDays = useMemo(() => visibleBars.map(bar => barDayUtc(bar.timestamp)), [visibleBars])
 
   const alignedDecisions = useMemo(() => {
     const map = new Map<number, AlignedDecisions>()
-    if (!overlays || bars.length === 0) return map
+    if (!overlays || visibleBars.length === 0) return map
     const ensure = (timestamp: number): AlignedDecisions => {
       let bucket = map.get(timestamp)
       if (!bucket) {
@@ -448,22 +646,86 @@ export default function MarketChart({
     }
     if (overlayLayers.trades) {
       for (const trade of overlays.trades ?? []) {
-        const ts = alignRecordTimestamp(bars, barDays, trade.tradeDate, interval)
+        const ts = alignRecordTimestamp(visibleBars, barDays, trade.tradeDate, interval)
         if (ts !== null) ensure(ts).trades.push(trade)
       }
     }
     if (overlayLayers.diaries) {
       for (const diary of overlays.relatedDiaries) {
-        const ts = alignRecordTimestamp(bars, barDays, diary.date, interval)
+        const ts = alignRecordTimestamp(visibleBars, barDays, diary.date, interval)
         if (ts !== null) ensure(ts).diaries.push(diary)
       }
     }
     return map
-  }, [overlays, bars, barDays, interval, overlayLayers.trades, overlayLayers.diaries])
+  }, [overlays, visibleBars, barDays, interval, overlayLayers.trades, overlayLayers.diaries])
 
-  useEffect(() => {
+  const replayCutoff = replay.active ? (visibleBars[visibleBars.length - 1]?.timestamp ?? null) : null
+  const visibleDrawings = useMemo(() => filterDrawingsForReplay(drawings, replayCutoff), [drawings, replayCutoff])
+
+  const persistDrawings = useCallback(
+    (next: ChartDrawing[]) => {
+      drawingsRef.current = next
+      setDrawings(next)
+      if (session.authenticated === true && accountId) {
+        writeChartDrawings(accountId, symbol, next)
+      }
+    },
+    [accountId, session.authenticated, symbol],
+  )
+
+  const placeAnchor = useCallback(
+    (anchor: DrawingAnchor) => {
+      const tool = activeToolRef.current
+      if (tool === 'none') return
+      if (tool === 'horizontal') {
+        const next: ChartDrawing[] = [
+          ...drawingsRef.current,
+          { id: createDrawingId(), kind: 'horizontal', price: anchor.price, createdAt: Date.now() },
+        ]
+        persistDrawings(next)
+        setActiveTool('none')
+        setDraftAnchor(null)
+        setHoverAnchor(null)
+        return
+      }
+      const start = draftAnchorRef.current
+      if (!start) {
+        setDraftAnchor(anchor)
+        setHoverAnchor(anchor)
+        return
+      }
+      const item: ChartDrawing =
+        tool === 'trendline'
+          ? { id: createDrawingId(), kind: 'trendline', start, end: anchor, createdAt: Date.now() }
+          : { id: createDrawingId(), kind: 'ruler', start, end: anchor, createdAt: Date.now() }
+      persistDrawings([...drawingsRef.current, item])
+      setActiveTool('none')
+      setDraftAnchor(null)
+      setHoverAnchor(null)
+    },
+    [persistDrawings],
+  )
+
+  const placeAnchorRef = useRef(placeAnchor)
+  placeAnchorRef.current = placeAnchor
+
+  const formatRulerLabel = useCallback(
+    (metrics: RulerMetrics) => {
+      const deltaText = formatSignedAmount(locale, metrics.priceDelta)
+      const pctText = metrics.percentChange !== null ? formatSignedPercent(locale, metrics.percentChange) : '—'
+      const spanText =
+        metrics.barCount !== null
+          ? `${formatCount(locale, metrics.barCount)} ${c.barsUnit}`
+          : `${formatCount(locale, metrics.calendarDays)} ${c.daysUnit}`
+      return `${deltaText} (${pctText}) · ${spanText}`
+    },
+    [locale, c.barsUnit, c.daysUnit],
+  )
+
+  // Effect 1: Construct chart, series, overlays, markers plugin, and canvas drawing primitive.
+  useClientLayoutEffect(() => {
     const container = chartContainerRef.current
-    if (!container || bars.length === 0) {
+    if (!container || !hasBars) {
       chartApiRef.current = null
       mainSeriesRef.current = null
       return
@@ -500,11 +762,9 @@ export default function MarketChart({
 
     let mainSeries: ISeriesApi<SeriesType, Time>
     if (chartStyle === 'line') {
-      const series = chart.addSeries(LineSeries, { color: themeState.series1, lineWidth: 2 }, 0)
-      series.setData(bars.map(bar => ({ time: bar.timestamp as UTCTimestamp, value: bar.close })))
-      mainSeries = series
+      mainSeries = chart.addSeries(LineSeries, { color: themeState.series1, lineWidth: 2 }, 0)
     } else if (chartStyle === 'area') {
-      const series = chart.addSeries(
+      mainSeries = chart.addSeries(
         AreaSeries,
         {
           lineColor: themeState.series1,
@@ -514,23 +774,10 @@ export default function MarketChart({
         },
         0,
       )
-      series.setData(bars.map(bar => ({ time: bar.timestamp as UTCTimestamp, value: bar.close })))
-      mainSeries = series
     } else if (chartStyle === 'bar') {
-      const series = chart.addSeries(BarSeries, { upColor: themeState.up, downColor: themeState.down }, 0)
-      series.setData(
-        bars.map(bar => ({
-          time: bar.timestamp as UTCTimestamp,
-          open: bar.open,
-          high: bar.high,
-          low: bar.low,
-          close: bar.close,
-        })),
-      )
-      mainSeries = series
+      mainSeries = chart.addSeries(BarSeries, { upColor: themeState.up, downColor: themeState.down }, 0)
     } else {
-      const source = chartStyle === 'heikin-ashi' ? displayBars : bars
-      const series = chart.addSeries(
+      mainSeries = chart.addSeries(
         CandlestickSeries,
         {
           upColor: themeState.up,
@@ -542,16 +789,6 @@ export default function MarketChart({
         },
         0,
       )
-      series.setData(
-        source.map(bar => ({
-          time: bar.timestamp as UTCTimestamp,
-          open: bar.open,
-          high: bar.high,
-          low: bar.low,
-          close: bar.close,
-        })),
-      )
-      mainSeries = series
     }
 
     mainSeries.priceScale().applyOptions({
@@ -561,91 +798,71 @@ export default function MarketChart({
       },
     })
 
+    const drawingPrimitive = new ChartDrawingsPrimitive()
+    mainSeries.attachPrimitive(drawingPrimitive)
+    drawingsPrimitiveRef.current = drawingPrimitive
+
+    markersPluginRef.current = overlays ? createSeriesMarkers(mainSeries, []) : null
+
     if (indicators.volume) {
-      const volumeBars = bars
-        .filter(bar => bar.volume !== null)
-        .map(bar => ({
-          time: bar.timestamp as UTCTimestamp,
-          value: bar.volume as number,
-          color: bar.close >= bar.open ? themeState.volumeUp : themeState.volumeDown,
-        }))
-      if (volumeBars.length > 0) {
-        const volumeSeries = chart.addSeries(
-          HistogramSeries,
-          {
-            priceScaleId: 'volume',
-            priceFormat: { type: 'volume' },
-            lastValueVisible: false,
-            priceLineVisible: false,
-          },
-          0,
-        )
-        volumeSeries.priceScale().applyOptions({
-          scaleMargins: { top: 0.78, bottom: 0 },
-        })
-        volumeSeries.setData(volumeBars)
-      }
+      const volumeSeries = chart.addSeries(
+        HistogramSeries,
+        {
+          priceScaleId: 'volume',
+          priceFormat: { type: 'volume' },
+          lastValueVisible: false,
+          priceLineVisible: false,
+        },
+        0,
+      )
+      volumeSeries.priceScale().applyOptions({
+        scaleMargins: { top: 0.78, bottom: 0 },
+      })
+      volumeSeriesRef.current = volumeSeries
+    } else {
+      volumeSeriesRef.current = null
     }
 
     if (indicators.sma) {
-      if (computedIndicators.sma20.length > 0) {
-        const sma20Series = chart.addSeries(
-          LineSeries,
-          { color: themeState.series1, lineWidth: 1, priceLineVisible: false },
-          0,
-        )
-        sma20Series.setData(
-          computedIndicators.sma20.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
-        )
-      }
-      if (computedIndicators.sma50.length > 0) {
-        const sma50Series = chart.addSeries(
-          LineSeries,
-          { color: themeState.series3, lineWidth: 1, priceLineVisible: false },
-          0,
-        )
-        sma50Series.setData(
-          computedIndicators.sma50.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
-        )
-      }
-    }
-
-    if (indicators.ema && computedIndicators.ema20.length > 0) {
-      const emaSeries = chart.addSeries(
+      sma20SeriesRef.current = chart.addSeries(
         LineSeries,
-        { color: themeState.series2, lineWidth: 1, priceLineVisible: false },
+        { color: themeState.series1, lineWidth: 1, priceLineVisible: false },
         0,
       )
-      emaSeries.setData(
-        computedIndicators.ema20.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
+      sma50SeriesRef.current = chart.addSeries(
+        LineSeries,
+        { color: themeState.series3, lineWidth: 1, priceLineVisible: false },
+        0,
       )
+    } else {
+      sma20SeriesRef.current = null
+      sma50SeriesRef.current = null
     }
 
-    if (indicators.boll && computedIndicators.boll.length > 0) {
-      const upper = chart.addSeries(
+    ema20SeriesRef.current = indicators.ema
+      ? chart.addSeries(LineSeries, { color: themeState.series2, lineWidth: 1, priceLineVisible: false }, 0)
+      : null
+
+    if (indicators.boll) {
+      bollUpperRef.current = chart.addSeries(
         LineSeries,
         { color: themeState.series3, lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false },
         0,
       )
-      const middle = chart.addSeries(
+      bollMiddleRef.current = chart.addSeries(
         LineSeries,
         { color: themeState.series1, lineWidth: 1, lineStyle: LineStyle.Dotted, priceLineVisible: false },
         0,
       )
-      const lower = chart.addSeries(
+      bollLowerRef.current = chart.addSeries(
         LineSeries,
         { color: themeState.series3, lineWidth: 1, lineStyle: LineStyle.Dashed, priceLineVisible: false },
         0,
       )
-      upper.setData(
-        computedIndicators.boll.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.upper })),
-      )
-      middle.setData(
-        computedIndicators.boll.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.middle })),
-      )
-      lower.setData(
-        computedIndicators.boll.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.lower })),
-      )
+    } else {
+      bollUpperRef.current = null
+      bollMiddleRef.current = null
+      bollLowerRef.current = null
     }
 
     let nextPane = 1
@@ -656,11 +873,6 @@ export default function MarketChart({
         { color: themeState.series2, lineWidth: 2, priceLineVisible: false },
         paneIdx,
       )
-      if (computedIndicators.rsi.length > 0) {
-        rsiSeries.setData(
-          computedIndicators.rsi.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
-        )
-      }
       rsiSeries.createPriceLine({
         price: 70,
         color: themeState.border,
@@ -675,50 +887,37 @@ export default function MarketChart({
         lineStyle: LineStyle.Dashed,
         axisLabelVisible: false,
       })
+      rsiSeriesRef.current = rsiSeries
+    } else {
+      rsiSeriesRef.current = null
     }
 
     if (indicators.macd) {
       const paneIdx = nextPane++
-      const histSeries = chart.addSeries(HistogramSeries, { priceLineVisible: false, lastValueVisible: false }, paneIdx)
-      const macdSeries = chart.addSeries(
+      macdHistRef.current = chart.addSeries(
+        HistogramSeries,
+        { priceLineVisible: false, lastValueVisible: false },
+        paneIdx,
+      )
+      macdLineRef.current = chart.addSeries(
         LineSeries,
         { color: themeState.series1, lineWidth: 1, priceLineVisible: false },
         paneIdx,
       )
-      const signalSeries = chart.addSeries(
+      macdSignalRef.current = chart.addSeries(
         LineSeries,
         { color: themeState.series3, lineWidth: 1, priceLineVisible: false },
         paneIdx,
       )
-      if (computedIndicators.macd.length > 0) {
-        histSeries.setData(
-          computedIndicators.macd.map(point => ({
-            time: point.timestamp as UTCTimestamp,
-            value: point.histogram,
-            color: point.histogram >= 0 ? themeState.volumeUp : themeState.volumeDown,
-          })),
-        )
-        macdSeries.setData(
-          computedIndicators.macd.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.macd })),
-        )
-        signalSeries.setData(
-          computedIndicators.macd.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.signal })),
-        )
-      }
+    } else {
+      macdHistRef.current = null
+      macdLineRef.current = null
+      macdSignalRef.current = null
     }
 
-    if (indicators.atr) {
-      const atrSeries = chart.addSeries(
-        LineSeries,
-        { color: themeState.series3, lineWidth: 2, priceLineVisible: false },
-        nextPane,
-      )
-      if (computedIndicators.atr.length > 0) {
-        atrSeries.setData(
-          computedIndicators.atr.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
-        )
-      }
-    }
+    atrSeriesRef.current = indicators.atr
+      ? chart.addSeries(LineSeries, { color: themeState.series3, lineWidth: 2, priceLineVisible: false }, nextPane)
+      : null
 
     if (subpaneCount > 0) {
       const panes = chart.panes()
@@ -729,31 +928,6 @@ export default function MarketChart({
     }
 
     if (overlays) {
-      const markers: Array<SeriesMarker<Time>> = []
-      for (const [timestamp, decisions] of alignedDecisions) {
-        for (const trade of decisions.trades) {
-          markers.push({
-            time: timestamp as UTCTimestamp,
-            position: trade.type === 'BUY' ? 'belowBar' : 'aboveBar',
-            shape: trade.type === 'BUY' ? 'arrowUp' : 'arrowDown',
-            color: trade.type === 'BUY' ? themeState.up : themeState.down,
-            text: trade.type === 'BUY' ? c.tradeBuy : c.tradeSell,
-          })
-        }
-        for (const diary of decisions.diaries) {
-          markers.push({
-            time: timestamp as UTCTimestamp,
-            position: 'aboveBar',
-            shape: 'circle',
-            color: themeState.action,
-            text: 'D',
-            id: `diary:${diary.id}`,
-          })
-        }
-      }
-      markers.sort((a, b) => (a.time as number) - (b.time as number))
-      if (markers.length > 0) createSeriesMarkers(mainSeries, markers)
-
       if (overlayLayers.averageCost) {
         const avgCost = parseFinitePrice(overlays.position.averageCost)
         if (avgCost !== null) {
@@ -846,43 +1020,60 @@ export default function MarketChart({
       }
     }
 
-    chart.timeScale().fitContent()
-
     chart.subscribeCrosshairMove(param => {
+      const currentBars = visibleBarsRef.current
       if (typeof param.time === 'number') {
-        const index = barIndexByTime.get(param.time)
+        const index = barIndexByTimeRef.current.get(param.time)
         if (index !== undefined) setActiveIndex(current => (current === index ? current : index))
+        if (activeToolRef.current !== 'none') {
+          const fallbackBar = currentBars[index ?? currentBars.length - 1]
+          const rawPrice =
+            param.point && typeof mainSeries.coordinateToPrice === 'function'
+              ? mainSeries.coordinateToPrice(param.point.y)
+              : null
+          const price =
+            rawPrice !== null && Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : (fallbackBar?.close ?? null)
+          if (price !== null && Number.isFinite(price) && price > 0) {
+            setHoverAnchor({ time: param.time, price })
+          }
+        }
       } else if (!param.point) {
         setActiveIndex(current => (current === null ? current : null))
+        setHoverAnchor(current => (current === null ? current : null))
       }
     })
 
-    if (overlays) {
-      chart.subscribeClick(param => {
-        const currentFallbackIdx = activeIndexRef.current ?? bars.length - 1
-        const clickedBarTime =
-          typeof param.time === 'number'
-            ? param.time
-            : bars.length > 0
-              ? (bars[currentFallbackIdx]?.timestamp ?? null)
-              : null
-        if (clickedBarTime !== null) {
-          setSelectedBarTime(clickedBarTime)
-          const idx = barIndexByTime.get(clickedBarTime)
-          if (idx !== undefined) setActiveIndex(idx)
+    chart.subscribeClick(param => {
+      const currentBars = visibleBarsRef.current
+      if (currentBars.length === 0) return
+      const currentFallbackIdx = Math.min(activeIndexRef.current ?? currentBars.length - 1, currentBars.length - 1)
+      const clickedBarTime =
+        typeof param.time === 'number' ? param.time : (currentBars[currentFallbackIdx]?.timestamp ?? null)
+      const rawPrice =
+        param.point && typeof mainSeries.coordinateToPrice === 'function'
+          ? mainSeries.coordinateToPrice(param.point.y)
+          : null
+      const fallbackIdx = clickedBarTime !== null ? barIndexByTimeRef.current.get(clickedBarTime) : undefined
+      const fallbackPrice =
+        fallbackIdx !== undefined
+          ? currentBars[fallbackIdx]!.close
+          : (currentBars[currentBars.length - 1]?.close ?? null)
+      const price = rawPrice !== null && Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : fallbackPrice
+
+      if (activeToolRef.current !== 'none') {
+        if (clickedBarTime !== null && price !== null && Number.isFinite(price) && price > 0) {
+          placeAnchorRef.current({ time: clickedBarTime, price })
         }
-        const rawPrice =
-          param.point && typeof mainSeries.coordinateToPrice === 'function'
-            ? mainSeries.coordinateToPrice(param.point.y)
-            : null
-        const fallbackPrice =
-          clickedBarTime !== null && barIndexByTime.has(clickedBarTime)
-            ? bars[barIndexByTime.get(clickedBarTime)!]!.close
-            : (bars[bars.length - 1]?.close ?? null)
-        const price = rawPrice !== null && Number.isFinite(rawPrice) && rawPrice > 0 ? rawPrice : fallbackPrice
-        if (price !== null && Number.isFinite(price) && price > 0) setClickedPrice(price)
-      })
-    }
+        return
+      }
+
+      if (!overlaysRef.current) return
+      if (clickedBarTime !== null) {
+        setSelectedBarTime(clickedBarTime)
+        if (fallbackIdx !== undefined) setActiveIndex(fallbackIdx)
+      }
+      if (price !== null && Number.isFinite(price) && price > 0) setClickedPrice(price)
+    })
 
     const resizeObserver = new ResizeObserver(entries => {
       const nextWidth = Math.floor(entries[0]?.contentRect.width ?? container.clientWidth)
@@ -895,62 +1086,273 @@ export default function MarketChart({
 
     return () => {
       resizeObserver.disconnect()
+      markersPluginRef.current = null
+      drawingsPrimitiveRef.current = null
+      volumeSeriesRef.current = null
+      sma20SeriesRef.current = null
+      sma50SeriesRef.current = null
+      ema20SeriesRef.current = null
+      bollUpperRef.current = null
+      bollMiddleRef.current = null
+      bollLowerRef.current = null
+      rsiSeriesRef.current = null
+      macdHistRef.current = null
+      macdLineRef.current = null
+      macdSignalRef.current = null
+      atrSeriesRef.current = null
       chartApiRef.current = null
       mainSeriesRef.current = null
       chart.remove()
     }
+  }, [hasBars, chartStyle, indicators, overlays, overlayLayers, themeState, c])
+
+  // Effect 2: Sync bar series, indicator series, and decision markers in-place
+  // so bar-replay steps never tear down the chart instance or flash the canvas.
+  useClientLayoutEffect(() => {
+    const chart = chartApiRef.current
+    const mainSeries = mainSeriesRef.current
+    if (!chart || !mainSeries || visibleBars.length === 0) return
+
+    if (chartStyle === 'line' || chartStyle === 'area') {
+      mainSeries.setData(visibleBars.map(bar => ({ time: bar.timestamp as UTCTimestamp, value: bar.close })))
+    } else {
+      const source = chartStyle === 'heikin-ashi' ? displayBars : visibleBars
+      mainSeries.setData(
+        source.map(bar => ({
+          time: bar.timestamp as UTCTimestamp,
+          open: bar.open,
+          high: bar.high,
+          low: bar.low,
+          close: bar.close,
+        })),
+      )
+    }
+
+    if (volumeSeriesRef.current) {
+      volumeSeriesRef.current.setData(
+        visibleBars
+          .filter(bar => bar.volume !== null)
+          .map(bar => ({
+            time: bar.timestamp as UTCTimestamp,
+            value: bar.volume as number,
+            color: bar.close >= bar.open ? themeState.volumeUp : themeState.volumeDown,
+          })),
+      )
+    }
+
+    sma20SeriesRef.current?.setData(
+      computedIndicators.sma20.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
+    )
+    sma50SeriesRef.current?.setData(
+      computedIndicators.sma50.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
+    )
+    ema20SeriesRef.current?.setData(
+      computedIndicators.ema20.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
+    )
+
+    if (bollUpperRef.current && bollMiddleRef.current && bollLowerRef.current) {
+      bollUpperRef.current.setData(
+        computedIndicators.boll.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.upper })),
+      )
+      bollMiddleRef.current.setData(
+        computedIndicators.boll.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.middle })),
+      )
+      bollLowerRef.current.setData(
+        computedIndicators.boll.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.lower })),
+      )
+    }
+
+    rsiSeriesRef.current?.setData(
+      computedIndicators.rsi.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
+    )
+
+    if (macdHistRef.current && macdLineRef.current && macdSignalRef.current) {
+      macdHistRef.current.setData(
+        computedIndicators.macd.map(point => ({
+          time: point.timestamp as UTCTimestamp,
+          value: point.histogram,
+          color: point.histogram >= 0 ? themeState.volumeUp : themeState.volumeDown,
+        })),
+      )
+      macdLineRef.current.setData(
+        computedIndicators.macd.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.macd })),
+      )
+      macdSignalRef.current.setData(
+        computedIndicators.macd.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.signal })),
+      )
+    }
+
+    atrSeriesRef.current?.setData(
+      computedIndicators.atr.map(point => ({ time: point.timestamp as UTCTimestamp, value: point.value })),
+    )
+
+    if (markersPluginRef.current) {
+      const markers: Array<SeriesMarker<Time>> = []
+      if (overlays) {
+        for (const [timestamp, decisions] of alignedDecisions) {
+          for (const trade of decisions.trades) {
+            markers.push({
+              time: timestamp as UTCTimestamp,
+              position: trade.type === 'BUY' ? 'belowBar' : 'aboveBar',
+              shape: trade.type === 'BUY' ? 'arrowUp' : 'arrowDown',
+              color: trade.type === 'BUY' ? themeState.up : themeState.down,
+              text: trade.type === 'BUY' ? c.tradeBuy : c.tradeSell,
+            })
+          }
+          for (const diary of decisions.diaries) {
+            markers.push({
+              time: timestamp as UTCTimestamp,
+              position: 'aboveBar',
+              shape: 'circle',
+              color: themeState.action,
+              text: 'D',
+              id: `diary:${diary.id}`,
+            })
+          }
+        }
+        markers.sort((a, b) => (a.time as number) - (b.time as number))
+      }
+      markersPluginRef.current.setMarkers(markers)
+    }
+
+    chart.timeScale().fitContent()
   }, [
-    bars,
-    displayBars,
+    hasBars,
     chartStyle,
     indicators,
-    computedIndicators,
     overlays,
     overlayLayers,
-    alignedDecisions,
     themeState,
-    barIndexByTime,
     c,
+    visibleBars,
+    displayBars,
+    computedIndicators,
+    alignedDecisions,
+    replay.active,
+    bars,
+  ])
+
+  // Effect 3: Sync drawing primitive state & theme without touching chart data.
+  useClientLayoutEffect(() => {
+    drawingsPrimitiveRef.current?.setState({
+      drawings: visibleDrawings,
+      draftAnchor,
+      hoverAnchor,
+      activeTool,
+      theme: themeState,
+      barTimestamps,
+      barIndexByTime,
+      formatPrice: price => formatAmount(locale, price),
+      formatRulerLabel,
+    })
+  }, [
+    hasBars,
+    chartStyle,
+    indicators,
+    overlays,
+    overlayLayers,
+    visibleDrawings,
+    draftAnchor,
+    hoverAnchor,
+    activeTool,
+    themeState,
+    barTimestamps,
+    barIndexByTime,
+    locale,
+    formatRulerLabel,
   ])
 
   useEffect(() => {
     const chart = chartApiRef.current
     const series = mainSeriesRef.current
-    if (!chart || !series || bars.length === 0) return
-    if (activeIndex === null) {
+    if (!chart || !series || visibleBars.length === 0) return
+    const idx = activeIndex !== null && activeIndex >= 0 && activeIndex < visibleBars.length ? activeIndex : null
+    if (idx === null) {
       chart.clearCrosshairPosition()
       return
     }
-    const bar = bars[activeIndex]
+    const bar = visibleBars[idx]
     if (!bar) return
     chart.setCrosshairPosition(bar.close, bar.timestamp as UTCTimestamp, series)
-  }, [activeIndex, bars])
+  }, [activeIndex, visibleBars])
+
+  const clampedActiveIndex =
+    activeIndex !== null && activeIndex >= 0 && activeIndex < visibleBars.length ? activeIndex : null
+
+  function selectDrawingTool(tool: DrawingTool) {
+    setDraftAnchor(null)
+    setHoverAnchor(null)
+    setActiveTool(current => (current === tool ? 'none' : tool))
+  }
+
+  function handleRemoveDrawing(id: string) {
+    persistDrawings(drawingsRef.current.filter(item => item.id !== id))
+  }
+
+  function handleClearDrawings() {
+    setActiveTool('none')
+    setDraftAnchor(null)
+    setHoverAnchor(null)
+    persistDrawings([])
+  }
+
+  function handleToggleReplay() {
+    setActiveTool('none')
+    setDraftAnchor(null)
+    setHoverAnchor(null)
+    setActiveIndex(null)
+    setClickedPrice(null)
+    setSelectedBarTime(null)
+    setReplay(current => (current.active ? exitBarReplay() : startBarReplay(bars.length)))
+  }
 
   function handleStageKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    if (bars.length === 0) return
+    if (visibleBars.length === 0) return
+    const updateKeyboardFocus = (nextIdx: number) => {
+      setActiveIndex(nextIdx)
+      if (activeTool !== 'none') {
+        const targetBar = visibleBars[nextIdx]
+        if (targetBar) setHoverAnchor({ time: targetBar.timestamp, price: targetBar.close })
+      }
+    }
     if (event.key === 'ArrowLeft') {
       event.preventDefault()
-      setActiveIndex(current => (current === null ? bars.length - 1 : Math.max(0, current - 1)))
+      const nextIdx = clampedActiveIndex === null ? visibleBars.length - 1 : Math.max(0, clampedActiveIndex - 1)
+      updateKeyboardFocus(nextIdx)
     } else if (event.key === 'ArrowRight') {
       event.preventDefault()
-      setActiveIndex(current => (current === null ? 0 : Math.min(bars.length - 1, current + 1)))
+      const nextIdx = clampedActiveIndex === null ? 0 : Math.min(visibleBars.length - 1, clampedActiveIndex + 1)
+      updateKeyboardFocus(nextIdx)
     } else if (event.key === 'Home') {
       event.preventDefault()
-      setActiveIndex(0)
+      updateKeyboardFocus(0)
     } else if (event.key === 'End') {
       event.preventDefault()
-      setActiveIndex(bars.length - 1)
+      updateKeyboardFocus(visibleBars.length - 1)
     } else if (event.key === 'Escape') {
+      if (activeTool !== 'none' || draftAnchor !== null) {
+        setActiveTool('none')
+        setDraftAnchor(null)
+        setHoverAnchor(null)
+        return
+      }
       setActiveIndex(null)
       setClickedPrice(null)
       setSelectedBarTime(null)
-    } else if ((event.key === 'Enter' || event.key === ' ') && overlays) {
-      const idx = activeIndex ?? bars.length - 1
-      const bar = bars[idx]
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      const idx = clampedActiveIndex ?? visibleBars.length - 1
+      const bar = visibleBars[idx]
       if (!bar) return
-      event.preventDefault()
-      setSelectedBarTime(bar.timestamp)
-      setClickedPrice(bar.close)
+      if (activeTool !== 'none') {
+        event.preventDefault()
+        placeAnchor({ time: bar.timestamp, price: bar.close })
+        return
+      }
+      if (overlays) {
+        event.preventDefault()
+        setSelectedBarTime(bar.timestamp)
+        setClickedPrice(bar.close)
+      }
     }
   }
 
@@ -964,12 +1366,11 @@ export default function MarketChart({
 
   if (!loading && bars.length === 0) return null
 
-  const displayedBarIndex =
-    activeIndex !== null && activeIndex >= 0 && activeIndex < bars.length ? activeIndex : bars.length - 1
-  const displayedBar = displayBars[displayedBarIndex] ?? bars[displayedBarIndex] ?? null
+  const displayedBarIndex = clampedActiveIndex ?? visibleBars.length - 1
+  const displayedBar = displayBars[displayedBarIndex] ?? visibleBars[displayedBarIndex] ?? null
   const displayedDecisionTime = selectedBarTime ?? displayedBar?.timestamp ?? null
   const currentDecisions = displayedDecisionTime !== null ? alignedDecisions.get(displayedDecisionTime) : undefined
-  const referenceClose = bars[bars.length - 1]?.close ?? null
+  const referenceClose = visibleBars[visibleBars.length - 1]?.close ?? null
   const clickedAlertType =
     clickedPrice !== null && referenceClose !== null && clickedPrice >= referenceClose ? 'PRICE_ABOVE' : 'PRICE_BELOW'
   const clickedPriceRaw = clickedPrice !== null ? formatRawPriceForUrl(clickedPrice) : ''
@@ -982,6 +1383,16 @@ export default function MarketChart({
     displayedBar && indicators.macd
       ? computedIndicators.macd.find(point => point.timestamp === displayedBar.timestamp)
       : undefined
+
+  const replayCurrentBar = visibleBars[visibleBars.length - 1] ?? null
+  const drawingPrompt =
+    activeTool === 'horizontal'
+      ? c.drawPromptHorizontal
+      : activeTool === 'trendline' || activeTool === 'ruler'
+        ? draftAnchor
+          ? c.drawPromptEnd
+          : c.drawPromptStart
+        : null
 
   return (
     <section
@@ -1051,6 +1462,178 @@ export default function MarketChart({
         </div>
       )}
 
+      {bars.length > 0 && (
+        <div className="market-chart-tools" data-testid="market-chart-tools">
+          <div
+            className="market-chart-group"
+            role="group"
+            aria-label={c.drawingToolsLabel}
+            data-testid="market-chart-drawing-tools"
+          >
+            <button
+              type="button"
+              className="market-chart-pill"
+              data-testid="draw-tool-horizontal"
+              aria-pressed={activeTool === 'horizontal'}
+              onClick={() => selectDrawingTool('horizontal')}
+            >
+              {c.drawHorizontal}
+            </button>
+            <button
+              type="button"
+              className="market-chart-pill"
+              data-testid="draw-tool-trendline"
+              aria-pressed={activeTool === 'trendline'}
+              onClick={() => selectDrawingTool('trendline')}
+            >
+              {c.drawTrendline}
+            </button>
+            <button
+              type="button"
+              className="market-chart-pill"
+              data-testid="draw-tool-ruler"
+              aria-pressed={activeTool === 'ruler'}
+              onClick={() => selectDrawingTool('ruler')}
+            >
+              {c.drawRuler}
+            </button>
+            {drawings.length > 0 && (
+              <button
+                type="button"
+                className="quiet-button button-compact"
+                data-testid="draw-clear-all"
+                onClick={handleClearDrawings}
+              >
+                {c.clearDrawings}
+              </button>
+            )}
+          </div>
+          <div className="market-chart-group">
+            <button
+              type="button"
+              className="market-chart-pill"
+              data-testid="market-chart-replay-toggle"
+              aria-pressed={replay.active}
+              disabled={interval !== '1d' || bars.length < MIN_REPLAY_BARS}
+              onClick={handleToggleReplay}
+            >
+              {c.replayToggle}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {drawingPrompt && (
+        <div className="market-chart-drawing-status" role="status" data-testid="market-chart-drawing-status">
+          <span>{drawingPrompt}</span>
+          <button
+            type="button"
+            className="quiet-button button-compact"
+            onClick={() => {
+              setActiveTool('none')
+              setDraftAnchor(null)
+              setHoverAnchor(null)
+            }}
+          >
+            {c.cancelTool}
+          </button>
+        </div>
+      )}
+
+      {replay.active && (
+        <div
+          className="market-chart-replay-bar"
+          role="region"
+          aria-label={c.replayRegionLabel}
+          data-testid="market-chart-replay-bar"
+        >
+          <div className="market-chart-group">
+            <button
+              type="button"
+              className="secondary button-compact"
+              data-testid="replay-step-back"
+              disabled={replay.cursor <= 0}
+              onClick={() => {
+                setActiveIndex(null)
+                setClickedPrice(null)
+                setSelectedBarTime(null)
+                setReplay(current => stepReplayBackward(current))
+              }}
+            >
+              {c.replayStepBack}
+            </button>
+            <button
+              type="button"
+              className="secondary button-compact"
+              data-testid="replay-play-toggle"
+              onClick={() => setReplay(current => toggleReplayPlaying(current, bars.length))}
+            >
+              {replay.playing ? c.replayPause : c.replayPlay}
+            </button>
+            <button
+              type="button"
+              className="secondary button-compact"
+              data-testid="replay-step-forward"
+              disabled={replay.cursor >= bars.length - 1}
+              onClick={() => {
+                setActiveIndex(null)
+                setClickedPrice(null)
+                setSelectedBarTime(null)
+                setReplay(current => stepReplayForward(current, bars.length))
+              }}
+            >
+              {c.replayStepForward}
+            </button>
+          </div>
+          <input
+            type="range"
+            className="market-chart-replay-scrubber"
+            aria-label={c.replayScrubber}
+            data-testid="replay-scrubber"
+            min={0}
+            max={Math.max(0, bars.length - 1)}
+            value={replay.cursor}
+            onChange={event => {
+              setActiveIndex(null)
+              setClickedPrice(null)
+              setSelectedBarTime(null)
+              setReplay(current => seekReplay(current, Number(event.target.value), bars.length))
+            }}
+          />
+          <div className="market-chart-group">
+            <label className="market-chart-style">
+              <span>{c.replaySpeed}</span>
+              <select
+                aria-label={c.replaySpeed}
+                data-testid="replay-speed"
+                value={String(replay.speedMs)}
+                onChange={event =>
+                  setReplay(current => setReplaySpeed(current, Number(event.target.value) as ReplaySpeedMs))
+                }
+              >
+                {REPLAY_SPEEDS.map(option => (
+                  <option key={option.speedMs} value={String(option.speedMs)}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <span className="market-chart-replay-status" data-testid="replay-status">
+              {replayCurrentBar ? formatDay(new Date(replayCurrentBar.timestamp * 1000).toISOString()) : '—'} ·{' '}
+              {formatCount(locale, replay.cursor + 1)} / {formatCount(locale, bars.length)}
+            </span>
+            <button
+              type="button"
+              className="quiet-button button-compact"
+              data-testid="replay-exit"
+              onClick={handleToggleReplay}
+            >
+              {c.replayExit}
+            </button>
+          </div>
+        </div>
+      )}
+
       {stale && (
         <p className="market-chart-notice" role="status">
           {c.staleNotice}
@@ -1104,16 +1687,93 @@ export default function MarketChart({
         )
       )}
 
-      <div
-        ref={stageRef}
-        className="market-chart-stage"
-        data-testid="market-chart-stage"
-        tabIndex={0}
-        aria-label={c.regionLabel}
-        onKeyDown={handleStageKeyDown}
-      >
-        <div ref={chartContainerRef} className="market-chart-canvas" />
-      </div>
+      {hasBars && (
+        <div
+          ref={stageRef}
+          className="market-chart-stage"
+          data-testid="market-chart-stage"
+          tabIndex={0}
+          aria-label={c.regionLabel}
+          onKeyDown={handleStageKeyDown}
+        >
+          <div ref={chartContainerRef} className="market-chart-canvas" />
+        </div>
+      )}
+
+      {visibleDrawings.length > 0 && (
+        <div
+          className="market-chart-drawings-strip"
+          role="region"
+          aria-label={c.drawingsListLabel}
+          data-testid="market-chart-drawings-list"
+        >
+          <strong>{c.drawingsListLabel}</strong>
+          <ul>
+            {visibleDrawings.map(drawing => {
+              if (drawing.kind === 'horizontal') {
+                return (
+                  <li key={drawing.id} data-testid="market-chart-drawing-item">
+                    <span>
+                      <span>{c.drawHorizontal}</span>{' '}
+                      <span className="market-chart-drawing-figure">{formatAmount(locale, drawing.price)}</span>
+                    </span>
+                    <button
+                      type="button"
+                      className="quiet-button button-compact market-chart-drawings-remove"
+                      aria-label={`${c.removeDrawing} ${c.drawHorizontal} ${formatAmount(locale, drawing.price)}`}
+                      onClick={() => handleRemoveDrawing(drawing.id)}
+                    >
+                      {c.removeDrawing}
+                    </button>
+                  </li>
+                )
+              }
+              if (drawing.kind === 'trendline') {
+                const startDay = formatDay(new Date(drawing.start.time * 1000).toISOString())
+                const endDay = formatDay(new Date(drawing.end.time * 1000).toISOString())
+                return (
+                  <li key={drawing.id} data-testid="market-chart-drawing-item">
+                    <span>
+                      <span>{c.drawTrendline}</span>{' '}
+                      <span className="market-chart-drawing-figure">
+                        {startDay} {formatAmount(locale, drawing.start.price)} → {endDay}{' '}
+                        {formatAmount(locale, drawing.end.price)}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="quiet-button button-compact market-chart-drawings-remove"
+                      aria-label={`${c.removeDrawing} ${c.drawTrendline} ${startDay}`}
+                      onClick={() => handleRemoveDrawing(drawing.id)}
+                    >
+                      {c.removeDrawing}
+                    </button>
+                  </li>
+                )
+              }
+              const metrics = computeRulerMetrics(drawing.start, drawing.end, barIndexByTime)
+              return (
+                <li key={drawing.id} data-testid="market-chart-drawing-item">
+                  <span>
+                    <span>{c.drawRuler}</span>{' '}
+                    <span className={`market-chart-drawing-figure ${marketClass(metrics.priceDelta)}`}>
+                      {formatRulerLabel(metrics)}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    className="quiet-button button-compact market-chart-drawings-remove"
+                    aria-label={`${c.removeDrawing} ${c.drawRuler}`}
+                    onClick={() => handleRemoveDrawing(drawing.id)}
+                  >
+                    {c.removeDrawing}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
 
       {overlays && clickedPrice !== null && (
         <div className="market-chart-action-bar" data-testid="market-chart-price-action" role="status">

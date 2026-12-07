@@ -4,6 +4,8 @@ import { createWebSession } from '@diary/api-client'
 import { clearPrivateServiceWorkerCache } from './pwa-client'
 import { RECENT_VISITS_STORAGE_KEY } from './recent-visits'
 import { safeAuthReturnPath } from './return-paths'
+
+export const CHART_DRAWINGS_STORAGE_PREFIX = 'diary-chart-drawings:'
 // Return-destination rules live in their own module; re-exported so existing
 // callers keep importing them from the session surface.
 export { safeAuthReturnPath, safeReturnPath } from './return-paths'
@@ -120,7 +122,8 @@ export function clearPrivateSession(broadcast = false, clearDrafts = false) {
             key.startsWith('trade-plan-draft:') ||
             key.startsWith('diary-capture-return:') ||
             key.startsWith('diary-recent-tags:') ||
-            key.startsWith('diary-quick-snippets:'))
+            key.startsWith('diary-quick-snippets:') ||
+            key.startsWith(CHART_DRAWINGS_STORAGE_PREFIX))
         )
           localStorage.removeItem(key)
       }
