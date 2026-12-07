@@ -56,6 +56,11 @@
   font-size: 1.15rem;
 }
 
+.safe-markdown h2[id],
+.safe-markdown h3[id] {
+  scroll-margin-top: var(--space-10);
+}
+
 .safe-markdown h4 {
   margin-top: 1.6em;
   font-size: 1rem;

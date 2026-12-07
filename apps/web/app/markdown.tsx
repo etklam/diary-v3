@@ -1,6 +1,7 @@
 import { useUi } from './ui'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { createSlugger } from './markdown-toc'
 import './markdown.css'
 
 /** Per the Figure Rule, a table cell holding nothing but a figure — amount,
@@ -8,19 +9,46 @@ import './markdown.css'
  *  aligns down the page. A cell carrying prose stays in the sans face. */
 const FIGURE_CELL = /^[+\-−]?[$€£¥]?\d[\d,. :/-]*%?$/
 
-type HastNode = { value?: string; children?: HastNode[] }
+type HastNode = {
+  type?: string
+  tagName?: string
+  properties?: Record<string, unknown>
+  value?: string
+  children?: HastNode[]
+}
 const nodeText = (node?: HastNode): string => node?.value ?? (node?.children ?? []).map(nodeText).join('')
 const figureClass = (node?: HastNode) => (FIGURE_CELL.test(nodeText(node).trim()) ? 'num' : undefined)
+
+function applyHeadingAnchors(node: HastNode, slugHeading: (text: string) => string) {
+  if (node.type === 'element' && (node.tagName === 'h2' || node.tagName === 'h3')) {
+    const id = slugHeading(nodeText(node))
+    if (id) {
+      node.properties = { ...node.properties, id }
+    }
+  }
+  for (const child of node.children ?? []) {
+    applyHeadingAnchors(child, slugHeading)
+  }
+}
+
+/** Runs once per parse in document order so StrictMode double-renders cannot drift heading IDs. */
+function rehypeHeadingAnchors() {
+  return (tree: HastNode) => {
+    applyHeadingAnchors(tree, createSlugger())
+  }
+}
 
 /** Raw HTML is deliberately not enabled. ReactMarkdown keeps its safe URL transform. */
 export function Markdown({
   children,
   allowImages = true,
   imageFallback,
+  headingAnchors = false,
 }: {
   children: string
   allowImages?: boolean
   imageFallback?: string
+  headingAnchors?: boolean
 }) {
   const { locale } = useUi()
   const blockedImage =
@@ -34,6 +62,7 @@ export function Markdown({
     <div className="safe-markdown">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        rehypePlugins={headingAnchors ? [rehypeHeadingAnchors] : undefined}
         skipHtml
         components={{
           a: props =>

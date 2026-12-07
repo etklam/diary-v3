@@ -7,8 +7,9 @@ import {
   type PositionSizingRounding,
   type PositionSizingStrategyId,
 } from '@diary/domain/position-sizing'
-import { api, useUi } from '../ui'
+import { ActionButton, api, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
+import { formatCount, formatNeutralValue } from '../market-display'
 import { signInPath, useSessionState } from '../session'
 import { positionSizingCopy } from '../position-sizing-copy'
 import { ToolShell, toolByHref } from '../tool-shell'
@@ -105,8 +106,8 @@ export default function PositionSizing() {
     }
   }, [capital, invalidInput, price, reserve, roundingMode, selected.ratios])
   const summary = output?.summary ?? null
-  const money = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)
-  const shares = (value: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(value)
+  const money = (value: number) => formatNeutralValue(locale, value, 2)
+  const shares = (value: number) => formatCount(locale, value)
   const markdown =
     summary && output
       ? buildMarkdown(copy, values, selected.id, selected.ratios, roundingMode, output, money, shares)
@@ -348,24 +349,24 @@ export default function PositionSizing() {
                 <button type="button" data-testid="position-sizing-copy" onClick={() => void copyMarkdown()}>
                   {copyState === 'copied' ? copy.copied : copy.copy}
                 </button>
-                <button
+                <ActionButton
                   type="button"
                   className="secondary"
-                  disabled={pending}
+                  pending={pending}
                   data-testid="position-sizing-save-new"
                   onClick={() => void saveDiary(false)}
                 >
                   {copy.saveNew}
-                </button>
-                <button
+                </ActionButton>
+                <ActionButton
                   type="button"
                   className="secondary"
-                  disabled={pending}
+                  pending={pending}
                   data-testid="position-sizing-append"
                   onClick={() => void saveDiary(true)}
                 >
                   {copy.appendToday}
-                </button>
+                </ActionButton>
                 <button
                   type="button"
                   className="secondary"

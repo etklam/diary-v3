@@ -12,7 +12,7 @@ import {
 import { reviewGroupsResponseSchema, type ReviewGroups } from '@diary/contracts/review-queue'
 import { tradePlanListResponseSchema } from '@diary/contracts/trade-plan'
 import { stockWatchlistResponseSchema } from '@diary/contracts/watchlist'
-import { ActionButton, api, useUi } from './ui'
+import { ActionButton, api, LoadingBlock, useUi } from './ui'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
 import { useSessionState } from './session'
 import type { ShellOutletContext } from './root'
@@ -111,12 +111,7 @@ function FailureSection({
   errorId: string
   label: string
 }) {
-  if (state.loading)
-    return (
-      <p className="overview-status" role="status">
-        {copy.hintLoading}
-      </p>
-    )
+  if (state.loading) return <LoadingBlock label={copy.hintLoading} lines={2} />
   if (state.error)
     return (
       <div className="overview-error" id={errorId}>

@@ -8,7 +8,7 @@ import {
   getUsEquityCalendarYear,
   isUsEquityCalendarYearSupported,
 } from '@diary/domain/us-equity-calendar'
-import { api, useUi } from '../ui'
+import { api, LoadingBlock, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
 import { calendarCopy } from '../calendar-copy'
@@ -351,7 +351,7 @@ export default function Calendar() {
           <Link to={signInPath('/calendar')}>{t('login')}</Link>
         </>
       ) : !hasLoadedMonth && pending ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="list" lines={4} />
       ) : (
         preferences &&
         days.length > 0 && (

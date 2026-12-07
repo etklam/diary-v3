@@ -9,7 +9,7 @@ import {
   stockWatchlistResponseSchema,
   type StockWatchlistItem,
 } from '@diary/contracts/watchlist'
-import { ActionButton, api, useUi } from '../ui'
+import { ActionButton, api, LoadingBlock, useUi } from '../ui'
 import { CaptureEntry } from '../capture-entry'
 import { Icon } from '../icons'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
@@ -737,7 +737,7 @@ export default function Watchlist() {
           {writeError.code?.startsWith('AUTH_') && <Link to={signInPath('/stocks/watchlist')}>{t('login')}</Link>}
         </>
       )}
-      {!sessionItems && loading && <p role="status">{t('loading')}</p>}
+      {!sessionItems && loading && <LoadingBlock label={t('loading')} variant="list" lines={4} />}
       {!sessionItems && !loading && refreshError && (
         <>
           <FailureNotice failure={refreshError} />

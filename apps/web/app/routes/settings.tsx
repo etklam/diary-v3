@@ -1,11 +1,40 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, useOutletContext } from 'react-router'
-import { ActionButton, api, useUi } from '../ui'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useBlocker, useOutletContext } from 'react-router'
+import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { AccountDataTools } from '../account-data-tools'
+import { onFormSubmitShortcut } from '../authoring-controls'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
+import { defineCopy } from '../locale-copy'
 import { signInPath, useSessionState } from '../session'
 import type { ShellOutletContext } from '../root'
 import './settings.css'
+
+const unsavedCopy = defineCopy(
+  {
+    discard: '你有尚未儲存的偏好設定變更，確定要捨棄並離開嗎？',
+  },
+  {
+    'zh-CN': {
+      discard: '你有尚未保存的偏好设置更改，确定要放弃并离开吗？',
+    },
+    en: {
+      discard: 'You have unsaved preference changes. Discard them?',
+    },
+  },
+)
+
+function sameSettingsForm(a: FormValues, b: FormValues): boolean {
+  return (
+    a.name === b.name &&
+    a.locale === b.locale &&
+    a.defaultWorkspacePage === b.defaultWorkspacePage &&
+    a.timezone === b.timezone &&
+    a.expectedMonthlyTrades === b.expectedMonthlyTrades &&
+    a.expectedProfit === b.expectedProfit &&
+    a.expectedAvgHolding === b.expectedAvgHolding &&
+    a.excludeHolidaysInStats === b.excludeHolidaysInStats
+  )
+}
 
 const copy = {
   'zh-TW': {
@@ -112,6 +141,7 @@ export default function Settings() {
   const { locale, t, applyLocale, theme, setTheme, marketColor, setMarketColor } = useUi()
   const { refreshViewer } = useOutletContext<ShellOutletContext>()
   const text = copy[locale]
+  const confirm = useConfirm()
   const session = useSessionState()
   const [isAdmin, setIsAdmin] = useState(false)
   useEffect(() => {
@@ -125,11 +155,32 @@ export default function Settings() {
     return () => controller.abort()
   }, [])
   const [form, setForm] = useState<FormValues | null>(null)
+  const [baseline, setBaseline] = useState<FormValues | null>(null)
   const [auth, setAuth] = useState<'loading' | 'ready' | 'unauthorized' | 'error'>('loading')
   const [failure, setFailure] = useState<Failure | null>(null)
   const [pending, setPending] = useState(false)
   const [saved, setSaved] = useState(false)
   const settingsLoad = useRef<AbortController | null>(null)
+  const dirty = useMemo(() => Boolean(form && baseline && !sameSettingsForm(form, baseline)), [form, baseline])
+  const blocker = useBlocker(() => dirty && session.authenticated !== false && auth === 'ready')
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    void confirm({ title: unsavedCopy[locale].discard, confirm: t('discard') }).then(ok => {
+      if (ok) blocker.proceed()
+      else blocker.reset()
+    })
+  }, [blocker, confirm, locale, t])
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (dirty) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [dirty])
   async function load() {
     settingsLoad.current?.abort()
     const controller = new AbortController()
@@ -140,11 +191,13 @@ export default function Settings() {
       if (controller.signal.aborted) return
       if (result.response.ok && result.data) {
         const settings = result.data.settings
-        setForm({
+        const initialValues: FormValues = {
           ...settings,
           name: settings.name ?? '',
           expectedMonthlyTrades: String(settings.expectedMonthlyTrades),
-        })
+        }
+        setForm(initialValues)
+        setBaseline(initialValues)
         setAuth('ready')
       } else setAuth(result.response.status === 401 ? 'unauthorized' : 'error')
     } catch {
@@ -173,11 +226,13 @@ export default function Settings() {
       })
       if (result.response.ok && result.data) {
         const settings = result.data.settings
-        setForm({
+        const nextValues: FormValues = {
           ...settings,
           name: settings.name ?? '',
           expectedMonthlyTrades: String(settings.expectedMonthlyTrades),
-        })
+        }
+        setForm(nextValues)
+        setBaseline(nextValues)
         applyLocale(settings.locale)
         // The shell holds the account timezone now and only re-reads it at
         // session boundaries, so a save here has to tell it (ticket 136).
@@ -202,7 +257,7 @@ export default function Settings() {
           </Link>
         </>
       ) : auth === 'loading' ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="reading" lines={5} />
       ) : auth === 'error' ? (
         <>
           <p role="alert">{t('connection')}</p>
@@ -210,7 +265,7 @@ export default function Settings() {
         </>
       ) : (
         form && (
-          <form onSubmit={save} aria-busy={pending}>
+          <form onSubmit={save} onKeyDown={event => onFormSubmitShortcut(event, pending)} aria-busy={pending}>
             <fieldset disabled={pending}>
               <legend>{text.profile}</legend>
               <label>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { TRADE_PLAN_STATUSES, tradePlanListQuerySchema, tradePlanListResponseSchema } from '@diary/contracts/trade-plan'
 import type { z } from 'zod'
-import { api, useUi } from '../ui'
+import { api, LoadingBlock, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
 import { defineCopy } from '../locale-copy'
@@ -216,7 +216,7 @@ export default function TradePlans() {
           </button>
         </>
       ) : !visibleData ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="list" lines={4} />
       ) : (
         <div aria-busy={loading || undefined}>
           {loading && (

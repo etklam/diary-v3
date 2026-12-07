@@ -1,16 +1,31 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useBlocker } from 'react-router'
 import { alertCreateRequestSchema, alertListResponseSchema, type AlertResponse } from '@diary/contracts/alerts'
 import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contracts/diary-summary'
-import { ActionButton, api, useConfirm, useUi } from '../ui'
+import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
-import { signInPath } from '../session'
+import { defineCopy } from '../locale-copy'
+import { signInPath, useSessionState } from '../session'
 import { reminderCopy, type ReminderDraft } from '../alert-fields'
 import { DiaryPicker, type PickerDiary } from '../diary-picker'
 import { changeInstantLocalValue, localTradeChoices, localTradeValue, resolveLocalTradeInstant } from '../trade-time'
 import '../trade-plan.css'
 import '../alerts.css'
 import { deviceTimeZone, formatInstantIn } from '../market-display'
+
+const alertDraftCopy = defineCopy(
+  {
+    discard: '你有尚未送出的提醒草稿，確定要捨棄並離開嗎？',
+  },
+  {
+    'zh-CN': {
+      discard: '你有尚未提交的提醒草稿，确定要放弃并离开吗？',
+    },
+    en: {
+      discard: 'You have an unsaved reminder draft. Discard it?',
+    },
+  },
+)
 const copy = {
   en: {
     title: 'Diary reminders',
@@ -106,6 +121,7 @@ const copy = {
 export default function Alerts() {
   const { locale, t } = useUi(),
     confirm = useConfirm(),
+    session = useSessionState(),
     c = copy[locale],
     rc = reminderCopy[locale]
   const [rows, setRows] = useState<AlertResponse[] | null>(null),
@@ -132,6 +148,28 @@ export default function Alerts() {
     instant: '',
     mode: '',
   })
+  const [draftTouched, setDraftTouched] = useState(false)
+  const draftDirty =
+    draftTouched && Boolean(draft.diaryId || draft.message.trim() || draft.time || draft.instant || draft.mode)
+  const blocker = useBlocker(() => draftDirty && session.authenticated !== false)
+  useEffect(() => {
+    if (blocker.state !== 'blocked') return
+    void confirm({ title: alertDraftCopy[locale].discard, confirm: t('discard') }).then(ok => {
+      if (ok) blocker.proceed()
+      else blocker.reset()
+    })
+  }, [blocker, confirm, locale, t])
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (draftDirty) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', onBeforeUnload)
+    return () => window.removeEventListener('beforeunload', onBeforeUnload)
+  }, [draftDirty])
   const translate = useRef(t)
   translate.current = t
   const mutation = useRef<AbortController | null>(null),
@@ -255,6 +293,7 @@ export default function Alerts() {
     target.setDate(target.getDate() + daysAhead)
     target.setHours(hour, 0, 0, 0)
     const next = localTradeValue(target)
+    setDraftTouched(true)
     setDraft(current => ({ ...current, time: next, instant: '' }))
   }
   async function create(event: FormEvent) {
@@ -290,6 +329,7 @@ export default function Alerts() {
         setWriteError({ message: c.noOccurrence, fields: [] })
         return
       }
+      setDraftTouched(false)
       setDraft(current => ({ ...current, message: '', time: '', instant: '', mode: '' }))
       window.dispatchEvent(new Event('diary-reminders-changed'))
       setCreated(true)
@@ -330,7 +370,7 @@ export default function Alerts() {
                 </button>
               </>
             ) : !diaries ? (
-              <p role="status">{t('loading')}</p>
+              <LoadingBlock label={t('loading')} variant="list" lines={3} />
             ) : !diaries.length ? (
               <div className="empty-state">
                 <p>{c.noDiaries}</p>
@@ -350,6 +390,7 @@ export default function Alerts() {
                         triggerRef={diaryTrigger}
                         onChange={diary => {
                           setSelectedDiary(diary)
+                          setDraftTouched(true)
                           setDraft(current => ({ ...current, diaryId: diary?.id ?? '' }))
                         }}
                       />
@@ -366,6 +407,7 @@ export default function Alerts() {
                             { value: draft.time, instant: draft.instant },
                             event.target.value,
                           )
+                          setDraftTouched(true)
                           setDraft(current => ({ ...current, time: edit.value, instant: edit.instant }))
                         }}
                       />
@@ -400,7 +442,10 @@ export default function Alerts() {
                           aria-label="UTC"
                           required
                           value={draft.instant}
-                          onChange={event => setDraft(current => ({ ...current, instant: event.target.value }))}
+                          onChange={event => {
+                            setDraftTouched(true)
+                            setDraft(current => ({ ...current, instant: event.target.value }))
+                          }}
                         >
                           <option value="">—</option>
                           {choices.map(instant => (
@@ -414,9 +459,10 @@ export default function Alerts() {
                       <select
                         aria-label={rc.mode}
                         value={draft.mode}
-                        onChange={event =>
+                        onChange={event => {
+                          setDraftTouched(true)
                           setDraft(current => ({ ...current, mode: event.target.value as ReminderDraft['mode'] }))
-                        }
+                        }}
                       >
                         <option value="">{rc.once}</option>
                         <option value="WEEK">{rc.week}</option>
@@ -431,7 +477,10 @@ export default function Alerts() {
                         required
                         maxLength={500}
                         value={draft.message}
-                        onChange={event => setDraft(current => ({ ...current, message: event.target.value }))}
+                        onChange={event => {
+                          setDraftTouched(true)
+                          setDraft(current => ({ ...current, message: event.target.value }))
+                        }}
                       />
                     </label>
                   </div>
@@ -460,7 +509,7 @@ export default function Alerts() {
               </h2>
             </div>
             {!rows ? (
-              <p role="status">{t('loading')}</p>
+              <LoadingBlock label={t('loading')} variant="list" lines={4} />
             ) : !rows.length ? (
               <div className="empty-state">
                 <p>{c.empty}</p>

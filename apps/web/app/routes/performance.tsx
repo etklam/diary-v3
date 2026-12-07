@@ -5,7 +5,7 @@ import {
   performanceResponseSchema,
   type PerformanceResponse,
 } from '@diary/contracts/performance'
-import { api, Disclosure, DisclosureSummary, useUi } from '../ui'
+import { api, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
 import { performanceCopy } from '../performance-copy'
@@ -204,7 +204,7 @@ export default function Performance() {
           </button>
         </>
       ) : !data ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="metrics" lines={4} />
       ) : !data.summary.totalClosedTrades ? (
         <div aria-busy={loading || undefined}>
           {loading && (

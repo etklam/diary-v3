@@ -22,13 +22,41 @@ const allowed = new Map([
   ['routes/sec-filing-detail.tsx', 'file sizes in KB/MB'],
   // SVG geometry, not a displayed figure.
   ['routes/market-rotation.tsx', 'SVG path coordinates'],
-  // Builds a request payload for the API, not display text.
-  ['routes/position-sizing.tsx', 'form value sent to the API'],
   // Years to financial independence is neither money nor a percentage.
   ['routes/fire.tsx', 'years to freedom at one decimal'],
   // Result counts inside translated sentences.
   ['guru-intelligence-copy.ts', 'counts inside translated copy'],
 ])
+
+/**
+ * A whole-file exemption also hides `Intl.NumberFormat` and `toLocaleString`,
+ * so a file whose only legitimate call is payload serialization lists the exact
+ * formatter it may keep. Position sizing sends `maxPositionSize` to the API as a
+ * two-decimal string; its displayed figures now flow through market-display.ts.
+ */
+const narrowed = new Map<string, { reason: string; permitted: readonly RegExp[] }>([
+  [
+    'routes/position-sizing.tsx',
+    {
+      reason: 'toFixed(2) serializes the maxPositionSize form value sent to the API',
+      permitted: [/\.toFixed\(/u],
+    },
+  ],
+])
+
+const FORMATTERS = [
+  [/Intl\.NumberFormat/u, 'Intl.NumberFormat'],
+  [/\.toFixed\(/u, 'toFixed'],
+  [/\.toLocaleString\(/u, 'toLocaleString'],
+] as const
+
+function offenses(name: string, source: string): string[] {
+  const exemption = narrowed.get(name)
+  return FORMATTERS.filter(([pattern]) => {
+    const permitted = exemption?.permitted.some(rule => rule.source === pattern.source) ?? false
+    return !permitted && pattern.test(source)
+  }).map(([, label]) => `${name}: ${label}`)
+}
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(entry => {
@@ -45,11 +73,19 @@ describe('figure formatting boundary', () => {
       const name = relative(appRoot, path)
       if (name === boundary || allowed.has(name)) continue
       const source = readFileSync(path, 'utf8')
-      if (/Intl\.NumberFormat/u.test(source)) offenders.push(`${name}: Intl.NumberFormat`)
-      if (/\.toFixed\(/u.test(source)) offenders.push(`${name}: toFixed`)
-      if (/\.toLocaleString\(/u.test(source)) offenders.push(`${name}: toLocaleString`)
+      offenders.push(...offenses(name, source))
     }
     expect(offenders).toEqual([])
+  })
+
+  it('keeps the position-sizing exemption to payload serialization only', () => {
+    expect(offenses('routes/position-sizing.tsx', 'const payload = total.toFixed(2)')).toEqual([])
+    expect(offenses('routes/position-sizing.tsx', 'new Intl.NumberFormat(locale).format(value)')).toEqual([
+      'routes/position-sizing.tsx: Intl.NumberFormat',
+    ])
+    expect(offenses('routes/position-sizing.tsx', "value.toLocaleString('en')")).toEqual([
+      'routes/position-sizing.tsx: toLocaleString',
+    ])
   })
 
   it('names a reason for every surface exempted from the boundary', () => {
@@ -57,7 +93,15 @@ describe('figure formatting boundary', () => {
       expect(reason.length, name).toBeGreaterThan(0)
       // An exemption that no longer formats anything should be deleted, not kept.
       const source = readFileSync(join(appRoot, name), 'utf8')
-      expect(/Intl\.NumberFormat|\.toFixed\(|\.toLocaleString\(/u.test(source), name).toBe(true)
+      expect(
+        FORMATTERS.some(([pattern]) => pattern.test(source)),
+        name,
+      ).toBe(true)
+    }
+    for (const [name, exemption] of narrowed) {
+      expect(exemption.reason.length, name).toBeGreaterThan(0)
+      const source = readFileSync(join(appRoot, name), 'utf8')
+      for (const rule of exemption.permitted) expect(rule.test(source), `${name}: ${rule.source}`).toBe(true)
     }
   })
 })

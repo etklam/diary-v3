@@ -308,6 +308,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     }
   }, [])
   useEffect(() => {
+    if (!ready) return
     // Article routes own the document language: an English article must not be
     // announced as the UI locale. They mark the document while mounted.
     if (!document.documentElement.dataset.articleLang) document.documentElement.lang = locale
@@ -317,7 +318,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       /* Optional preference storage. */
     }
     persistLocaleCookie(locale)
-  }, [locale])
+  }, [locale, ready])
   useEffect(() => {
     if (!ready) return
     document.documentElement.dataset.theme = theme
@@ -427,15 +428,46 @@ export function useUi() {
   if (!context) throw new Error('UiProvider missing')
   return context
 }
-/** Skeleton placeholder for list/table loading states; keeps layout roughly stable and exposes the text status to assistive tech. */
-export function LoadingBlock({ label, lines = 4 }: { label: string; lines?: number }) {
+/** Skeleton placeholder for list/reading/metrics loading states; keeps layout roughly stable and exposes the text status to assistive tech. */
+export function LoadingBlock({
+  label,
+  lines = 4,
+  variant = 'list',
+}: {
+  label: string
+  lines?: number
+  variant?: 'list' | 'reading' | 'metrics'
+}) {
   return (
-    <div role="status">
-      <div className="skeleton-list" aria-hidden="true">
-        {Array.from({ length: lines }, (_, index) => (
-          <div key={index} className="skeleton skeleton-line" />
-        ))}
-      </div>
+    <div role="status" data-skeleton={variant}>
+      {variant === 'reading' ? (
+        <div className="skeleton-reading" aria-hidden="true">
+          <div className="skeleton skeleton-heading" />
+          <div className="skeleton skeleton-meta" />
+          {Array.from({ length: lines }, (_, index) => (
+            <div key={index} className="skeleton skeleton-line" />
+          ))}
+        </div>
+      ) : variant === 'metrics' ? (
+        <div className="skeleton-metrics-wrap" aria-hidden="true">
+          <div className="skeleton-metrics">
+            {Array.from({ length: 3 }, (_, index) => (
+              <div key={index} className="skeleton skeleton-metric" />
+            ))}
+          </div>
+          <div className="skeleton-list">
+            {Array.from({ length: Math.min(lines, 3) }, (_, index) => (
+              <div key={index} className="skeleton skeleton-line" />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="skeleton-list" aria-hidden="true">
+          {Array.from({ length: lines }, (_, index) => (
+            <div key={index} className="skeleton skeleton-line" />
+          ))}
+        </div>
+      )}
       <span className="sr-only">{label}</span>
     </div>
   )

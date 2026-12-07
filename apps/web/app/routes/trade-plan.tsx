@@ -18,7 +18,7 @@ import {
   type TradePlanExecutionComparison,
 } from '@diary/contracts/trade-plan-execution'
 import type { z } from 'zod'
-import { ActionButton, api, Disclosure, DisclosureSummary, useConfirm, useUi } from '../ui'
+import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { csrfToken, getSessionRevision, sessionFetch, signInPath, useSessionState } from '../session'
 import { onFormSubmitShortcut } from '../authoring-controls'
@@ -1275,7 +1275,7 @@ export default function TradePlan() {
         </button>
       </section>
     )
-  if (loading || !routeReady) return <p role="status">{t('loading' as never)}</p>
+  if (loading || !routeReady) return <LoadingBlock label={t('loading' as never)} variant="reading" lines={5} />
   if (id && !plan)
     return (
       <>

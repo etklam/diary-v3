@@ -732,6 +732,147 @@ kbd {
   max-width: 72ch;
 }
 
+.skeleton-reading {
+  max-width: 72ch;
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.skeleton-heading {
+  height: 1.75rem;
+  width: 55%;
+}
+
+.skeleton-meta {
+  height: 1rem;
+  width: 32%;
+  margin-bottom: var(--space-2);
+}
+
+.skeleton-metrics-wrap {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-4) 0;
+}
+
+.skeleton-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.skeleton-metric {
+  height: 4.5rem;
+}
+
+@media (max-width: 767px) {
+  .skeleton-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.copy-markdown-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.copy-markdown-bar:has(.copy-markdown-fallback) {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.copy-markdown-fallback {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin-top: var(--space-3);
+}
+
+.copy-markdown-fallback label {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+.copy-markdown-fallback textarea {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.reading-time {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-toc {
+  margin: var(--space-4) 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--muted-surface);
+}
+
+.reading-toc h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.reading-toc-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.reading-toc-list li.is-sub {
+  margin-inline-start: var(--space-4);
+  font-size: var(--text-xs);
+}
+
+.reading-toc-list a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.reading-toc-list a:hover,
+.reading-toc-list a:focus-visible {
+  color: var(--action);
+  text-decoration: underline;
+}
+
+.reading-toc-mobile {
+  margin: var(--space-4) 0;
+}
+
+@media (min-width: 1100px) {
+  .reading-toc-mobile {
+    display: none;
+  }
+}
+
+@media (max-width: 1099px) {
+  .reading-toc {
+    display: none;
+  }
+}
+
 /* ---------------------------------------------------------------------------
    In flight
    One vocabulary for work that has started and not finished: a rule that
@@ -2473,5 +2614,106 @@ dialog::backdrop {
     width: 100%;
     animation: none !important;
     transform: none;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Print Ledger
+   Strip workspace chrome, navigation bars, and action toolbars so diaries,
+   articles, trade plans, and AI reports print cleanly like an ink-on-paper
+   financial ledger.
+   --------------------------------------------------------------------------- */
+
+@media print {
+  :root,
+  :root[data-theme='dark'] {
+    --canvas: #ffffff;
+    --surface: #ffffff;
+    --surface-sunken: #ffffff;
+    --surface-raised: #ffffff;
+    --muted-surface: #ffffff;
+    --text: #111111;
+    --muted: #444444;
+    --border: #cccccc;
+    --rule: #cccccc;
+    color-scheme: light;
+  }
+
+  body {
+    background: #ffffff;
+    color: #111111;
+  }
+
+  .sidebar,
+  .public-header,
+  .public-footer,
+  .mobile-diary-nav,
+  .mobile-menu-bar,
+  .palette-dialog,
+  .shortcuts-dialog,
+  .quick-dialog,
+  .foreground-reminders,
+  .route-progress,
+  .skip,
+  .diary-reading-title-actions,
+  .diary-actions,
+  .diary-adjacent-nav,
+  .article-reading-actions,
+  .article-language-control,
+  .market-capture,
+  .company-sections,
+  .market-lookup,
+  .market-chart-controls,
+  .market-chart-overlays,
+  .market-chart-action-bar,
+  .reading-toc,
+  .reading-toc-mobile,
+  .plan-actions,
+  .plan-filters,
+  .diary-filters,
+  .diary-library-view-toolbar,
+  .ai-report-actions,
+  .copy-markdown-bar,
+  .copy-markdown-fallback {
+    display: none !important;
+  }
+
+  .app-shell,
+  .public-shell {
+    display: block !important;
+    padding: 0 !important;
+  }
+
+  #main,
+  .diary-record,
+  .plan-page,
+  .ai-report {
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  .safe-markdown {
+    max-width: 72ch;
+  }
+
+  .table-scroll,
+  .markdown-table,
+  .market-table,
+  .position-sizing-table-wrap,
+  .holdings-table {
+    overflow: visible !important;
+    contain: none !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tr,
+  pre,
+  blockquote {
+    break-inside: avoid;
   }
 }

@@ -102,6 +102,9 @@ export async function selectTheme(page: Page, value: string) {
 
 export async function signOut(page: Page) {
   const desktopControl = page.getByTestId('sign-out')
+  // Wait for the authenticated private shell to mount before branching between
+  // desktop and mobile controls right after a login redirect.
+  await expect(desktopControl).toBeAttached()
   if (await desktopControl.isVisible()) {
     await desktopControl.click()
     return

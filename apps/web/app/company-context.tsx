@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { companyHubResponseSchema, type CompanyHubResponse } from '@diary/contracts/company-hub'
-import { api, useUi } from './ui'
+import { api, LoadingBlock, useUi } from './ui'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
 import { thesisCopy } from './thesis-copy'
 import { formatAmount, formatInstantUtc, formatPercent, formatQuantity } from './market-display'
@@ -123,7 +123,7 @@ export function CompanyContext({
           <button onClick={() => retry(value => value + 1)}>{t('retry')}</button>
         </>
       ) : !data ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="metrics" lines={3} />
       ) : (
         <>
           <section aria-label={c.position}>

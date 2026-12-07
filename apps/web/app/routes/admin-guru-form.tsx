@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { adminGuruCreateRequestSchema, type AdminGuru } from '@diary/contracts/admin-gurus'
 import { FailureNotice, invalidField, type Failure } from '../api-error'
-import { useUi } from '../ui'
+import { ActionButton, useUi } from '../ui'
 import { guruAdminCopy } from './admin-gurus-copy'
 
 type GuruFormValue = {
@@ -292,9 +292,9 @@ export function AdminGuruForm({
           <p className="field-hint">{c.cikHint}</p>
         </section>
         <div className="admin-guru-form-actions">
-          <button type="submit" disabled={saving}>
-            {saving ? c.saving : submitLabel}
-          </button>
+          <ActionButton type="submit" pending={saving}>
+            {submitLabel}
+          </ActionButton>
           <button type="button" className="secondary" disabled={saving} onClick={onCancel}>
             {cancelLabel}
           </button>

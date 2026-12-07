@@ -10,7 +10,7 @@ import {
   structuredReviewInputSchema,
 } from '@diary/contracts/review'
 import type { z } from 'zod'
-import { ActionButton, api, Disclosure, DisclosureSummary, useConfirm, useUi } from '../ui'
+import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
 import { Markdown } from '../markdown'
@@ -354,7 +354,7 @@ export default function DiaryReviewPage() {
   }
   const formatInstant = (value: string) => formatInstantIn(locale, value, timezone)
   if (session.authenticated === false) return <Link to={signInPath(`/diaries/${id}/review`)}>{t('login')}</Link>
-  if (loading) return <p role="status">{t('loading')}</p>
+  if (loading) return <LoadingBlock label={t('loading')} variant="reading" lines={6} />
   if (loadError || !review)
     return (
       <section>

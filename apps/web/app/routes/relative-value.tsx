@@ -17,7 +17,7 @@ import {
   type RelativeDirection,
   type RelativeHistoryRange,
 } from '@diary/domain/relative-value'
-import { api, Disclosure, DisclosureSummary, useUi } from '../ui'
+import { ActionButton, api, Disclosure, DisclosureSummary, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { MarketResearchCapture } from '../market-research-capture'
 import { ToolShell, toolByHref } from '../tool-shell'
@@ -550,14 +550,14 @@ export default function RelativeValue() {
                 aria-label={`${c.primary} ${c.price}`}
               />
             </label>
-            <button
+            <ActionButton
               type="button"
               className="secondary"
+              pending={primaryQuote.pending}
               onClick={() => void fetchQuote('primary', primarySymbol)}
-              disabled={primaryQuote.pending}
             >
-              {primaryQuote.pending ? t('loading') : c.fetchPrimary}
-            </button>
+              {c.fetchPrimary}
+            </ActionButton>
             {primaryQuote.error && <FailureNotice failure={primaryQuote.error} id="relative-primary-quote-error" />}
           </div>
           <div className="market-research-pair">
@@ -584,14 +584,14 @@ export default function RelativeValue() {
                 aria-label={`${c.comparison} ${c.price}`}
               />
             </label>
-            <button
+            <ActionButton
               type="button"
               className="secondary"
+              pending={comparisonQuote.pending}
               onClick={() => void fetchQuote('comparison', comparisonSymbol)}
-              disabled={comparisonQuote.pending}
             >
-              {comparisonQuote.pending ? t('loading') : c.fetchComparison}
-            </button>
+              {c.fetchComparison}
+            </ActionButton>
             {comparisonQuote.error && (
               <FailureNotice failure={comparisonQuote.error} id="relative-comparison-quote-error" />
             )}

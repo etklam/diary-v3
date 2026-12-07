@@ -18,6 +18,8 @@ import {
 import { postPublicDetailSchema, postPublicMetadataSchema, type PostPublicDetail } from '@diary/contracts/post'
 import { articleLocaleSchema } from '@diary/contracts'
 import { Markdown } from '../markdown'
+import { estimateReadingMinutes, extractMarkdownToc } from '../markdown-toc'
+import { ReadingOutline, readingOutlineCopy } from '../reading-outline'
 import {
   articleCacheInvalidationEvent,
   getSessionRevision,
@@ -522,6 +524,9 @@ export default function Article() {
   const memberLocked =
     view.locked || (post.access === 'MEMBER' && (session.authenticated === false || isLocallySignedOut()))
   const bodyVisible = !memberLocked && !unavailable && 'content' in post
+  const articleToc = bodyVisible ? extractMarkdownToc(post.content) : []
+  const articleReadingMinutes = bodyVisible ? estimateReadingMinutes(post.content) : 0
+  const outlineLabels = readingOutlineCopy[locale]
   const registerPath = `/register?returnTo=${encodeURIComponent(readerPath)}`
   useEffect(() => {
     document.documentElement.dataset.articleLang = post.resolvedLocale
@@ -545,6 +550,12 @@ export default function Article() {
         <p className="muted article-meta">
           {categoryLabel} · {c.by} {post.author.name ?? '—'} ·{' '}
           <time dateTime={post.publishedAt ?? post.createdAt}>{formatDate(post.publishedAt ?? post.createdAt)}</time>
+          {articleReadingMinutes > 0 && (
+            <span className="reading-time" data-testid="reading-time">
+              {' '}
+              · {outlineLabels.readingTime.replace('{minutes}', String(articleReadingMinutes))}
+            </span>
+          )}
         </p>
         <div className="article-language-control">
           <label htmlFor="article-language">{c.articleLanguage}</label>
@@ -628,7 +639,12 @@ export default function Article() {
           />
         )}
       </header>
-      {bodyVisible && <Markdown>{post.content}</Markdown>}
+      {bodyVisible && (
+        <>
+          <ReadingOutline entries={articleToc} />
+          <Markdown headingAnchors>{post.content}</Markdown>
+        </>
+      )}
       {memberLocked && (
         <section className="article-lock" aria-labelledby="article-members-only">
           <h2 id="article-members-only">{c.membersOnly}</h2>

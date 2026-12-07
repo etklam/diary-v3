@@ -55,9 +55,12 @@
    choice first, the destructive one quieter beside it at compact height. */
 .diary-reading-title-actions {
   display: flex;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
+  max-width: 100%;
+  min-width: 0;
   margin-top: var(--space-2);
 }
 
@@ -113,4 +116,49 @@ main[data-register='reading'] .diary-reading-aside h3 {
 .diary-tags a:focus-visible {
   color: var(--action);
   text-decoration: underline;
+}
+
+.diary-adjacent-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: var(--space-6) 0 var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.diary-adjacent-slot {
+  min-width: 0;
+}
+
+.diary-adjacent-next {
+  text-align: end;
+}
+
+.diary-adjacent-link {
+  display: grid;
+  gap: 2px;
+  text-decoration: none;
+}
+
+.diary-adjacent-link:hover span:last-child,
+.diary-adjacent-link:focus-visible span:last-child {
+  text-decoration: underline;
+}
+
+.diary-adjacent-link span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .diary-adjacent-nav {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diary-adjacent-next {
+    text-align: start;
+  }
 }

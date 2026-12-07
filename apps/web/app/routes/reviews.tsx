@@ -8,7 +8,7 @@ import {
   type ReviewGroups,
   type ReviewItem,
 } from '@diary/contracts/review-queue'
-import { api, Disclosure, DisclosureSummary, useUi } from '../ui'
+import { api, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { thesisCopy } from '../thesis-copy'
 import { signInPath, useSessionState } from '../session'
@@ -581,7 +581,7 @@ export default function Reviews() {
       )}
       {!data ? (
         error ? null : (
-          <p role="status">{t('loading')}</p>
+          <LoadingBlock label={t('loading')} variant="list" lines={4} />
         )
       ) : (
         <>

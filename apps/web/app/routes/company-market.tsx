@@ -12,7 +12,7 @@ import { StockGuruPanel } from '../stock-guru-panel'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { marketSymbolSchema, type MarketQuote, type MarketHistorical, type MarketRange } from '@diary/contracts/market'
-import { ActionButton, api, Disclosure, DisclosureSummary, useUi } from '../ui'
+import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
 import { defineCopy } from '../locale-copy'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { useSessionState } from '../session'
@@ -608,7 +608,7 @@ export default function CompanyMarket() {
             </div>
             {quoteFailure && <FailureNotice failure={quoteFailure} id="quote-error" />}
             {quote.pending && !quote.data ? (
-              <p role="status">{t('loading')}</p>
+              <LoadingBlock label={t('loading')} variant="metrics" lines={2} />
             ) : (
               quote.data && (
                 <>

@@ -21,6 +21,8 @@ import { api, useConfirm, useUi } from '../ui'
 import { useSessionState } from '../session'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { aiCopy, aiFailureText, aiMetricText, type AiCopy as AiCopyTable } from '../ai-copy'
+import { CopyMarkdownButton } from '../copy-markdown-button'
+import { formatAiReportAsMarkdown } from '../markdown-export'
 import './ai-reports.css'
 
 type AiConsent = z.infer<typeof aiConsentSchema>
@@ -1164,6 +1166,26 @@ export default function AiReports() {
               showReport && (
                 <article className="ai-report" data-testid="ai-report">
                   <div className="ai-report-actions">
+                    {(detail!.analysis || detail!.metrics.length > 0) && (
+                      <CopyMarkdownButton
+                        testId="ai-report-copy-markdown"
+                        markdown={formatAiReportAsMarkdown(detail!, {
+                          title: `${periodLabel(detail!.period)} · ${detail!.period.periodType === 'weekly' ? c.weekly : c.monthly}`,
+                          period: c.period,
+                          generatedAt: c.metaGeneratedAt,
+                          model: c.metaModel,
+                          metrics: c.metricsTitle,
+                          summary: c.sectionSummary,
+                          decisionReview: c.sectionDecision,
+                          positionReview: c.sectionPosition,
+                          marketReflection: c.sectionMarket,
+                          disciplineChecks: c.sectionDiscipline,
+                          nextPeriodFocus: c.sectionNext,
+                          limitations: c.sectionLimitations,
+                          followUp: c.followUp,
+                        })}
+                      />
+                    )}
                     {detail!.status === 'succeeded' && (
                       <button
                         type="button"

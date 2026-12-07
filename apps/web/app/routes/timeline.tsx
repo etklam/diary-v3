@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { Link, useSearchParams } from 'react-router'
 import { groupActivityDays, groupActivityEvents } from '@diary/domain'
 import { ACTIVITY_EVENT_GROUPS, type ActivityEvent } from '@diary/contracts/activity-timeline'
-import { Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
+import { ActionButton, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
 import { useTimeline } from '../use-timeline'
 import { timelineCopy } from '../timeline-copy'
 import { FailureNotice, invalidField } from '../api-error'
@@ -436,14 +436,14 @@ export default function TimelinePage() {
         </div>
       )}
       {!timeline.error && !timeline.loading && timeline.hasMore && (
-        <button
+        <ActionButton
           type="button"
           className="secondary timeline-more"
-          disabled={timeline.loadingMore}
+          pending={timeline.loadingMore}
           onClick={timeline.loadMore}
         >
-          {timeline.loadingMore ? t('loading') : c.more}
-        </button>
+          {c.more}
+        </ActionButton>
       )}
       {!timeline.loading && !timeline.error && timeline.events.length > 0 && !timeline.hasMore && (
         <p className="muted timeline-end">{c.all}</p>

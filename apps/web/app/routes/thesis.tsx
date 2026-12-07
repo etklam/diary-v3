@@ -18,7 +18,7 @@ import {
   type CompleteThesisReviewInput,
 } from '@diary/contracts/investment-thesis'
 import { stockSymbolSchema } from '@diary/contracts/watchlist'
-import { ActionButton, api, Disclosure, DisclosureSummary, useConfirm, useUi } from '../ui'
+import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
 import { onFormSubmitShortcut } from '../authoring-controls'
@@ -256,7 +256,7 @@ export default function ThesisPage() {
           <button onClick={() => reload(value => value + 1)}>{t('retry')}</button>
         </>
       ) : !data ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="reading" lines={6} />
       ) : (
         <>
           <ReviewProgress

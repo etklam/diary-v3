@@ -10,7 +10,7 @@ import {
   type PriceAlertResponse,
   type UpdatePriceAlertRequest,
 } from '@diary/contracts/price-alerts'
-import { ActionButton, api, useConfirm, useUi } from '../ui'
+import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { CaptureEntry } from '../capture-entry'
 import { useSessionState, signInPath } from '../session'
 import { FailureNotice, apiFailure, type Failure } from '../api-error'
@@ -245,7 +245,7 @@ export default function PriceAlerts() {
           <button onClick={() => retry(value => value + 1)}>{t('retry')}</button>
         </>
       ) : rows === null ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="list" lines={4} />
       ) : (
         <>
           <form className="plan-form" onSubmit={save}>

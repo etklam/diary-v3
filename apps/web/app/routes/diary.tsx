@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contracts/diary-summary'
 import type { LedgerTransactionResponse } from '@diary/contracts/ledger'
 import { Evidence } from '../evidence'
 import { DiaryGuruSnapshots } from '../diary-guru-snapshot'
@@ -11,16 +12,41 @@ import '../ledger.css'
 import '../diary-editor.css'
 import './diary-reading.css'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
-import { ActionButton, api, useConfirm, useUi } from '../ui'
+import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { signInPath } from '../session'
 import { buildCompanyPath, normalizeCaptureContext, type CaptureContext } from '../capture-context'
 import { diaryCopy } from '../diary-copy'
+import { defineCopy } from '../locale-copy'
 import { quickCopy } from '../quick-copy'
 import { QuickReviewSchedule } from '../quick-review-schedule'
 import { Markdown } from '../markdown'
+import { estimateReadingMinutes, extractMarkdownToc } from '../markdown-toc'
+import { formatDiaryAsMarkdown } from '../markdown-export'
+import { CopyMarkdownButton } from '../copy-markdown-button'
+import { ReadingOutline, readingOutlineCopy } from '../reading-outline'
 import { OriginalJudgment } from '../original-judgment'
 import { originalJudgmentCopy } from '../original-judgment-copy'
 import type { DiaryFields } from '../diary-editor'
+
+const readingExtraCopy = defineCopy(
+  {
+    adjacentNav: '前後篇日記導覽',
+    previousEntry: '上一篇',
+    nextEntry: '下一篇',
+  },
+  {
+    'zh-CN': {
+      adjacentNav: '前后篇日记导航',
+      previousEntry: '上一篇',
+      nextEntry: '下一篇',
+    },
+    en: {
+      adjacentNav: 'Adjacent entries',
+      previousEntry: 'Previous entry',
+      nextEntry: 'Next entry',
+    },
+  },
+)
 
 type Diary = Omit<DiaryFields, 'content'> & {
   id: string
@@ -44,6 +70,10 @@ export default function DiaryPage() {
   const [pending, setPending] = useState(true)
   const [deleting, setDeleting] = useState(false)
   const [timezone, setTimezone] = useState<string | null>(null)
+  const [adjacent, setAdjacent] = useState<{ prev: DiarySummary | null; next: DiarySummary | null }>({
+    prev: null,
+    next: null,
+  })
   const reviewLabels = reviewScheduleCopy[locale]
   const reviewDue = diary?.reviewDueAt ? new Date(diary.reviewDueAt) : null
   const reviewOverdue = reviewDue !== null && reviewDue.getTime() <= Date.now()
@@ -125,6 +155,38 @@ export default function DiaryPage() {
     void load()
   }, [id])
 
+  useEffect(() => {
+    setAdjacent({ prev: null, next: null })
+    if (!diary || diary.id !== id) return
+    const controller = new AbortController()
+    void Promise.allSettled([
+      api.GET('/api/diaries/summary', {
+        params: { query: { page: 1, limit: 5, sortBy: 'date-desc', dateTo: diary.date } },
+        signal: controller.signal,
+      }),
+      api.GET('/api/diaries/summary', {
+        params: { query: { page: 1, limit: 5, sortBy: 'date-asc', dateFrom: diary.date } },
+        signal: controller.signal,
+      }),
+    ]).then(([prevRes, nextRes]) => {
+      if (controller.signal.aborted) return
+      let prev: DiarySummary | null = null
+      let next: DiarySummary | null = null
+      if (prevRes.status === 'fulfilled' && prevRes.value.response.ok) {
+        const parsed = diarySummaryListResponseSchema.safeParse(prevRes.value.data)
+        if (parsed.success)
+          prev = parsed.data.data.find(item => item.id !== diary.id && item.date <= diary.date) ?? null
+      }
+      if (nextRes.status === 'fulfilled' && nextRes.value.response.ok) {
+        const parsed = diarySummaryListResponseSchema.safeParse(nextRes.value.data)
+        if (parsed.success)
+          next = parsed.data.data.find(item => item.id !== diary.id && item.date >= diary.date) ?? null
+      }
+      setAdjacent({ prev, next })
+    })
+    return () => controller.abort()
+  }, [diary?.id, diary?.date, id])
+
   // The research handoff survives reloads through a session-scoped hint; the
   // diary itself never stores the source. State from a fresh save always wins.
   const captureKey = `diary-capture-return:${id}`
@@ -152,11 +214,33 @@ export default function DiaryPage() {
   const companyPath = buildCompanyPath(captureReturn)
   const diaryPath = `/diaries/${id ?? ''}`
   const reviewSchedulePath = `${diaryPath}/edit?returnTo=${encodeURIComponent(diaryPath)}#review-schedule`
+  const toc = useMemo(() => extractMarkdownToc(diary?.content ?? ''), [diary?.content])
+  const readingMinutes = useMemo(() => estimateReadingMinutes(diary?.content ?? ''), [diary?.content])
+  const diaryMarkdown = useMemo(() => {
+    if (!diary) return ''
+    const ledger = ledgerCopy[locale]
+    return formatDiaryAsMarkdown(diary, {
+      date: t('date'),
+      tags: labels.tags,
+      symbols: companyContextCopy[locale].label,
+      original: labels.original,
+      thesis: labels.thesis,
+      risk: labels.risk,
+      execution: labels.execution,
+      transactions: ledger.title,
+      type: ledger.type,
+      quantity: ledger.quantity,
+      price: ledger.price,
+      tradeDate: ledger.tradeDate,
+    })
+  }, [diary, locale, labels, t])
+  const extraCopy = readingExtraCopy[locale]
+  const outlineCopy = readingOutlineCopy[locale]
 
   return (
     <article className="diary-reading diary-record">
       {pending ? (
-        <p role="status">{t('loading')}</p>
+        <LoadingBlock label={t('loading')} variant="reading" lines={6} />
       ) : error ? (
         <>
           <h1>{t('readTitle')}</h1>
@@ -180,6 +264,12 @@ export default function DiaryPage() {
               <div className="diary-reading-title-row">
                 <div>
                   <time dateTime={diary.date}>{diary.date}</time>
+                  {readingMinutes > 0 && (
+                    <span className="reading-time" data-testid="reading-time">
+                      {' '}
+                      · {outlineCopy.readingTime.replace('{minutes}', String(readingMinutes))}
+                    </span>
+                  )}
                   <h1>{diary.title}</h1>
                 </div>
                 {/* Delete sits with the record it destroys, not at the end of a page
@@ -188,6 +278,7 @@ export default function DiaryPage() {
               in that row whenever there was no company to return to
               (ticket 122). */}
                 <div className="diary-reading-title-actions">
+                  <CopyMarkdownButton markdown={diaryMarkdown} testId="diary-copy-markdown" />
                   <Link className="button secondary" to={`/diaries/${id}/edit`}>
                     {labels.edit}
                   </Link>
@@ -217,7 +308,8 @@ export default function DiaryPage() {
             {/* The record itself, in its recorded order; what is attached to it and
           what to do next move beside it on a wide screen. */}
             <div className="diary-reading-body">
-              <Markdown>{diary.content ?? ''}</Markdown>
+              <ReadingOutline entries={toc} variant="mobile" />
+              <Markdown headingAnchors>{diary.content ?? ''}</Markdown>
               <section className="original-reasoning" aria-labelledby="diary-original-judgment">
                 <OriginalJudgment
                   headingId="diary-original-judgment"
@@ -273,6 +365,7 @@ export default function DiaryPage() {
           one step down, so an optional module no longer sits at the same
           visual rank as Transactions (ticket 120). */}
             <aside className="diary-reading-aside" aria-labelledby="diary-aside-title">
+              <ReadingOutline entries={toc} variant="desktop" />
               <h2 id="diary-aside-title" className="diary-aside-title">
                 {locale === 'en' ? 'Attached to this entry' : locale === 'zh-CN' ? '与这篇记录相关' : '與這篇記錄相關'}
               </h2>
@@ -342,6 +435,30 @@ export default function DiaryPage() {
             </aside>
             {/* The footer offers the next thing to do, not the way to undo this one. */}
             <footer>
+              {(adjacent.prev || adjacent.next) && (
+                <nav className="diary-adjacent-nav" data-testid="diary-adjacent-nav" aria-label={extraCopy.adjacentNav}>
+                  <div className="diary-adjacent-slot">
+                    {adjacent.prev && (
+                      <Link className="diary-adjacent-link" to={`/diaries/${adjacent.prev.id}`}>
+                        <span className="muted">{extraCopy.previousEntry}</span>
+                        <span>
+                          {adjacent.prev.date} · {adjacent.prev.title}
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                  <div className="diary-adjacent-slot diary-adjacent-next">
+                    {adjacent.next && (
+                      <Link className="diary-adjacent-link" to={`/diaries/${adjacent.next.id}`}>
+                        <span className="muted">{extraCopy.nextEntry}</span>
+                        <span>
+                          {adjacent.next.date} · {adjacent.next.title}
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                </nav>
+              )}
               <div className="diary-actions">
                 {companyPath && captureReturn && (
                   <Link className="button secondary" data-testid="capture-return" to={companyPath}>
