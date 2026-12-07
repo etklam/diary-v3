@@ -15,7 +15,7 @@ for (const width of [1440, 390]) {
     await expect(page).toHaveURL(/\/diaries\/new$/)
     await selectLocale(page, 'en')
     await clickNav(page, 'Diary library')
-    await expect(page.getByText('Your diary library is empty.', { exact: true })).toBeVisible()
+    await expect(page.getByText('No diary entries yet.', { exact: true })).toBeVisible()
     const csrf = (await context.cookies()).find(cookie => cookie.name === 'csrf-token')!.value
     for (let day = 1; day <= 11; day++) {
       expect(
@@ -87,7 +87,7 @@ for (const width of [1440, 390]) {
     await page.goBack()
     await page.getByRole('searchbox').fill('not-found-text')
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
-    await expect(page.getByText('No diaries match these filters.', { exact: true })).toBeVisible()
+    await expect(page.getByText('No entries match these filters.', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Clear filters', exact: true }).click()
     await expect(page.locator('.diary-records > li')).toHaveCount(11)
   })

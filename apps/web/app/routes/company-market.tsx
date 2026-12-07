@@ -1,6 +1,7 @@
 import { CompanyContext } from '../company-context'
 import { buildCapturePath, captureContextForCompanySymbol } from '../capture-context'
 import { StockNotes } from '../stock-notes'
+import type { CompanyHubResponse } from '@diary/contracts/company-hub'
 import {
   stockSymbolSchema,
   stockWatchlistCreateRequestSchema,
@@ -8,7 +9,7 @@ import {
 } from '@diary/contracts/watchlist'
 import { Evidence } from '../evidence'
 import { StockGuruPanel } from '../stock-guru-panel'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { marketSymbolSchema, type MarketQuote, type MarketHistorical, type MarketRange } from '@diary/contracts/market'
 import { ActionButton, api, Disclosure, DisclosureSummary, useUi } from '../ui'
@@ -42,6 +43,7 @@ const copy = {
     time: '報價時間',
     unknown: '未提供',
     refresh: '更新報價',
+    refreshing: '正在更新，暫時顯示上次確認的資料。',
     stale: '目前顯示上次成功取得的資料；供應商暫時未能更新。',
     fetched: '資料取得時間',
     history: '歷史收盤價',
@@ -86,6 +88,7 @@ const copy = {
     time: '报价时间',
     unknown: '未提供',
     refresh: '更新报价',
+    refreshing: '正在更新，暂时显示上次确认的数据。',
     stale: '目前显示上次成功获取的数据；供应商暂时无法更新。',
     fetched: '数据获取时间',
     history: '历史收盘价',
@@ -130,6 +133,7 @@ const copy = {
     time: 'Quote time',
     unknown: 'Not provided',
     refresh: 'Refresh quote',
+    refreshing: 'Updating; showing the last confirmed data.',
     stale: 'Showing the last successful data. The provider could not refresh it.',
     fetched: 'Data fetched at',
     history: 'Historical closing prices',
@@ -167,15 +171,24 @@ const copy = {
   },
 }
 type ReadState<T> = {
+  symbol: string | null
   data: T | null
   pending: boolean
   error: Failure | null
   source: string | null
   fetchedAt: string | null
 }
-const initial = <T,>(): ReadState<T> => ({ data: null, pending: true, error: null, source: null, fetchedAt: null })
+const initial = <T,>(symbol: string | null = null): ReadState<T> => ({
+  symbol,
+  data: null,
+  pending: true,
+  error: null,
+  source: null,
+  fetchedAt: null,
+})
 const ranges: MarketRange[] = ['1mo', '3mo', '6mo', '1y', '5y', 'max']
 const watchlistHeaders = { 'x-watchlist-features': 'management-v1' } as const
+const MarketChart = lazy(() => import('../market-chart'))
 
 const companyActionCopy = defineCopy(
   {
@@ -320,8 +333,13 @@ export default function CompanyMarket() {
   const [history, setHistory] = useState<ReadState<MarketHistorical>>(initial)
   const [range, setRange] = useState<MarketRange>('1y')
   const [page, setPage] = useState(0)
+  const [mounted, setMounted] = useState(false)
+  const [hubData, setHubData] = useState<CompanyHubResponse | null>(null)
   const quoteVersion = useRef(0)
   const historyVersion = useRef(0)
+  useEffect(() => {
+    setMounted(true)
+  }, [])
   const number = (value: number | null) => formatAmount(locale, value)
   const signed = (value: number | null) => formatMarketValue(locale, value, 2)
   const capture = useMemo(() => captureContextForCompanySymbol(symbol), [symbol])
@@ -346,41 +364,70 @@ export default function CompanyMarket() {
   const instant = (value: string | null) => (value === null ? text.unknown : formatInstantUtc(locale, value))
   async function loadQuote(bypass = false) {
     const version = ++quoteVersion.current
-    setQuote(initial())
+    setQuote(current =>
+      current.symbol === symbol && current.data ? { ...current, pending: true, error: null } : initial(symbol),
+    )
     try {
       const result = await api.GET('/api/market/quote/{symbol}', {
         params: { path: { symbol }, query: bypass ? { nocache: '1' } : {} },
       })
       if (version !== quoteVersion.current) return
-      setQuote({
-        data: result.data ?? null,
-        pending: false,
-        error: result.response.ok ? null : apiFailure(result.error, text.quoteError),
-        source: result.response.headers.get('x-market-data-source'),
-        fetchedAt: result.response.headers.get('x-market-data-fetched-at'),
-      })
+      if (result.response.ok) {
+        setQuote({
+          symbol,
+          data: result.data ?? null,
+          pending: false,
+          error: null,
+          source: result.response.headers.get('x-market-data-source'),
+          fetchedAt: result.response.headers.get('x-market-data-fetched-at'),
+        })
+      } else {
+        const failure = apiFailure(result.error, text.quoteError)
+        setQuote(current =>
+          bypass && current.symbol === symbol && current.data
+            ? { ...current, pending: false, error: failure }
+            : { ...initial(symbol), pending: false, error: failure },
+        )
+      }
     } catch {
-      if (version === quoteVersion.current)
-        setQuote({ ...initial(), pending: false, error: apiFailure(null, text.quoteError) })
+      if (version === quoteVersion.current) {
+        const failure = apiFailure(null, text.quoteError)
+        setQuote(current =>
+          bypass && current.symbol === symbol && current.data
+            ? { ...current, pending: false, error: failure }
+            : { ...initial(symbol), pending: false, error: failure },
+        )
+      }
     }
   }
   async function loadHistory() {
     const version = ++historyVersion.current
-    setHistory(initial())
+    setHistory(current =>
+      current.symbol === symbol && current.data ? { ...current, pending: true, error: null } : initial(symbol),
+    )
     setPage(0)
     try {
       const result = await api.GET('/api/market/historical', { params: { query: { symbol, range } } })
       if (version !== historyVersion.current) return
-      setHistory({
-        data: result.data ?? null,
-        pending: false,
-        error: result.response.ok ? null : apiFailure(result.error, text.historyError),
-        source: result.response.headers.get('x-market-data-source'),
-        fetchedAt: result.response.headers.get('x-market-data-fetched-at'),
-      })
+      if (result.response.ok) {
+        setHistory({
+          symbol,
+          data: result.data ?? null,
+          pending: false,
+          error: null,
+          source: result.response.headers.get('x-market-data-source'),
+          fetchedAt: result.response.headers.get('x-market-data-fetched-at'),
+        })
+      } else {
+        setHistory({
+          ...initial(symbol),
+          pending: false,
+          error: apiFailure(result.error, text.historyError),
+        })
+      }
     } catch {
       if (version === historyVersion.current)
-        setHistory({ ...initial(), pending: false, error: apiFailure(null, text.historyError) })
+        setHistory({ ...initial(symbol), pending: false, error: apiFailure(null, text.historyError) })
     }
   }
   useEffect(() => {
@@ -421,6 +468,9 @@ export default function CompanyMarket() {
   const count = Math.max(1, Math.ceil(rows.length / 50))
   const company = stockSymbolSchema.safeParse(symbol).success
   const personal = company && session.authenticated === true
+  useEffect(() => {
+    if (!personal) setHubData(null)
+  }, [symbol, personal])
   // Eight jobs share this address and each is independently useful, so the page
   // stays one page and gains a way into each of them. Only the sections that
   // actually render are listed.
@@ -528,7 +578,7 @@ export default function CompanyMarket() {
       )}
       {personal && (
         <div id="company-research" tabIndex={-1}>
-          <CompanyContext key={`context-${symbol}`} symbol={symbol} />
+          <CompanyContext key={`context-${symbol}`} symbol={symbol} onLoaded={setHubData} />
         </div>
       )}
       {company && (
@@ -538,20 +588,35 @@ export default function CompanyMarket() {
       )}
       {symbol && (
         <>
-          <section id="market-quote" tabIndex={-1} className="market-section" aria-labelledby="market-quote-title">
+          <section
+            id="market-quote"
+            tabIndex={-1}
+            className="market-section"
+            aria-labelledby="market-quote-title"
+            aria-busy={quote.pending || undefined}
+          >
             <div className="market-heading">
               <h2 id="market-quote-title">{text.quote}</h2>
-              <button type="button" className="secondary" disabled={quote.pending} onClick={() => void loadQuote(true)}>
-                {quote.pending ? t('loading') : text.refresh}
-              </button>
+              <ActionButton
+                type="button"
+                className="secondary"
+                pending={quote.pending}
+                onClick={() => void loadQuote(true)}
+              >
+                {text.refresh}
+              </ActionButton>
             </div>
-            {quote.pending ? (
+            {quoteFailure && <FailureNotice failure={quoteFailure} id="quote-error" />}
+            {quote.pending && !quote.data ? (
               <p role="status">{t('loading')}</p>
-            ) : quote.error ? (
-              <FailureNotice failure={quoteFailure} id="quote-error" />
             ) : (
               quote.data && (
                 <>
+                  {quote.pending && (
+                    <p role="status" className="muted">
+                      {text.refreshing}
+                    </p>
+                  )}
                   {quote.source === 'stale' && (
                     <p role="status" className="market-stale">
                       {text.stale}
@@ -600,7 +665,13 @@ export default function CompanyMarket() {
               )
             )}
           </section>
-          <section id="market-history" tabIndex={-1} className="market-section" aria-labelledby="market-history-title">
+          <section
+            id="market-history"
+            tabIndex={-1}
+            className="market-section"
+            aria-labelledby="market-history-title"
+            aria-busy={history.pending || undefined}
+          >
             <div className="market-heading">
               <h2 id="market-history-title">{text.history}</h2>
               <label>
@@ -614,7 +685,12 @@ export default function CompanyMarket() {
                 </select>
               </label>
             </div>
-            {history.pending ? (
+            {mounted && !history.error && (history.pending || rows.length > 0) && (
+              <Suspense fallback={null}>
+                <MarketChart symbol={symbol} range={range} overlays={personal ? hubData : null} />
+              </Suspense>
+            )}
+            {history.pending && !history.data ? (
               <p role="status">{t('loading')}</p>
             ) : history.error ? (
               <>
@@ -625,6 +701,11 @@ export default function CompanyMarket() {
               </>
             ) : (
               <>
+                {history.pending && (
+                  <p role="status" className="muted">
+                    {text.refreshing}
+                  </p>
+                )}
                 {history.source === 'stale' && (
                   <p role="status" className="market-stale">
                     {text.stale}

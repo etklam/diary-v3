@@ -8,9 +8,12 @@ import {
   investmentTheses,
   thesisReviews,
   stockTimelineRecords,
+  transactions,
+  tradePlans,
+  priceAlerts,
   type Database,
 } from '@diary/db'
-import { and, desc, eq, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
@@ -103,6 +106,54 @@ export function registerCompanyHubRoute(
           exists(select 1 from diary_stocks ds join stocks s on s.id=ds.stock_id where ds.diary_id=d.id and s.symbol=${symbol}) or
           exists(select 1 from transactions t where t.diary_id=d.id and t.user_id=${userId} and t.symbol=${symbol}))
         order by d.date desc,d.id desc limit 10`)
+        // Decision-overlay projections expose metadata only; diary bodies,
+        // trade notes, plan notes and alert messages never leave the database.
+        const tradeRows = await tx
+          .select({
+            id: transactions.id,
+            diaryId: transactions.diaryId,
+            type: transactions.type,
+            quantity: transactions.quantity,
+            price: transactions.price,
+            tradeDate: transactions.tradeDate,
+          })
+          .from(transactions)
+          .where(and(eq(transactions.userId, userId), eq(transactions.symbol, symbol)))
+          .orderBy(desc(transactions.tradeDate), desc(transactions.id))
+          .limit(200)
+        const tradePlanRows = await tx
+          .select({
+            id: tradePlans.id,
+            status: tradePlans.status,
+            setupType: tradePlans.setupType,
+            entryPrice: tradePlans.entryPrice,
+            entryZoneLow: tradePlans.entryZoneLow,
+            entryZoneHigh: tradePlans.entryZoneHigh,
+            stopLoss: tradePlans.stopLoss,
+            targetPrice: tradePlans.targetPrice,
+          })
+          .from(tradePlans)
+          .where(
+            and(
+              eq(tradePlans.userId, userId),
+              eq(tradePlans.symbol, symbol),
+              inArray(tradePlans.status, ['active', 'draft']),
+            ),
+          )
+          .orderBy(desc(tradePlans.updatedAt), desc(tradePlans.id))
+          .limit(20)
+        const priceAlertRows = await tx
+          .select({
+            id: priceAlerts.id,
+            type: priceAlerts.type,
+            threshold: priceAlerts.threshold,
+            movingAverageDirection: priceAlerts.movingAverageDirection,
+            isTriggered: priceAlerts.isTriggered,
+          })
+          .from(priceAlerts)
+          .where(and(eq(priceAlerts.userId, userId), eq(priceAlerts.symbol, symbol)))
+          .orderBy(desc(priceAlerts.createdAt), desc(priceAlerts.id))
+          .limit(50)
         return {
           company: {
             id: stock?.id.toString() ?? null,
@@ -148,6 +199,31 @@ export function registerCompanyHubRoute(
             createdByLabel: row.createdByLabel,
           })),
           relatedDiaries: related.rows,
+          trades: tradeRows.map(row => ({
+            id: String(row.id),
+            diaryId: row.diaryId === null ? null : String(row.diaryId),
+            type: row.type,
+            quantity: row.quantity,
+            price: row.price,
+            tradeDate: row.tradeDate.toISOString().slice(0, 10),
+          })),
+          tradePlans: tradePlanRows.map(row => ({
+            id: String(row.id),
+            status: row.status,
+            setupType: row.setupType,
+            entryPrice: row.entryPrice,
+            entryZoneLow: row.entryZoneLow,
+            entryZoneHigh: row.entryZoneHigh,
+            stopLoss: row.stopLoss,
+            targetPrice: row.targetPrice,
+          })),
+          priceAlerts: priceAlertRows.map(row => ({
+            id: String(row.id),
+            type: row.type,
+            threshold: row.threshold,
+            movingAverageDirection: row.movingAverageDirection,
+            isTriggered: row.isTriggered,
+          })),
         }
       },
       { isolationLevel: 'repeatable read', accessMode: 'read only' },

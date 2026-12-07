@@ -2370,6 +2370,44 @@
           "additionalProperties": false
         }
       },
+      "MarketOhlcv": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "timestamp": {
+              "type": "integer"
+            },
+            "open": {
+              "type": "number"
+            },
+            "high": {
+              "type": "number"
+            },
+            "low": {
+              "type": "number"
+            },
+            "close": {
+              "type": "number"
+            },
+            "volume": {
+              "type": [
+                "number",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "timestamp",
+            "open",
+            "high",
+            "low",
+            "close",
+            "volume"
+          ],
+          "additionalProperties": false
+        }
+      },
       "DiaryListResponse": {
         "type": "object",
         "properties": {
@@ -35911,6 +35949,140 @@
         }
       }
     },
+    "/api/market/ohlcv": {
+      "get": {
+        "tags": [
+          "Market"
+        ],
+        "operationId": "marketOhlcvGet",
+        "description": "Guest-accessible OHLCV bars for a range and interval. Missing values are normalized, never interpolated.",
+        "security": [
+          {},
+          {
+            "accessTokenCookie": []
+          },
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 32,
+              "pattern": "^[A-Za-z0-9^][A-Za-z0-9.^=-]*$"
+            },
+            "required": true,
+            "name": "symbol",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1mo",
+                "3mo",
+                "6mo",
+                "1y",
+                "5y",
+                "max"
+              ],
+              "default": "1y"
+            },
+            "required": false,
+            "name": "range",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1d",
+                "1wk",
+                "1mo"
+              ],
+              "default": "1d"
+            },
+            "required": false,
+            "name": "interval",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Ascending OHLCV bars with Unix-second timestamps and nullable volume",
+            "headers": {
+              "X-Market-Data-Source": {
+                "description": "Whether the result came from upstream, server cache or stale fallback.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "upstream",
+                    "cache",
+                    "stale"
+                  ]
+                }
+              },
+              "X-Market-Data-Fetched-At": {
+                "description": "UTC instant of the successful upstream fetch; unchanged for stale fallback.",
+                "schema": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarketOhlcv"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "HTTP 400 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "HTTP 404 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "HTTP 502 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "HTTP 504 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/market/spx-session": {
       "get": {
         "tags": [
@@ -42728,6 +42900,166 @@
                         "additionalProperties": false
                       },
                       "maxItems": 10
+                    },
+                    "trades": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "diaryId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "BUY",
+                              "SELL"
+                            ]
+                          },
+                          "quantity": {
+                            "type": "string"
+                          },
+                          "price": {
+                            "type": "string"
+                          },
+                          "tradeDate": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "diaryId",
+                          "type",
+                          "quantity",
+                          "price",
+                          "tradeDate"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 200
+                    },
+                    "tradePlans": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "active",
+                              "closed",
+                              "cancelled"
+                            ]
+                          },
+                          "setupType": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "entryPrice": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "entryZoneLow": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "entryZoneHigh": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "stopLoss": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "targetPrice": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "status",
+                          "setupType",
+                          "entryPrice",
+                          "entryZoneLow",
+                          "entryZoneHigh",
+                          "stopLoss",
+                          "targetPrice"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 20
+                    },
+                    "priceAlerts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "type": {
+                            "type": "string",
+                            "enum": [
+                              "PRICE_ABOVE",
+                              "PRICE_BELOW",
+                              "CHANGE_PERCENT",
+                              "MOVING_AVG"
+                            ]
+                          },
+                          "threshold": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "movingAverageDirection": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "enum": [
+                              "above",
+                              "below",
+                              null
+                            ]
+                          },
+                          "isTriggered": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "type",
+                          "threshold",
+                          "movingAverageDirection",
+                          "isTriggered"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "maxItems": 50
                     }
                   },
                   "required": [

@@ -21,6 +21,7 @@ import { stockSymbolSchema } from '@diary/contracts/watchlist'
 import { ActionButton, api, Disclosure, DisclosureSummary, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
+import { onFormSubmitShortcut } from '../authoring-controls'
 import { thesisCopy } from '../thesis-copy'
 import '../trade-plan.css'
 import '../review.css'
@@ -287,6 +288,7 @@ export default function ThesisPage() {
               event.preventDefault()
               void submit(false)
             }}
+            onKeyDown={event => onFormSubmitShortcut(event, busy)}
           >
             <fieldset disabled={busy}>
               <div className="plan-grid">
@@ -352,6 +354,7 @@ export default function ThesisPage() {
                 event.preventDefault()
                 void submit(true)
               }}
+              onKeyDown={event => onFormSubmitShortcut(event, busy || flow.busy || thesisDirty.current)}
             >
               {thesisDirty.current && <p role="status">{c.saveFirst}</p>}
               <fieldset disabled={busy || flow.busy || thesisDirty.current}>

@@ -21,6 +21,7 @@ import type { z } from 'zod'
 import { ActionButton, api, Disclosure, DisclosureSummary, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { csrfToken, getSessionRevision, sessionFetch, signInPath, useSessionState } from '../session'
+import { onFormSubmitShortcut } from '../authoring-controls'
 import { clearDraftEnvelope, readDraftEnvelope, useDraftLifecycle } from '../draft-lifecycle'
 import {
   formFromTradePlan,
@@ -1156,6 +1157,7 @@ export default function TradePlan() {
       setSelectedDiary(pickerDiaryFromPlan(result.data))
       setSaved(true)
       setDraftStatus('none')
+      window.dispatchEvent(new Event('trade-plan-saved'))
       if (!id) navigate(`/trade-plans/${result.data.id}`, { replace: true })
     } catch {
       if (
@@ -1204,6 +1206,7 @@ export default function TradePlan() {
       if (response.response.ok && response.data?.success) {
         allowNavigation.current = true
         suppressDraft()
+        window.dispatchEvent(new Event('trade-plan-saved'))
         navigate('/trade-plans')
       } else setError(apiFailure(response.error, t('failed' as never)))
     } catch {
@@ -1330,6 +1333,7 @@ export default function TradePlan() {
           event.preventDefault()
           void save()
         }}
+        onKeyDown={event => onFormSubmitShortcut(event, pending || !routeReady)}
       >
         <fieldset disabled={pending || !routeReady}>
           <legend>{c.basic}</legend>
@@ -1473,7 +1477,12 @@ export default function TradePlan() {
             {c.save}
           </ActionButton>
           {id && (
-            <button className="secondary" type="button" disabled={pending || !routeReady} onClick={() => void remove()}>
+            <button
+              className="danger-button"
+              type="button"
+              disabled={pending || !routeReady}
+              onClick={() => void remove()}
+            >
               {c.delete}
             </button>
           )}

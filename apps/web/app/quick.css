@@ -36,6 +36,18 @@
   gap: var(--space-5);
 }
 
+.quick-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.quick-context-bar .capture-context-note {
+  margin: 0;
+}
+
 .quick-writing h2,
 .quick-saved h2 {
   margin: 0;

@@ -12,8 +12,32 @@ import { api, Disclosure, DisclosureSummary, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { thesisCopy } from '../thesis-copy'
 import { signInPath, useSessionState } from '../session'
+import { defineCopy } from '../locale-copy'
 import '../trade-plan.css'
 import '../review-queue.css'
+
+const queueFilterCopy = defineCopy(
+  {
+    searchLabel: '依代號或關鍵字篩選',
+    searchPlaceholder: '例如 AAPL 或論點關鍵字…',
+    clear: '清除篩選',
+    noMatches: '沒有符合目前條件的項目。',
+  },
+  {
+    'zh-CN': {
+      searchLabel: '按代码或关键字筛选',
+      searchPlaceholder: '例如 AAPL 或论点关键字…',
+      clear: '清除筛选',
+      noMatches: '没有符合当前条件的项目。',
+    },
+    en: {
+      searchLabel: 'Filter by symbol or keyword',
+      searchPlaceholder: 'e.g. AAPL or thesis keyword…',
+      clear: 'Clear',
+      noMatches: 'No items match this filter.',
+    },
+  },
+)
 const buckets = ['overdue', 'today', 'upcoming', 'unscheduled', 'completed'] as const
 type Bucket = (typeof buckets)[number]
 const pageParameters: Record<Bucket, string> = {
@@ -218,6 +242,7 @@ export default function Reviews() {
     location = useLocation(),
     session = useSessionState()
   const [owner, setOwner] = useState('')
+  const [keyword, setKeyword] = useState('')
   function start() {
     if (!data || loading || loadedQuery !== query || !owner) return
     const first = reviewBuckets.flatMap(bucket => data[bucket]).find(item => item.targetType === 'diary' || item.symbol)
@@ -439,7 +464,11 @@ export default function Reviews() {
         {item.targetType === 'diary' && item.stockSymbols.length > 0 && (
           <ul className="queue-symbols">
             {item.stockSymbols.map(symbol => (
-              <li key={symbol}>{symbol}</li>
+              <li key={symbol}>
+                <Link className="review-symbol-link" to={`/stocks/${encodeURIComponent(symbol)}`}>
+                  {symbol}
+                </Link>
+              </li>
             ))}
           </ul>
         )}
@@ -447,6 +476,20 @@ export default function Reviews() {
       </li>
     )
   }
+  const normalizedKeyword = keyword.trim().toLowerCase()
+  const matchesKeyword = (item: ReviewItem) => {
+    if (!normalizedKeyword) return true
+    const haystack = [
+      item.title,
+      item.thesis ?? '',
+      item.targetType === 'diary' ? item.stockSymbols.join(' ') : (item.symbol ?? ''),
+    ]
+      .join(' ')
+      .toLowerCase()
+    return haystack.includes(normalizedKeyword)
+  }
+  const bucketItems = (bucket: Bucket) => (data ? data[bucket].filter(matchesKeyword) : [])
+  const filterUi = queueFilterCopy[locale]
   const emptyLine = {
     overdue: c.emptyOverdue,
     today: c.emptyToday,
@@ -458,6 +501,7 @@ export default function Reviews() {
     if (data === null) return null
     const Heading = level
     const totalPages = Math.ceil(data.counts[bucket] / 20)
+    const items = bucketItems(bucket)
     return (
       <section className="queue-group" id={`queue-${bucket}`} key={bucket} aria-label={c[bucket]}>
         <Heading
@@ -468,10 +512,10 @@ export default function Reviews() {
         >
           {c[bucket]}
         </Heading>
-        {data[bucket].length ? (
-          <ul className="plan-list">{data[bucket].map(renderItem)}</ul>
+        {items.length ? (
+          <ul className="plan-list">{items.map(renderItem)}</ul>
         ) : (
-          <p className="queue-empty-line">{emptyLine[bucket]}</p>
+          <p className="queue-empty-line">{normalizedKeyword ? filterUi.noMatches : emptyLine[bucket]}</p>
         )}
         {totalPages > 1 && (
           <nav className="queue-pagination" aria-label={`${c[bucket]} ${c.pagination}`}>
@@ -500,8 +544,11 @@ export default function Reviews() {
     )
   }
   // Secondary buckets stay collapsed unless there is nothing urgent to review.
+  const hasSecondaryMatch =
+    Boolean(normalizedKeyword) && secondaryBuckets.some(bucket => bucketItems(bucket).length > 0)
   const showSecondary =
-    data !== null && priorityBuckets.every(bucket => data.counts[bucket] === 0) && data.unscheduled.length > 0
+    data !== null &&
+    ((priorityBuckets.every(bucket => data.counts[bucket] === 0) && data.unscheduled.length > 0) || hasSecondaryMatch)
   // An empty queue gets the welcome block alone; buckets, counts and paging are all noise there.
   const emptyQueue = data !== null && buckets.every(bucket => data.counts[bucket] === 0)
   if (session.authenticated === false) return <Link to={signInPath('/reviews')}>{t('login')}</Link>
@@ -538,29 +585,48 @@ export default function Reviews() {
         )
       ) : (
         <>
-          <nav className="queue-filter" aria-label={c.filter}>
-            {(
-              [
-                ['', c.all],
-                ['diary', c.diaries],
-                ['thesis', c.theses],
-              ] as const
-            ).map(([value, name]) => (
-              <Link
-                key={value}
-                to={filterTo(value)}
-                aria-current={(params.get('target') ?? '') === value ? 'true' : undefined}
-                onClick={() => {
-                  if ((params.get('target') ?? '') !== value) {
-                    focusResults.current = true
-                    setCorrected(false)
-                  }
-                }}
-              >
-                {name}
-              </Link>
-            ))}
-          </nav>
+          <div className="queue-toolbar">
+            <nav className="queue-filter" aria-label={c.filter}>
+              {(
+                [
+                  ['', c.all],
+                  ['diary', c.diaries],
+                  ['thesis', c.theses],
+                ] as const
+              ).map(([value, name]) => (
+                <Link
+                  key={value}
+                  to={filterTo(value)}
+                  aria-current={(params.get('target') ?? '') === value ? 'true' : undefined}
+                  onClick={() => {
+                    if ((params.get('target') ?? '') !== value) {
+                      focusResults.current = true
+                      setCorrected(false)
+                    }
+                  }}
+                >
+                  {name}
+                </Link>
+              ))}
+            </nav>
+            <div className="review-queue-filter">
+              <label>
+                <span className="sr-only">{filterUi.searchLabel}</span>
+                <input
+                  type="search"
+                  value={keyword}
+                  aria-label={filterUi.searchLabel}
+                  placeholder={filterUi.searchPlaceholder}
+                  onChange={event => setKeyword(event.target.value)}
+                />
+              </label>
+              {keyword && (
+                <button type="button" className="secondary button-compact" onClick={() => setKeyword('')}>
+                  {filterUi.clear}
+                </button>
+              )}
+            </div>
+          </div>
           {emptyQueue ? (
             <div className="queue-empty" data-testid="queue-empty">
               <p>{c.emptyAll}</p>

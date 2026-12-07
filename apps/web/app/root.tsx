@@ -37,10 +37,12 @@ const CommandPaletteTrigger = lazy(() =>
 )
 const DiaryNavigation = lazy(() => import('./diary-navigation').then(module => ({ default: module.DiaryNavigation })))
 const PwaStatus = lazy(() => import('./pwa').then(module => ({ default: module.PwaStatus })))
+const ShortcutsDialog = lazy(() => import('./shortcuts-dialog').then(module => ({ default: module.ShortcutsDialog })))
 import { pageTitle } from './page-title'
 import { isAdminPath, shellChrome } from './shell-chrome'
 import { NavigationProgress } from './navigation-progress'
 import { useCspNonce } from './csp-nonce'
+import { recordRecentVisit, visitTargetFromRoute } from './recent-visits'
 import { registerFor } from './registers'
 
 export const meta: MetaFunction = () => [{ title: 'Trade basic — Investment decision diary' }]
@@ -274,6 +276,15 @@ function Shell() {
       previousPath.current = location.pathname
     }
   }, [location.pathname])
+  useEffect(() => {
+    if (session.authenticated !== true) return
+    const frame = requestAnimationFrame(() => {
+      const heading = document.getElementById('main')?.querySelector('h1')?.textContent
+      const visit = visitTargetFromRoute(location.pathname, heading)
+      if (visit) recordRecentVisit(visit)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [location.pathname, session.authenticated])
   // Route announcement state for assistive technology; `announcedPath` holds
   // the last path announced so the first settled title of a session — which is
   // a page load, not a navigation — stays silent.
@@ -552,6 +563,11 @@ function Shell() {
         {publicChrome ? null : (
           <Suspense fallback={null}>
             <CommandPalette role={role} />
+          </Suspense>
+        )}
+        {publicChrome ? null : (
+          <Suspense fallback={null}>
+            <ShortcutsDialog />
           </Suspense>
         )}
         {publicChrome ? null : (

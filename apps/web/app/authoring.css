@@ -95,11 +95,24 @@
   font-size: var(--text-xs);
 }
 
+.authoring-count {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .authoring-status {
-  margin: 0 0 0 auto;
+  margin: 0;
   color: var(--muted);
   font-size: var(--text-xs);
   text-align: end;
+}
+
+.writing-toolbar:not(:has(.authoring-count)) .authoring-status {
+  margin-inline-start: auto;
 }
 
 .authoring-status:empty {

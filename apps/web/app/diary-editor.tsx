@@ -31,6 +31,8 @@ import { quickCopy } from './quick-copy'
 import { localTradeValue } from './trade-time'
 import {
   applyMarkdownFormat,
+  onFormSubmitShortcut,
+  onMarkdownShortcut,
   TagField,
   WritingToolbar,
   authoringCopy,
@@ -1369,8 +1371,15 @@ export function DiaryEditor({
     })
   }
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const submitBlocked =
+    pending ||
+    Boolean(recoveryState) ||
+    Boolean(dateConflict) ||
+    appendLocked ||
+    error?.code === 'DIARY_REVISION_CONFLICT' ||
+    !form.content.trim()
   return (
-    <form onSubmit={save} aria-busy={pending}>
+    <form onSubmit={save} onKeyDown={event => onFormSubmitShortcut(event, submitBlocked)} aria-busy={pending}>
       <CaptureNotice context={captureContext} issue={captureIssue} />
       {restorable && (
         <div className="editor-restore" role="status">
@@ -1384,11 +1393,26 @@ export function DiaryEditor({
       )}
       <fieldset className="editor-controls" disabled={pending || appendLocked}>
         <div className="authoring-grid">
-          <section className="authoring-writing" aria-labelledby="editor-writing-title">
+          <section
+            className="authoring-writing"
+            aria-labelledby="editor-writing-title"
+            onKeyDown={event =>
+              onMarkdownShortcut(event, {
+                canFormat: !preview && event.target === contentRef.current,
+                onFormat: formatContent,
+                onTogglePreview: togglePreview,
+              })
+            }
+          >
             <h2 id="editor-writing-title" className="editor-writing-title">
               {t('content')}
             </h2>
-            <WritingToolbar preview={preview} onTogglePreview={togglePreview} onFormat={formatContent}>
+            <WritingToolbar
+              preview={preview}
+              onTogglePreview={togglePreview}
+              onFormat={formatContent}
+              text={form.content}
+            >
               <VoiceCapture
                 compact
                 append={text => change('content', [form.content, text].filter(Boolean).join(' ').trim())}
@@ -1409,28 +1433,6 @@ export function DiaryEditor({
                   required
                   value={form.content}
                   onChange={event => change('content', event.target.value)}
-                  onKeyDown={event => {
-                    if (
-                      event.defaultPrevented ||
-                      event.nativeEvent.isComposing ||
-                      event.altKey ||
-                      event.shiftKey ||
-                      event.key !== 'Enter' ||
-                      !(event.metaKey || event.ctrlKey)
-                    )
-                      return
-                    event.preventDefault()
-                    if (
-                      pending ||
-                      Boolean(recoveryState) ||
-                      Boolean(dateConflict) ||
-                      appendLocked ||
-                      error?.code === 'DIARY_REVISION_CONFLICT' ||
-                      !form.content.trim()
-                    )
-                      return
-                    event.currentTarget.form?.requestSubmit()
-                  }}
                   aria-invalid={invalidField(error, 'content')}
                   aria-describedby={error ? 'content-hint form-error' : 'content-hint'}
                 />

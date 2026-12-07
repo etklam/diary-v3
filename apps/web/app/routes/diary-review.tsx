@@ -20,7 +20,33 @@ import { readDraftEnvelope, useDraftLifecycle } from '../draft-lifecycle'
 import { OriginalJudgment } from '../original-judgment'
 import { originalJudgmentCopy } from '../original-judgment-copy'
 import { formatAmount, formatInstantIn, formatQuantity } from '../market-display'
+import { onFormSubmitShortcut } from '../authoring-controls'
+import { defineCopy } from '../locale-copy'
+import { planCopy } from '../trade-plan-copy'
 import '../review.css'
+
+const reviewContextCopy = defineCopy(
+  {
+    contextHeading: '關聯交易與計劃',
+    entry: '進場',
+    stop: '停損',
+    target: '目標',
+  },
+  {
+    'zh-CN': {
+      contextHeading: '关联交易与计划',
+      entry: '进场',
+      stop: '止损',
+      target: '目标',
+    },
+    en: {
+      contextHeading: 'Linked trades & plans',
+      entry: 'Entry',
+      stop: 'Stop',
+      target: 'Target',
+    },
+  },
+)
 type Review = z.infer<typeof diaryReviewResponseSchema>
 type ReflectionKey = 'reviewSummary' | 'reviewLearning' | 'reviewAdjustment'
 type Form = { reviewOutcome: NonNullable<Review['reviewOutcome']> | '' } & Record<ReflectionKey, string>
@@ -432,6 +458,52 @@ export default function DiaryReviewPage() {
               {review.content && <Markdown>{review.content}</Markdown>}
             </OriginalJudgment>
           </Disclosure>
+          {(review.transactions.length > 0 || review.tradePlans.length > 0) && (
+            <section
+              className="review-original-context"
+              data-testid="review-original-context"
+              aria-label={reviewContextCopy[locale].contextHeading}
+            >
+              <h3>{reviewContextCopy[locale].contextHeading}</h3>
+              {review.transactions.length > 0 && (
+                <ul className="review-context-list">
+                  {review.transactions.map(transaction => (
+                    <li key={transaction.id}>
+                      <Link to={`/stocks/${encodeURIComponent(transaction.symbol)}`}>{transaction.symbol}</Link>
+                      <span>{transaction.type}</span>
+                      <span className="review-decimal">
+                        {formatQuantity(locale, transaction.quantity)} × {formatAmount(locale, transaction.price)}
+                      </span>
+                      <time dateTime={transaction.tradeDate}>{formatInstant(transaction.tradeDate)}</time>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {review.tradePlans.length > 0 && (
+                <ul className="review-context-list">
+                  {review.tradePlans.map(plan => {
+                    const pc = planCopy[locale]
+                    const ctxCopy = reviewContextCopy[locale]
+                    const levels = [
+                      plan.entryPrice ? `${ctxCopy.entry} ${formatAmount(locale, plan.entryPrice)}` : null,
+                      plan.stopLoss ? `${ctxCopy.stop} ${formatAmount(locale, plan.stopLoss)}` : null,
+                      plan.targetPrice ? `${ctxCopy.target} ${formatAmount(locale, plan.targetPrice)}` : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')
+                    return (
+                      <li key={plan.id}>
+                        <Link to={`/trade-plans/${plan.id}`}>{plan.symbol}</Link>
+                        <span>{pc[plan.status]}</span>
+                        {plan.setupType && <span>{plan.setupType}</span>}
+                        {levels && <span className="review-decimal">{levels}</span>}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
         </section>
         <section className="review-reflection" aria-labelledby="review-reflection-title">
           <h2 ref={completedHeading} id="review-reflection-title" tabIndex={-1}>
@@ -488,7 +560,11 @@ export default function DiaryReviewPage() {
               </div>
             </>
           ) : (
-            <form onSubmit={save} aria-busy={saving}>
+            <form
+              onSubmit={save}
+              onKeyDown={event => onFormSubmitShortcut(event, saving || flow.busy)}
+              aria-busy={saving}
+            >
               <fieldset disabled={saving || flow.busy}>
                 <legend>{c.outcome}</legend>
                 <p className="muted">{c.reflectionHint}</p>
@@ -555,7 +631,9 @@ export default function DiaryReviewPage() {
           <ul>
             {review.transactions.map(transaction => (
               <li key={transaction.id}>
-                <strong>{transaction.symbol}</strong>
+                <strong>
+                  <Link to={`/stocks/${encodeURIComponent(transaction.symbol)}`}>{transaction.symbol}</Link>
+                </strong>
                 <span>{transaction.type}</span>
                 <span className="review-decimal">
                   {formatQuantity(locale, transaction.quantity)} × {formatAmount(locale, transaction.price)}

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { createAccountResource } from './account-resource'
 import { createWebSession } from '@diary/api-client'
 import { clearPrivateServiceWorkerCache } from './pwa-client'
+import { RECENT_VISITS_STORAGE_KEY } from './recent-visits'
 import { safeAuthReturnPath } from './return-paths'
 // Return-destination rules live in their own module; re-exported so existing
 // callers keep importing them from the session surface.
@@ -135,7 +136,8 @@ export function clearPrivateSession(broadcast = false, clearDrafts = false) {
           key.startsWith('review-session:') ||
           key === 'diary-full-handoff' ||
           key === 'tradePlanPrefill' ||
-          key === 'position-sizing-draft'
+          key === 'position-sizing-draft' ||
+          key === RECENT_VISITS_STORAGE_KEY
         )
           sessionStorage.removeItem(key)
     } catch {

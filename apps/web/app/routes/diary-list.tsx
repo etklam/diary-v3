@@ -728,7 +728,11 @@ export default function DiaryListPage() {
         </label>
         <label>
           {c.status}
-          <select name="reviewStatus" defaultValue={params.get('reviewStatus') ?? ''}>
+          <select
+            name="reviewStatus"
+            defaultValue={params.get('reviewStatus') ?? ''}
+            onChange={event => event.currentTarget.form?.requestSubmit()}
+          >
             <option value="">{c.all}</option>
             <option value="none">{c.none}</option>
             <option value="pending">{c.pending}</option>
@@ -765,7 +769,11 @@ export default function DiaryListPage() {
             </label>
             <label>
               {c.sort}
-              <select name="sortBy" defaultValue={params.get('sortBy') ?? 'date-desc'}>
+              <select
+                name="sortBy"
+                defaultValue={params.get('sortBy') ?? 'date-desc'}
+                onChange={event => event.currentTarget.form?.requestSubmit()}
+              >
                 <option value="date-desc">{c.newest}</option>
                 <option value="date-asc">{c.oldest}</option>
                 <option value="title-asc">{c.titleAsc}</option>
@@ -774,7 +782,11 @@ export default function DiaryListPage() {
             </label>
             <label>
               {c.limit}
-              <select name="limit" defaultValue={params.get('limit') ?? '20'}>
+              <select
+                name="limit"
+                defaultValue={params.get('limit') ?? '20'}
+                onChange={event => event.currentTarget.form?.requestSubmit()}
+              >
                 {[10, 20, 50, 100].map(value => (
                   <option value={value} key={value}>
                     {value}

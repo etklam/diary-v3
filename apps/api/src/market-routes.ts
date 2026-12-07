@@ -3,6 +3,7 @@ import type { z } from 'zod'
 import type { ErrorCode } from '@diary/contracts'
 import {
   marketHistoricalQuerySchema,
+  marketOhlcvQuerySchema,
   marketQuoteQuerySchema,
   marketSymbolSchema,
   spxSessionSummarySchema,
@@ -67,6 +68,17 @@ export function registerMarketRoutes(app: Hono<AppEnv>, dependencies: MarketRout
       return context.json(result.data)
     } catch {
       return fail(502, 'SYS_EXTERNAL_SERVICE_ERROR', 'Historical data unavailable. Please try again later.')
+    }
+  })
+  app.get('/api/market/ohlcv', async context => {
+    const query = parse(marketOhlcvQuerySchema, context.req.query())
+    await limit(context)
+    try {
+      const result = await market.ohlcv(query.symbol, query.range, query.interval, false, context.req.raw.signal)
+      metadata(context, result)
+      return context.json(result.data)
+    } catch {
+      return fail(502, 'SYS_EXTERNAL_SERVICE_ERROR', 'OHLCV data unavailable. Please try again later.')
     }
   })
   app.get('/api/market/spx-session', async context => {

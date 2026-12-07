@@ -1,0 +1,203 @@
+.market-chart-panel {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.market-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.market-chart-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.market-chart-intervals {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+}
+
+.market-chart-intervals button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-chart-intervals button + button {
+  border-left: 1px solid var(--border);
+}
+
+.market-chart-intervals button[aria-pressed='true'] {
+  background: var(--selected);
+  color: var(--action-strong);
+  font-weight: var(--weight-semibold);
+}
+
+.market-chart-style {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.market-chart-style select {
+  min-height: 36px;
+}
+
+.market-chart-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.market-chart-pill {
+  min-height: 32px;
+  padding: 2px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.market-chart-pill[aria-pressed='true'] {
+  border-color: var(--action);
+  background: var(--selected);
+  color: var(--action-strong);
+  font-weight: var(--weight-medium);
+}
+
+.market-chart-overlays {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.market-chart-overlays-label {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  margin-inline-end: var(--space-1);
+}
+
+.market-chart-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+  min-height: 1.5rem;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-chart-readout-item {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.market-chart-readout-item span:first-child {
+  color: var(--muted);
+}
+
+.market-chart-stage {
+  position: relative;
+  width: 100%;
+  min-height: 320px;
+  border-radius: var(--radius-control);
+  outline-offset: 3px;
+}
+
+.market-chart-stage:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.market-chart-canvas {
+  width: 100%;
+}
+
+.market-chart-action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  font-size: var(--text-sm);
+}
+
+.market-chart-action-price {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
+}
+
+.market-chart-decision-strip {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--muted-surface);
+  font-size: var(--text-sm);
+}
+
+.market-chart-decision-strip ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.market-chart-decision-figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.market-chart-notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+@media (max-width: 767px) {
+  .market-chart-panel {
+    padding: var(--space-3);
+  }
+
+  .market-chart-intervals button,
+  .market-chart-style select {
+    min-height: 40px;
+  }
+
+  .market-chart-stage {
+    min-height: 280px;
+  }
+}

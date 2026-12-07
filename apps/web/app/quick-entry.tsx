@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router'
-import { QuickComposer, QuickSavedState, type SavedDiary } from './quick-composer'
+import { QuickComposer, QuickSavedState, type QuickComposerHandle, type SavedDiary } from './quick-composer'
 import { useSessionState } from './session'
-import { useUi } from './ui'
+import { useConfirm, useUi } from './ui'
 import { Icon } from './icons'
-import type { CaptureContext } from './capture-context'
+import { quickCopy } from './quick-copy'
+import { captureContextFromPathname, type CaptureContext } from './capture-context'
 
 type Locale = 'zh-TW' | 'zh-CN' | 'en'
 const captureCopy: Record<Locale, { write: string }> = {
@@ -55,21 +56,55 @@ export function CaptureChoices({ mobile = false, onNavigate }: { mobile?: boolea
 }
 
 export function QuickEntry() {
-  const { t } = useUi(),
+  const { locale, t } = useUi(),
+    c = quickCopy[locale],
+    confirm = useConfirm(),
     session = useSessionState(),
     location = useLocation()
   const [open, setOpen] = useState(false),
     [saved, setSaved] = useState<{ diary: SavedDiary; captureContext: CaptureContext | null } | null>(null),
+    [activeContext, setActiveContext] = useState<CaptureContext | null>(null),
+    [closeNotice, setCloseNotice] = useState(''),
     [focusContent, setFocusContent] = useState(false),
     [reset, setReset] = useState(0)
   const dialog = useRef<HTMLDialogElement>(null),
-    trigger = useRef<HTMLElement | null>(null)
+    trigger = useRef<HTMLElement | null>(null),
+    composerHandle = useRef<QuickComposerHandle | null>(null),
+    closingRef = useRef(false)
   function launch(keyboard = false) {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    setCloseNotice('')
     setSaved(null)
+    setActiveContext(captureContextFromPathname(location.pathname))
     setFocusContent(keyboard)
     setReset(value => value + 1)
     setOpen(true)
+  }
+  async function requestClose() {
+    if (closingRef.current) return
+    if (saved) {
+      setOpen(false)
+      return
+    }
+    const status = composerHandle.current?.flushBeforeClose() ?? 'clean'
+    if (status === 'failed') {
+      closingRef.current = true
+      try {
+        const ok = await confirm({
+          title: c.closeUnsavedTitle,
+          body: c.closeUnsavedBody,
+          confirm: c.closeAnyway,
+          cancel: c.stay,
+          tone: 'danger',
+        })
+        if (!ok) return
+      } finally {
+        closingRef.current = false
+      }
+    } else if (status === 'saved') {
+      setCloseNotice(c.draftSavedOnClose)
+    }
+    setOpen(false)
   }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
@@ -97,16 +132,36 @@ export function QuickEntry() {
     return () => window.removeEventListener('keydown', key)
   }, [session.authenticated, location.pathname])
   useEffect(() => {
-    if (open) dialog.current?.showModal()
-    else {
+    if (open) {
+      if (!dialog.current?.open) dialog.current?.showModal()
+    } else {
       dialog.current?.close()
-      trigger.current?.focus()
+      const previous = trigger.current
+      trigger.current = null
+      if (previous?.isConnected) {
+        previous.focus()
+        requestAnimationFrame(() => {
+          if (
+            !dialog.current?.open &&
+            previous.isConnected &&
+            (document.activeElement === document.body || dialog.current?.contains(document.activeElement))
+          )
+            previous.focus()
+        })
+      }
     }
   }, [open])
+  useEffect(() => {
+    if (!closeNotice) return
+    const timer = window.setTimeout(() => setCloseNotice(''), 4000)
+    return () => window.clearTimeout(timer)
+  }, [closeNotice])
   useEffect(() => {
     if (session.authenticated === false) {
       setOpen(false)
       setSaved(null)
+      setActiveContext(null)
+      setCloseNotice('')
     }
   }, [session.authenticated])
   return (
@@ -119,18 +174,23 @@ export function QuickEntry() {
           </span>
         </div>
       )}
+      {closeNotice && !open && (
+        <p className="quick-draft-toast" role="status">
+          {closeNotice}
+        </p>
+      )}
       <dialog
         ref={dialog}
         className="capture-dialog"
         aria-labelledby="global-quick-title"
         onCancel={event => {
           event.preventDefault()
-          setOpen(false)
+          void requestClose()
         }}
       >
         <header className="capture-dialog-header">
           <h2 id="global-quick-title">{t('quick')}</h2>
-          <button type="button" className="secondary" autoFocus onClick={() => setOpen(false)}>
+          <button type="button" className="secondary" autoFocus onClick={() => void requestClose()}>
             {t('close')}
           </button>
         </header>
@@ -138,7 +198,13 @@ export function QuickEntry() {
           <QuickComposer
             key={reset}
             autoFocusContent={focusContent}
-            onNavigate={() => setOpen(false)}
+            captureContext={activeContext}
+            composerHandleRef={composerHandle}
+            onClearContext={() => setActiveContext(null)}
+            onNavigate={() => {
+              trigger.current = null
+              setOpen(false)
+            }}
             onSaved={(diary, captureContext) => {
               setSaved({ diary, captureContext: captureContext ?? null })
               setFocusContent(false)
@@ -151,7 +217,10 @@ export function QuickEntry() {
             revision={saved.diary.revision}
             timezone={saved.diary.timezone}
             captureContext={saved.captureContext}
-            onNavigate={() => setOpen(false)}
+            onNavigate={() => {
+              trigger.current = null
+              setOpen(false)
+            }}
             onNew={() => {
               setSaved(null)
               setFocusContent(false)

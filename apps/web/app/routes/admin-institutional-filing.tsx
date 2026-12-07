@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { adminInstitutionalFilingDetailResponseSchema, adminInstitutionalJobResponseSchema } from '@diary/contracts'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { formatExactDecimal, percent } from '../guru-format'
-import { api, LoadingBlock, useUi } from '../ui'
+import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { filingInspectorCopy, type FilingInspectorCopy } from './admin-institutional-copy'
 import './admin-institutional.css'
 
@@ -24,14 +24,14 @@ export default function AdminInstitutionalFiling() {
   const { id = '' } = useParams()
   const { locale } = useUi()
   const c = filingInspectorCopy(locale)
+  const confirm = useConfirm()
   const [detail, setDetail] = useState<Detail | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [attempt, setAttempt] = useState(0)
-  const [pending, setPending] = useState(false)
+  const [pendingOperation, setPendingOperation] = useState<Operation | null>(null)
   const [notice, setNotice] = useState('')
   const [actionFailure, setActionFailure] = useState('')
-  const [confirmation, setConfirmation] = useState<Operation | null>(null)
-  const dialog = useRef<HTMLDialogElement>(null)
+  const pending = pendingOperation !== null
 
   useEffect(() => {
     if (!/^[1-9]\d*$/.test(id)) {
@@ -55,16 +55,21 @@ export default function AdminInstitutionalFiling() {
     return () => controller.abort()
   }, [id, attempt, c.failed, c.notFound])
 
-  useEffect(() => {
-    const element = dialog.current
-    if (confirmation && element && !element.open) element.showModal()
-    else if (!confirmation && element?.open) element.close()
-  }, [confirmation])
+  async function requestOperation(operation: Operation) {
+    if (pendingOperation || !detail) return
+    const ok = await confirm({
+      title: operation === 'rebuild' ? c.rebuild : c.reprocess,
+      body: operation === 'rebuild' ? c.rebuildConfirm : c.reprocessConfirm,
+      confirm: c.confirm,
+      cancel: c.cancel,
+    })
+    if (!ok) return
+    await run(operation)
+  }
 
   async function run(operation: Operation) {
-    if (pending || !detail) return
-    setConfirmation(null)
-    setPending(true)
+    if (pendingOperation || !detail) return
+    setPendingOperation(operation)
     setNotice('')
     setActionFailure('')
     try {
@@ -85,7 +90,7 @@ export default function AdminInstitutionalFiling() {
     } catch {
       setActionFailure(c.actionFailed)
     } finally {
-      setPending(false)
+      setPendingOperation(null)
     }
   }
 
@@ -202,17 +207,23 @@ export default function AdminInstitutionalFiling() {
       <section aria-labelledby="admin-filing-actions">
         <h2 id="admin-filing-actions">{c.actions}</h2>
         <div className="admin-institutional-actions">
-          <button type="button" disabled={pending} onClick={() => setConfirmation('reprocess')}>
+          <ActionButton
+            type="button"
+            pending={pendingOperation === 'reprocess'}
+            disabled={pending}
+            onClick={() => void requestOperation('reprocess')}
+          >
             {c.reprocess}
-          </button>
-          <button
+          </ActionButton>
+          <ActionButton
             type="button"
             className="secondary"
+            pending={pendingOperation === 'rebuild'}
             disabled={pending || !rebuildable}
-            onClick={() => setConfirmation('rebuild')}
+            onClick={() => void requestOperation('rebuild')}
           >
             {c.rebuild}
-          </button>
+          </ActionButton>
         </div>
         {!rebuildable && <p className="admin-gurus-empty">{c.noPeriod}</p>}
         {notice && (
@@ -225,24 +236,6 @@ export default function AdminInstitutionalFiling() {
             {actionFailure}
           </p>
         )}
-        <dialog
-          ref={dialog}
-          className="admin-guru-dialog"
-          onCancel={event => {
-            event.preventDefault()
-            setConfirmation(null)
-          }}
-        >
-          <p>{confirmation === 'rebuild' ? c.rebuildConfirm : c.reprocessConfirm}</p>
-          <div className="admin-institutional-actions">
-            <button type="button" disabled={pending} onClick={() => void run(confirmation ?? 'reprocess')}>
-              {c.confirm}
-            </button>
-            <button type="button" className="secondary" onClick={() => setConfirmation(null)}>
-              {c.cancel}
-            </button>
-          </div>
-        </dialog>
       </section>
 
       <section aria-labelledby="admin-filing-documents">

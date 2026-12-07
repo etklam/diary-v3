@@ -14,6 +14,7 @@ ALL /api/etf/:symbol/:part
 ALL /api/market/state/:part
 GET /api/market/quote/:symbol
 GET /api/market/historical
+GET /api/market/ohlcv
 GET /api/market/spx-session
 GET /api/tools/sec-filings/companies
 GET /api/tools/sec-filings/companies/:cik/filings

@@ -1,6 +1,7 @@
 import { CompanyContextInput, companyContextCopy, parseCompanyContext } from './company-context-input'
 import { recentClosedTradeSchema } from '@diary/contracts/ledger'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react'
+import { clearDraftEnvelope, useDraftLifecycle } from './draft-lifecycle'
 import { Link, useBlocker, useNavigate } from 'react-router'
 import {
   calendarDateInTimezone,
@@ -36,6 +37,8 @@ import { QuickReviewSchedule } from './quick-review-schedule'
 import { useRecentTags } from './recent-tags'
 import {
   applyMarkdownFormat,
+  onFormSubmitShortcut,
+  onMarkdownShortcut,
   TagField,
   WritingToolbar,
   authoringCopy,
@@ -171,6 +174,7 @@ export function readDraft(key: string): Draft | null {
 /** What the saved state needs: the id and revision to schedule a review against,
  *  and the account zone the resolved day is named in (ticket 135). */
 export type SavedDiary = { id: string; revision: number; timezone: string | null }
+export type QuickComposerHandle = { flushBeforeClose: () => 'clean' | 'saved' | 'failed' }
 
 export function QuickComposer({
   onSaved,
@@ -180,6 +184,8 @@ export function QuickComposer({
   captureIssue,
   share,
   autoFocusContent = false,
+  composerHandleRef,
+  onClearContext,
 }: {
   onSaved?: (diary: SavedDiary, captureContext?: CaptureContext | null) => void
   onNavigate?: () => void
@@ -188,6 +194,8 @@ export function QuickComposer({
   captureIssue?: CaptureContextIssue | null
   share?: CaptureShare
   autoFocusContent?: boolean
+  composerHandleRef?: RefObject<QuickComposerHandle | null>
+  onClearContext?: () => void
 }) {
   const { t } = useUi()
   const [account, setAccount] = useState<{ id: string; date: string; timezone: string } | null>(null),
@@ -295,6 +303,8 @@ export function QuickComposer({
         onSaved={onSaved}
         onNavigate={onNavigate}
         autoFocusContent={autoFocusContent}
+        composerHandleRef={composerHandleRef}
+        onClearContext={onClearContext}
       />
     </>
   )
@@ -462,6 +472,8 @@ function Composer({
   onSaved,
   onNavigate,
   autoFocusContent,
+  composerHandleRef,
+  onClearContext,
 }: {
   accountId: string | null
   accountDate: string | null
@@ -475,6 +487,8 @@ function Composer({
   onSaved?: (diary: SavedDiary, captureContext?: CaptureContext | null) => void
   onNavigate?: () => void
   autoFocusContent?: boolean
+  composerHandleRef?: RefObject<QuickComposerHandle | null>
+  onClearContext?: () => void
 }) {
   const { locale, t } = useUi(),
     c = quickCopy[locale],
@@ -650,37 +664,48 @@ function Composer({
   // False until the stored draft for this account has been read; the save effect
   // below waits on it rather than on effect declaration order.
   const [draftChecked, setDraftChecked] = useState(false)
+  const hasDraftContent = Boolean(form.content || form.title || form.tags || form.kind !== 'blank')
+  const draftPayload = useMemo(() => draftValueForStorage(form, uncertain), [form, uncertain])
+  const draftKey = session.authenticated === true && key ? key : null
+  const draftPaused = !draftChecked || Boolean(restorable) || skipSave.current
+  const hasDraftContentRef = useRef(hasDraftContent)
+  hasDraftContentRef.current = hasDraftContent
+  const draftPausedRef = useRef(draftPaused)
+  draftPausedRef.current = draftPaused
   // Nothing is written to the device key until the stored draft under it has
   // been read. The account read confirms the session and supplies the key in one
   // commit, and this effect is declared before the one that reads storage, so
   // without the gate it saved first — overwriting a stored draft with whatever
   // was typed on the cold document, and then offering that back as the "stored
   // draft". Both pieces of writing were the author's; one was destroyed silently.
-  useEffect(() => {
-    if (
-      !draftChecked ||
-      !key ||
-      session.authenticated !== true ||
-      !active.current ||
-      wasExplicitSignOut() ||
-      skipSave.current ||
-      restorable ||
-      (!form.content && !form.title && !form.tags && form.kind === 'blank')
-    )
-      return
-    const value = draftValueForStorage(form, uncertain)
-    // Debounce the whole-draft write; this effect runs on every keystroke.
-    const timer = setTimeout(() => {
-      try {
-        localStorage.setItem(key, JSON.stringify({ at: Date.now(), value }))
+  const { flushDraft, suppressDraft } = useDraftLifecycle({
+    key: draftKey,
+    value: draftPayload,
+    dirty: hasDraftContent,
+    paused: draftPaused,
+    onPersist: persisted => {
+      if (!active.current) return
+      if (persisted) {
         setSavedDraft(true)
         setDraftError(false)
-      } catch {
+      } else if (hasDraftContentRef.current && !draftPausedRef.current && !skipSave.current && !wasExplicitSignOut()) {
         setDraftError(true)
       }
-    }, 500)
-    return () => clearTimeout(timer)
-  }, [draftChecked, form, key, restorable, session.authenticated, uncertain])
+    },
+  })
+  useEffect(() => {
+    if (!composerHandleRef) return
+    composerHandleRef.current = {
+      flushBeforeClose() {
+        if (skipSave.current || restorable || !hasDraftContent) return 'clean'
+        if (!draftChecked || !key || session.authenticated !== true) return 'failed'
+        return flushDraft() ? 'saved' : 'failed'
+      },
+    }
+    return () => {
+      composerHandleRef.current = null
+    }
+  }, [composerHandleRef, draftChecked, flushDraft, hasDraftContent, key, restorable, session.authenticated])
   function change(patch: Partial<Draft>) {
     dirtyRef.current = true
     onTyped()
@@ -857,8 +882,8 @@ function Composer({
         dirtyRef.current = false
         modeTouched.current = false
         if (liveWrite(writeIdentity)) rememberTags(tags)
+        suppressDraft()
         try {
-          localStorage.removeItem(key)
           localStorage.removeItem(`diary-quick-reminder:${accountId}`)
         } catch {
           /* In-memory draft cleared on success. */
@@ -921,11 +946,7 @@ function Composer({
   function discardStored() {
     setRestorable(null)
     if (!key) return
-    try {
-      localStorage.removeItem(key)
-    } catch {
-      setDraftError(true)
-    }
+    clearDraftEnvelope(key)
   }
   function discard() {
     modeTouched.current = false
@@ -937,12 +958,7 @@ function Composer({
     setRestorable(null)
     setForm(empty(incomingDate, captureRef.current?.symbol, captureRef.current ?? undefined, seed))
     setLookupAttempt(value => value + 1)
-    if (!key) return
-    try {
-      localStorage.removeItem(key)
-    } catch {
-      setDraftError(true)
-    }
+    suppressDraft()
   }
   const selectedTags = splitTags(form.tags)
   const toggleTag = (tag: string) =>
@@ -1001,7 +1017,31 @@ function Composer({
   }
   return (
     <div className="quick-composer">
-      <CaptureNotice context={captureContext} issue={captureIssue} />
+      {captureContext && onClearContext ? (
+        <div className="quick-context-bar">
+          <CaptureNotice context={captureContext} issue={captureIssue} />
+          <button
+            type="button"
+            className="quiet-button button-compact"
+            onClick={() => {
+              captureRef.current = null
+              setForm(current => {
+                const matchesContext = current.stockSymbols.trim().toUpperCase() === captureContext.symbol
+                return {
+                  ...current,
+                  ...(matchesContext ? { stockSymbols: '' } : {}),
+                  captureContext: undefined,
+                }
+              })
+              onClearContext()
+            }}
+          >
+            {c.clearContext}
+          </button>
+        </div>
+      ) : (
+        <CaptureNotice context={captureContext} issue={captureIssue} />
+      )}
       {restorable && (
         <div role="status" className="quick-restore">
           <button ref={restoreRef} type="button" onClick={restore}>
@@ -1019,10 +1059,25 @@ function Composer({
           </button>
         </div>
       )}
-      <form ref={formRef} onSubmit={save} aria-busy={pending}>
+      <form
+        ref={formRef}
+        onSubmit={save}
+        onKeyDown={event => onFormSubmitShortcut(event, submitDisabled)}
+        aria-busy={pending}
+      >
         <fieldset disabled={pending || uncertain}>
           <div className="authoring-grid">
-            <section className="quick-writing authoring-writing" aria-labelledby="quick-writing-title">
+            <section
+              className="quick-writing authoring-writing"
+              aria-labelledby="quick-writing-title"
+              onKeyDown={event =>
+                onMarkdownShortcut(event, {
+                  canFormat: !preview && event.target === contentRef.current,
+                  onFormat: formatQuickContent,
+                  onTogglePreview: () => setPreview(!preview),
+                })
+              }
+            >
               <h2 id="quick-writing-title">{t('content')}</h2>
               {/* The control that rewrites the writing sits above the writing it rewrites. */}
               <div className="authoring-field quick-template">
@@ -1047,6 +1102,7 @@ function Composer({
                 preview={preview}
                 onTogglePreview={() => setPreview(!preview)}
                 onFormat={formatQuickContent}
+                text={form.content}
                 status={
                   <p className={draftError ? 'authoring-status is-error' : 'authoring-status'} role="status">
                     {draftError ? c.draftError : announce || (savedDraft ? c.draft : '')}
@@ -1078,20 +1134,6 @@ function Composer({
                   required
                   value={form.content}
                   onChange={event => change({ content: event.target.value, contentTouched: true })}
-                  onKeyDown={event => {
-                    /* Ctrl/Cmd+Enter only: plain Enter keeps inserting a newline and an IME Enter stays with the candidate. requestSubmit keeps save() and every submit-disabled condition authoritative. */ if (
-                      event.defaultPrevented ||
-                      event.nativeEvent.isComposing ||
-                      event.altKey ||
-                      event.shiftKey ||
-                      event.key !== 'Enter' ||
-                      !(event.metaKey || event.ctrlKey)
-                    )
-                      return
-                    event.preventDefault()
-                    if (submitDisabled) return
-                    event.currentTarget.form?.requestSubmit()
-                  }}
                   aria-invalid={invalidField(error, 'content')}
                   aria-describedby={error ? 'quick-error quick-submit-shortcut' : 'quick-submit-shortcut'}
                 />

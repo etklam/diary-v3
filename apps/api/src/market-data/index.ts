@@ -5,8 +5,13 @@ import {
   marketRangeSchema,
   marketQuoteSchema,
   marketHistoricalSchema,
+  marketIntervalSchema,
+  marketOhlcvSchema,
   type MarketQuote,
   type MarketHistorical,
+  type MarketInterval,
+  type MarketOhlcv,
+  type MarketOhlcvBar,
   type MarketRange,
 } from '../../../../packages/contracts/src/market'
 import { createYahooQueue, MarketDataError } from './queue'
@@ -23,7 +28,7 @@ export type YahooUpstream = {
     options: {
       period1: Date
       period2: Date
-      interval: '1d' | '5m' | '1mo'
+      interval: '1d' | '1wk' | '5m' | '1mo'
       return: 'array'
       includePrePost?: boolean
     },
@@ -105,6 +110,37 @@ function historicalData(raw: unknown): MarketHistorical {
   )
 }
 
+function ohlcvData(raw: unknown): MarketOhlcv {
+  const quotes = object(raw).quotes
+  if (!Array.isArray(quotes)) throw new MarketDataError('Yahoo OHLCV response malformed')
+  // A Map keeps the latest entry for duplicate timestamps while sorting below
+  // rebuilds ascending order regardless of provider ordering.
+  const byTimestamp = new Map<number, MarketOhlcvBar>()
+  for (const value of quotes) {
+    const bar = object(value)
+    const date = instant(bar.date)
+    const close = finite(bar.close)
+    if (date === null || close === null) continue
+    const timestamp = Math.floor(Date.parse(date) / 1000)
+    if (!Number.isFinite(timestamp)) continue
+    const open = finite(bar.open) ?? close
+    // Providers can emit inconsistent high/low. Normalize so the OHLC shape
+    // always contains the open and close, without inventing missing prices.
+    const high = Math.max(finite(bar.high) ?? close, open, close)
+    const low = Math.min(finite(bar.low) ?? close, open, close)
+    const rawVolume = finite(bar.volume)
+    byTimestamp.set(timestamp, {
+      timestamp,
+      open,
+      high,
+      low,
+      close,
+      volume: rawVolume !== null && rawVolume >= 0 ? rawVolume : null,
+    })
+  }
+  return marketOhlcvSchema.parse([...byTimestamp.values()].sort((a, b) => a.timestamp - b.timestamp))
+}
+
 export function rangeStart(range: MarketRange, now: Date) {
   if (range === 'max') return new Date('1970-01-01T00:00:00.000Z')
   const months = { '1mo': 1, '3mo': 3, '6mo': 6, '1y': 12, '5y': 60 }[range]
@@ -140,7 +176,21 @@ export function createMarketData(options: {
   const cache = new Map<string, { data: unknown; fetchedAt: string; expiresAt: number; bytes: number }>()
   let cacheBytes = 0
   const estimateBytes = (data: unknown) => {
-    if (Array.isArray(data)) return 64 + data.length * 48
+    if (Array.isArray(data)) {
+      const sample = data[0]
+      // OHLCV bars retain six numeric fields, roughly double a historical
+      // `{ timestamp, close }` point, so size the cache budget accordingly.
+      const perBar =
+        sample !== null &&
+        typeof sample === 'object' &&
+        'open' in sample &&
+        'high' in sample &&
+        'low' in sample &&
+        'close' in sample
+          ? 96
+          : 48
+      return 64 + data.length * perBar
+    }
     return 512
   }
   const evictOldest = () => {
@@ -214,6 +264,34 @@ export function createMarketData(options: {
             symbol,
             { period1: rangeStart(range, at), period2: at, interval: '1d', return: 'array' },
             signal,
+          ),
+        )
+      },
+      bypass,
+      undefined,
+      signal,
+    )
+  }
+  function ohlcv(
+    input: string,
+    rangeInput: MarketRange = '1y',
+    intervalInput: MarketInterval = '1d',
+    bypass = false,
+    signal?: AbortSignal,
+  ): Promise<MarketRead<MarketOhlcv>> {
+    const symbol = marketSymbolSchema.parse(input)
+    const range = marketRangeSchema.parse(rangeInput)
+    const interval = marketIntervalSchema.parse(intervalInput)
+    return read(
+      `ohlcv:${symbol}:${range}:${interval}`,
+      'historical',
+      async upstreamSignal => {
+        const at = now()
+        return ohlcvData(
+          await options.upstream.chart(
+            symbol,
+            { period1: rangeStart(range, at), period2: at, interval, return: 'array' },
+            upstreamSignal,
           ),
         )
       },
@@ -503,6 +581,7 @@ export function createMarketData(options: {
   return {
     quote,
     historical,
+    ohlcv,
     intraday,
     monthly,
     dailyPrices,

@@ -5,6 +5,7 @@ import {
   CAPTURE_SHARE_QUERY_MAX_LENGTH,
   buildCapturePath,
   buildCompanyPath,
+  captureContextFromPathname,
   composeSharedContent,
   parseCaptureContext,
   safeCaptureReturnPath,
@@ -151,5 +152,35 @@ describe('web share target handoff', () => {
     expect(parseCaptureContext('?open=other').issue).toBe('unknown-query')
     expect(parseCaptureContext('?tradeType=HOLD').issue).toBe('unknown-query')
     expect(parseCaptureContext('?tradePrice=0').issue).toBe('unknown-query')
+  })
+})
+
+describe('capture context from a company route', () => {
+  it('links the stock detail routes to their normalized company symbol', () => {
+    expect(captureContextFromPathname('/stocks/NVDA')).toEqual({ source: 'company', symbol: 'NVDA' })
+    expect(captureContextFromPathname('/stocks/nvda')).toEqual({ source: 'company', symbol: 'NVDA' })
+    expect(captureContextFromPathname('/stocks/brk.b/thesis')).toEqual({ source: 'company', symbol: 'BRK.B' })
+    expect(captureContextFromPathname('/stocks/AAPL/gurus')).toEqual({ source: 'company', symbol: 'AAPL' })
+    expect(captureContextFromPathname('/stocks/NVDA/')).toEqual({ source: 'company', symbol: 'NVDA' })
+  })
+
+  it('never turns a non-company stock route into symbol context', () => {
+    expect(captureContextFromPathname('/stocks/watchlist')).toBeNull()
+    expect(captureContextFromPathname('/stocks/alerts')).toBeNull()
+    expect(captureContextFromPathname('/stocks/WatchList')).toBeNull()
+    // Index aliases are not diary symbols and must not prefill.
+    expect(captureContextFromPathname('/stocks/%5EGSPC')).toBeNull()
+    expect(captureContextFromPathname('/stocks/SPX')).toBeNull()
+    // Malformed percent encoding is rejected rather than guessed.
+    expect(captureContextFromPathname('/stocks/%E0%A4%A')).toBeNull()
+  })
+
+  it('ignores everything that is not a stock detail destination', () => {
+    expect(captureContextFromPathname('/')).toBeNull()
+    expect(captureContextFromPathname('/stocks')).toBeNull()
+    expect(captureContextFromPathname('/stocks/')).toBeNull()
+    expect(captureContextFromPathname('/stocks/AAPL/other')).toBeNull()
+    expect(captureContextFromPathname('/diaries/quick')).toBeNull()
+    expect(captureContextFromPathname('/stocks/NVDA/review')).toBeNull()
   })
 })

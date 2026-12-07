@@ -24,6 +24,16 @@ export { calculatePositionSizing, positionSizingStrategies, validatePositionSizi
 export { calculateTradePlanExecution } from './trade-plan-execution'
 export { computeTradePlanMetrics } from './trade-plan-metrics'
 export type { TradePlanMetricInput, TradePlanMetrics } from './trade-plan-metrics'
+export {
+  computeSma,
+  computeEma,
+  computeBollingerBands,
+  computeRsi,
+  computeMacd,
+  computeAtr,
+  computeHeikinAshi,
+} from './indicators'
+export type { OhlcvBarLike, IndicatorPoint, BollingerBandsPoint, MacdPoint } from './indicators'
 export { parseCsvRecords, inferTradeCsvColumns, mapTradeCsvRows } from './trade-csv'
 export type { TradeCsvColumnMapping, TradeCsvField, TradeCsvParseResult, TradeCsvRowError } from './trade-csv'
 export type {

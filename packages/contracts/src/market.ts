@@ -34,9 +34,34 @@ export const marketHistoricalQuerySchema = z.object({
   nocache: z.enum(['1', 'true', '0', 'false']).optional(),
 })
 export const marketQuoteQuerySchema = z.object({ nocache: z.enum(['1', 'true', '0', 'false']).optional() })
+
+/** Chart intervals for the additive OHLCV surface; daily historical stays separate. */
+export const marketIntervalSchema = z.enum(['1d', '1wk', '1mo'])
+export const marketOhlcvBarSchema = z
+  .object({
+    timestamp: z.number().int(),
+    open: z.number(),
+    high: z.number(),
+    low: z.number(),
+    close: z.number(),
+    volume: z.number().nullable(),
+  })
+  .strict()
+export const marketOhlcvSchema = z.array(marketOhlcvBarSchema)
+export const marketOhlcvQuerySchema = z
+  .object({
+    symbol: marketSymbolSchema,
+    range: marketRangeSchema.optional().default('1y'),
+    interval: marketIntervalSchema.optional().default('1d'),
+  })
+  .strict()
+
 export type MarketQuote = z.infer<typeof marketQuoteSchema>
 export type MarketHistorical = z.infer<typeof marketHistoricalSchema>
 export type MarketRange = z.infer<typeof marketRangeSchema>
+export type MarketInterval = z.infer<typeof marketIntervalSchema>
+export type MarketOhlcvBar = z.infer<typeof marketOhlcvBarSchema>
+export type MarketOhlcv = z.infer<typeof marketOhlcvSchema>
 
 export const spxSessionSummarySchema = z
   .object({

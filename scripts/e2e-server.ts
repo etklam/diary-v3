@@ -168,11 +168,20 @@ try {
           if (symbol === 'EMPTY') return { quotes: [] }
           if (options.interval === '1d' && options.period1 < new Date('2026-01-02T00:00:00.000Z'))
             return { quotes: rotationHistory.map(row => ({ ...row, date: new Date(row.date) })) }
+          if (options.interval === '1wk') {
+            const weekStart = new Date('2026-09-04T15:00:00.000Z')
+            const quotes = Array.from({ length: 8 }, (_, index) => {
+              const close = 120 + index * 2
+              const date = new Date(weekStart.getTime() - (7 - index) * 7 * 86_400_000)
+              return { date, open: close - 1, high: close + 1.5, low: close - 2, close, volume: 500_000 + index }
+            })
+            return { quotes }
+          }
           if (options.interval === '1mo')
             return {
               quotes: [
-                { date: new Date('2026-01-01Z'), close: 100 },
-                { date: new Date('2026-02-01Z'), close: 102 },
+                { date: new Date('2026-01-01Z'), open: 98, high: 101, low: 97, close: 100, volume: 1_000_000 },
+                { date: new Date('2026-02-01Z'), open: 100, high: 103, low: 99, close: 102, volume: 900_000 },
               ],
             }
           if (options.interval === '5m')
@@ -182,11 +191,34 @@ try {
                 { date: new Date('2026-09-04T15:00:00Z'), open: 104, high: 110, low: 103, close: 110 },
               ],
             }
+          // Daily closes stay unchanged so historical assertions hold; the
+          // extra fields only feed the additive OHLCV surface.
           return {
             quotes: [
-              { date: new Date('2026-09-02T15:00:00Z'), close: 105 },
-              { date: new Date('2026-09-03T15:00:00Z'), close: 108 },
-              { date: new Date('2026-09-04T15:00:00Z'), close: 110 },
+              {
+                date: new Date('2026-09-02T15:00:00Z'),
+                open: 103,
+                high: 106,
+                low: 102,
+                close: 105,
+                volume: 1_000_000,
+              },
+              {
+                date: new Date('2026-09-03T15:00:00Z'),
+                open: 105,
+                high: 109,
+                low: 104,
+                close: 108,
+                volume: 1_100_000,
+              },
+              {
+                date: new Date('2026-09-04T15:00:00Z'),
+                open: 108,
+                high: 111,
+                low: 107,
+                close: 110,
+                volume: 1_200_000,
+              },
             ],
           }
         },

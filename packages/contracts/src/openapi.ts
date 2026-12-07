@@ -119,6 +119,8 @@ import {
   marketSymbolSchema,
   marketQuoteSchema,
   marketHistoricalSchema,
+  marketOhlcvSchema,
+  marketIntervalSchema,
   marketRangeSchema,
   spxSessionSummarySchema,
 } from './market.js'
@@ -350,6 +352,7 @@ const UpdateUserSettings = registry.register('UpdateUserSettings', updateUserSet
 const UserSettingsResponse = registry.register('UserSettingsResponse', userSettingsResponseSchema.clone())
 const MarketQuote = registry.register('MarketQuote', marketQuoteSchema.clone())
 const MarketHistorical = registry.register('MarketHistorical', marketHistoricalSchema.clone())
+const MarketOhlcv = registry.register('MarketOhlcv', marketOhlcvSchema.clone())
 const DiaryListResponse = registry.register('DiaryListResponse', diaryListResponseSchema.clone())
 const DiarySummaryListResponse = registry.register('DiarySummaryListResponse', diarySummaryListResponseSchema.clone())
 const DiarySearchSnippetHeaders = z.object({ 'x-diary-search-snippet': z.string().optional() }).strict()
@@ -1003,6 +1006,29 @@ registry.registerPath({
       headers: marketFreshnessHeaders,
     },
     ...errors([400, 401, 429, 502, 500]),
+  },
+})
+registry.registerPath({
+  method: 'get',
+  path: '/api/market/ohlcv',
+  tags: ['Market'],
+  operationId: 'marketOhlcvGet',
+  description:
+    'Guest-accessible OHLCV bars for a range and interval. Missing values are normalized, never interpolated.',
+  security: [{}, { accessTokenCookie: [] }, { bearerAuth: [] }],
+  request: {
+    query: z.object({
+      symbol: marketSymbolParameter,
+      range: marketRangeSchema.default('1y'),
+      interval: marketIntervalSchema.default('1d'),
+    }),
+  },
+  responses: {
+    200: {
+      ...json(MarketOhlcv, 'Ascending OHLCV bars with Unix-second timestamps and nullable volume'),
+      headers: marketFreshnessHeaders,
+    },
+    ...errors([400, 404, 502, 504]),
   },
 })
 registry.registerPath({

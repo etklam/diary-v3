@@ -72,7 +72,7 @@ test('command palette searches diary text, reaches sidebar-less routes and opens
   // A route with no sidebar slot is reachable by name.
   await page.keyboard.press('ControlOrMeta+k')
   await palette.getByRole('combobox').fill('strategy performance')
-  await palette.getByRole('option').filter({ hasText: 'Strategy performance' }).click()
+  await palette.getByRole('option', { name: 'Strategy performance', exact: true }).click()
   await expect(page).toHaveURL(/\/strategy-performance$/)
 
   // A bare ticker opens the company page directly.
@@ -310,7 +310,8 @@ test('command palette resolves Guru and company names to institutional research'
   const palette = page.getByRole('dialog', { name: 'Search', exact: true })
   const field = palette.getByRole('combobox')
   await field.fill('Warren Buffett')
-  const namedGuru = palette.getByRole('option').filter({ hasText: 'Warren Buffett' })
+  // The search-all fallback also echoes the query, so match the guru option name.
+  const namedGuru = palette.getByRole('option', { name: /^Warren Buffett/ })
   await expect(namedGuru).toBeVisible()
   await palette.getByRole('button', { name: 'Close' }).click()
   await expect(palette).toBeHidden()
@@ -325,7 +326,7 @@ test('command palette resolves Guru and company names to institutional research'
   await page.goto('/timeline')
   await page.getByTestId('command-palette-trigger').click()
   await palette.getByRole('combobox').fill('Synthetic Systems')
-  const company = palette.getByRole('option').filter({ hasText: 'Synthetic Systems' })
+  const company = palette.getByRole('option', { name: /^Synthetic Systems/ })
   await expect(company).toBeVisible()
   await company.click()
   await expect(page).toHaveURL(/\/stocks\/SYN\/gurus$/)

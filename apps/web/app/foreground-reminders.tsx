@@ -3,7 +3,9 @@ import { Link } from 'react-router'
 import { io } from 'socket.io-client'
 import { priceAlertListResponseSchema, type PriceAlertResponse } from '@diary/contracts/price-alerts'
 import { alertListResponseSchema, type AlertResponse } from '@diary/contracts/alerts'
-import { Disclosure, DisclosureSummary, api, useUi } from './ui'
+import { ActionButton, Disclosure, DisclosureSummary, api, useUi } from './ui'
+import { apiFailure } from './api-error'
+import { CaptureEntry } from './capture-entry'
 import { defineCopy } from './locale-copy'
 import { useSessionState } from './session'
 
@@ -17,6 +19,7 @@ const reminderBannerCopy = defineCopy(
     dismiss: '忽略',
     snooze1d: '延後 1 天',
     openDiary: '開啟日記',
+    actionFailed: '無法更新提醒狀態，請再試一次。',
   },
   {
     'zh-CN': {
@@ -28,6 +31,7 @@ const reminderBannerCopy = defineCopy(
       dismiss: '忽略',
       snooze1d: '延后 1 天',
       openDiary: '打开日记',
+      actionFailed: '无法更新提醒状态，请再试一次。',
     },
     en: {
       dueReminders: 'Due reminders',
@@ -38,6 +42,7 @@ const reminderBannerCopy = defineCopy(
       dismiss: 'Dismiss',
       snooze1d: 'Snooze +1d',
       openDiary: 'Open diary',
+      actionFailed: 'Could not update this reminder. Try again.',
     },
   },
 )
@@ -62,12 +67,14 @@ export function ForegroundReminders() {
   const [priceCount, setPriceCount] = useState(0)
   const [dueAlerts, setDueAlerts] = useState<AlertResponse[]>([])
   const [triggeredPrices, setTriggeredPrices] = useState<PriceAlertResponse[]>([])
-  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [pendingAction, setPendingAction] = useState<{ id: string; kind: 'dismiss' | 'snooze' } | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   useEffect(() => {
     setCount(0)
     setPriceCount(0)
     setDueAlerts([])
     setTriggeredPrices([])
+    setActionError(null)
     if (!session.authenticated) return
     let active = true,
       timer: ReturnType<typeof setTimeout> | undefined
@@ -163,25 +170,29 @@ export function ForegroundReminders() {
   }, [session.authenticated, session.revision])
 
   async function handleDismiss(id: string) {
-    if (pendingId) return
-    setPendingId(id)
+    if (pendingAction) return
+    setPendingAction({ id, kind: 'dismiss' })
+    setActionError(null)
     try {
       const result = await api.PUT('/api/alerts/{id}/dismiss', { params: { path: { id } } })
       if (result.response.ok) {
         setDueAlerts(current => current.filter(row => row.id !== id))
         setCount(current => Math.max(0, current - 1))
         window.dispatchEvent(new Event('diary-reminders-changed'))
+      } else {
+        setActionError(apiFailure(result.error, c.actionFailed).message)
       }
     } catch {
-      /* Leave the reminder visible; the next poll retries. */
+      setActionError(c.actionFailed)
     } finally {
-      setPendingId(null)
+      setPendingAction(null)
     }
   }
 
   async function handleSnooze1d(id: string) {
-    if (pendingId) return
-    setPendingId(id)
+    if (pendingAction) return
+    setPendingAction({ id, kind: 'snooze' })
+    setActionError(null)
     try {
       const triggerAt = new Date(Date.now() + 86_400_000).toISOString()
       const result = await api.PUT('/api/alerts/{id}/snooze', { params: { path: { id } }, body: { triggerAt } })
@@ -189,11 +200,13 @@ export function ForegroundReminders() {
         setDueAlerts(current => current.filter(row => row.id !== id))
         setCount(current => Math.max(0, current - 1))
         window.dispatchEvent(new Event('diary-reminders-changed'))
+      } else {
+        setActionError(apiFailure(result.error, c.actionFailed).message)
       }
     } catch {
-      /* Leave the reminder visible; the next poll retries. */
+      setActionError(c.actionFailed)
     } finally {
-      setPendingId(null)
+      setPendingAction(null)
     }
   }
 
@@ -211,27 +224,34 @@ export function ForegroundReminders() {
               <DisclosureSummary>
                 {c.showItems} ({Math.min(dueAlerts.length, 5)})
               </DisclosureSummary>
+              {actionError && (
+                <p className="error" role="alert">
+                  {actionError}
+                </p>
+              )}
               <ul className="foreground-reminders-list">
                 {dueAlerts.slice(0, 5).map(row => (
                   <li key={row.id}>
                     <span>{row.message}</span>{' '}
                     <Link to={`/diaries/${row.diaryId}`}>{row.diary?.title ?? c.openDiary}</Link>{' '}
-                    <button
+                    <ActionButton
                       type="button"
                       className="secondary button-compact"
-                      disabled={pendingId === row.id}
+                      pending={pendingAction?.id === row.id && pendingAction.kind === 'snooze'}
+                      disabled={pendingAction !== null}
                       onClick={() => void handleSnooze1d(row.id)}
                     >
                       {c.snooze1d}
-                    </button>{' '}
-                    <button
+                    </ActionButton>{' '}
+                    <ActionButton
                       type="button"
                       className="quiet-button button-compact"
-                      disabled={pendingId === row.id}
+                      pending={pendingAction?.id === row.id && pendingAction.kind === 'dismiss'}
+                      disabled={pendingAction !== null}
                       onClick={() => void handleDismiss(row.id)}
                     >
                       {c.dismiss}
-                    </button>
+                    </ActionButton>
                   </li>
                 ))}
               </ul>
@@ -253,7 +273,10 @@ export function ForegroundReminders() {
               <ul className="foreground-reminders-list">
                 {triggeredPrices.slice(0, 5).map(row => (
                   <li key={row.id}>
-                    <strong>{row.symbol}</strong> · {row.message ?? row.type}{' '}
+                    <strong>
+                      <Link to={`/stocks/${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link>
+                    </strong>{' '}
+                    · {row.message ?? row.type} <CaptureEntry symbol={row.symbol} />{' '}
                     <Link to="/stocks/alerts">{c.viewPrices}</Link>
                   </li>
                 ))}

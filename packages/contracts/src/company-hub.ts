@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { calendarDateSchema, serializedIdSchema, utcInstantSchema } from './common.js'
 import { currentInvestmentThesisSchema, thesisReviewRecordSchema } from './investment-thesis.js'
+import { priceAlertMovingAverageDirectionSchema, priceAlertTypeSchema } from './price-alerts.js'
+import { tradePlanStatusSchema } from './trade-plan.js'
 import { stockSymbolSchema } from './watchlist.js'
 import { stockTimelineSourceTypeSchema } from './stock-timeline-source.js'
 
@@ -62,6 +64,44 @@ export const companyHubEvidenceSchema = z
   })
   .strict()
 
+/**
+ * Decision-overlay projections. They intentionally expose only safe metadata:
+ * no diary bodies, trade notes, alert messages, or thesis text.
+ */
+export const companyHubTradeSchema = z
+  .object({
+    id: z.string(),
+    diaryId: z.string().nullable(),
+    type: z.enum(['BUY', 'SELL']),
+    quantity: z.string(),
+    price: z.string(),
+    tradeDate: z.string(),
+  })
+  .strict()
+
+export const companyHubTradePlanSchema = z
+  .object({
+    id: z.string(),
+    status: tradePlanStatusSchema,
+    setupType: z.string().nullable(),
+    entryPrice: z.string().nullable(),
+    entryZoneLow: z.string().nullable(),
+    entryZoneHigh: z.string().nullable(),
+    stopLoss: z.string().nullable(),
+    targetPrice: z.string().nullable(),
+  })
+  .strict()
+
+export const companyHubPriceAlertSchema = z
+  .object({
+    id: z.string(),
+    type: priceAlertTypeSchema,
+    threshold: z.string().nullable(),
+    movingAverageDirection: priceAlertMovingAverageDirectionSchema.nullable(),
+    isTriggered: z.boolean(),
+  })
+  .strict()
+
 export const companyHubResponseSchema = z
   .object({
     company: z
@@ -80,10 +120,18 @@ export const companyHubResponseSchema = z
     notes: z.array(companyHubNoteSchema).max(10),
     evidence: z.array(companyHubEvidenceSchema).max(10),
     relatedDiaries: z.array(companyHubDiarySchema).max(10),
+    // Optional so existing consumers and route mocks with the older hub shape
+    // keep parsing; a server that omits them is still valid.
+    trades: z.array(companyHubTradeSchema).max(200).optional(),
+    tradePlans: z.array(companyHubTradePlanSchema).max(20).optional(),
+    priceAlerts: z.array(companyHubPriceAlertSchema).max(50).optional(),
   })
   .strict()
 
 export type CompanyHoldingState = z.infer<typeof companyHoldingStateSchema>
 export type CompanyHubPosition = z.infer<typeof companyHubPositionSchema>
 export type CompanyHubDiary = z.infer<typeof companyHubDiarySchema>
+export type CompanyHubTrade = z.infer<typeof companyHubTradeSchema>
+export type CompanyHubTradePlan = z.infer<typeof companyHubTradePlanSchema>
+export type CompanyHubPriceAlert = z.infer<typeof companyHubPriceAlertSchema>
 export type CompanyHubResponse = z.infer<typeof companyHubResponseSchema>

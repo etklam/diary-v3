@@ -3,9 +3,9 @@ import { PortfolioExposure } from '../portfolio-exposure'
 import { PortfolioValuation } from '../portfolio-valuation'
 import { TradeExport } from '../trade-export'
 import { RecentRealizedTrades } from '../recent-realized-trades'
-import { CaveatMark } from '../figure-caveat'
+import { CaveatMark, CaveatNote, CaveatNotes } from '../figure-caveat'
 import { CaptureEntry } from '../capture-entry'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { signInPath, useSessionState } from '../session'
 import { Link } from 'react-router'
 import {
@@ -14,10 +14,26 @@ import {
   type PortfolioLedgerResponse,
   type PortfolioOverviewResponse,
 } from '@diary/contracts/portfolio-overview'
-import { api, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
+import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { ledgerCopy } from '../ledger-copy'
-import { formatAmount, formatInstantUtc, formatMarketValue, formatQuantity, marketClass } from '../market-display'
+import {
+  formatAmount,
+  formatInstantUtc,
+  formatMarketValue,
+  formatPercent,
+  formatQuantity,
+  formatSignedPercent,
+  marketClass,
+} from '../market-display'
+import {
+  buildHoldingDisplayRows,
+  filterAndSortHoldings,
+  nextHoldingsSort,
+  type HoldingsSort,
+  type HoldingsSortKey,
+} from '../holdings-view'
+import { Icon } from '../icons'
 import '../ledger.css'
 
 const copy = {
@@ -27,6 +43,8 @@ const copy = {
     price: 'Current price',
     value: 'Market value',
     pnl: 'Gain / loss',
+    returnPct: 'Return %',
+    weightPct: 'Weight',
     status: 'Quote status',
     missing: 'No quote',
     stale: 'Stale',
@@ -38,6 +56,11 @@ const copy = {
     strategy: 'Strategy performance',
     changed: 'Transactions changed during loading. Refresh to align prices and holdings.',
     refresh: 'Refresh prices',
+    filterLabel: 'Filter symbols',
+    filterPlaceholder: 'Search symbol…',
+    filterEmpty: 'No holdings match this symbol filter.',
+    clearFilter: 'Clear filter',
+    weightCaveat: 'Weights divide each priced position by total priced market value; unpriced positions show —.',
   },
   'zh-TW': {
     scroll: '橫向捲動表格，可查看價格與報價狀態。',
@@ -45,6 +68,8 @@ const copy = {
     price: '現價',
     value: '市值',
     pnl: '盈虧',
+    returnPct: '報酬率',
+    weightPct: '佔比',
     status: '報價狀態',
     missing: '缺少報價',
     stale: '已過時',
@@ -56,6 +81,11 @@ const copy = {
     strategy: '策略績效',
     changed: '載入期間交易已有變更，請重新整理以對齊持倉與估值。',
     refresh: '更新報價',
+    filterLabel: '篩選代號',
+    filterPlaceholder: '輸入股票代號…',
+    filterEmpty: '沒有符合此代號篩選的持倉。',
+    clearFilter: '清除篩選',
+    weightCaveat: '佔比以各已報價持倉市值除以已報價總市值計算；缺少報價的持倉顯示 —。',
   },
   'zh-CN': {
     scroll: '横向滚动表格，可查看价格与报价状态。',
@@ -63,6 +93,8 @@ const copy = {
     price: '现价',
     value: '市值',
     pnl: '盈亏',
+    returnPct: '回报率',
+    weightPct: '占比',
     status: '报价状态',
     missing: '缺少报价',
     stale: '已过时',
@@ -74,6 +106,11 @@ const copy = {
     strategy: '策略绩效',
     changed: '加载期间交易已有变更，请刷新以对齐持仓与估值。',
     refresh: '更新报价',
+    filterLabel: '筛选代码',
+    filterPlaceholder: '输入股票代码…',
+    filterEmpty: '没有符合此代码筛选的持仓。',
+    clearFilter: '清除筛选',
+    weightCaveat: '占比以各已报价持仓市值除以已报价总市值计算；缺少报价的持仓显示 —。',
   },
 }
 
@@ -100,9 +137,13 @@ export default function Holdings() {
     [marketAttempt, retryMarket] = useState(0)
   const [ledgerLoading, setLedgerLoading] = useState(false),
     [marketLoading, setMarketLoading] = useState(false)
+  const [symbolFilter, setSymbolFilter] = useState('')
+  const [sort, setSort] = useState<HoldingsSort>(null)
   useEffect(() => {
     if (session.authenticated !== true) {
       setLedger(null)
+      setSymbolFilter('')
+      setSort(null)
       return
     }
     const controller = new AbortController()
@@ -178,6 +219,28 @@ export default function Holdings() {
   const sectionError = (section: { status: string; error?: unknown } | undefined, fallback: Failure | null) =>
     section?.status === 'failed' ? apiFailure({ data: section.error }, t('failed')) : fallback
   const amount = (value: number | string | null) => formatAmount(locale, value)
+  const displayRows = useMemo(() => (data ? buildHoldingDisplayRows(data.holdings, valuation) : []), [data, valuation])
+  const visibleRows = useMemo(
+    () => filterAndSortHoldings(displayRows, symbolFilter, sort),
+    [displayRows, symbolFilter, sort],
+  )
+  const columns: ReadonlyArray<{
+    key: string
+    label: string
+    sortKey?: HoldingsSortKey
+    mark?: string
+  }> = [
+    { key: 'symbol', label: l.symbol, sortKey: 'symbol' },
+    { key: 'quantity', label: l.quantity },
+    { key: 'avgCost', label: l.avgCost },
+    { key: 'totalCost', label: l.totalCost, sortKey: 'totalCost' },
+    { key: 'price', label: c.price },
+    { key: 'value', label: c.value, sortKey: 'value' },
+    { key: 'pnl', label: c.pnl, sortKey: 'pnl' },
+    { key: 'returnPct', label: c.returnPct, sortKey: 'returnPct' },
+    { key: 'weightPct', label: c.weightPct, sortKey: 'weightPct', mark: '‡' },
+    { key: 'status', label: c.status },
+  ]
   if (session.authenticated === false)
     return (
       <section>
@@ -204,85 +267,143 @@ export default function Holdings() {
         <p>{l.empty}</p>
       ) : (
         <>
-          <p className="holdings-scroll-hint muted" id="holdings-scroll-hint">
-            {c.scroll}
-          </p>
-          <div
-            className="holdings-table"
-            role="region"
-            aria-label={c.title}
-            aria-describedby="holdings-scroll-hint"
-            tabIndex={0}
-          >
-            <table aria-label={c.title}>
-              <thead>
-                <tr>
-                  {[l.symbol, l.quantity, l.avgCost, l.totalCost, c.price, c.value, c.pnl, c.status].map(label => (
-                    <th scope="col" key={label}>
-                      {label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {data.holdings.map(row => {
-                  const quote = valuation?.holdings.find(item => item.symbol === row.symbol)
-                  const compatible =
-                    quote && quote.quantity === Number(row.quantity) && quote.totalCost === Number(row.totalCost)
-                  const price = compatible ? quote.price : undefined
-                  const value = price === undefined ? null : price * Number(row.quantity),
-                    pnl = value === null ? null : value - Number(row.totalCost)
-                  const stale =
-                    quote?.source === 'stale' ||
-                    (quote?.quoteAsOf && Date.now() - Date.parse(quote.quoteAsOf) > 72 * 3600_000)
-                  return (
-                    <tr key={row.symbol}>
-                      <th scope="row">
-                        <span className="holdings-symbol">
-                          <Link to={`/stocks/${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link>
-                          <CaptureEntry symbol={row.symbol} />
-                          <Link
-                            className="button quiet-button button-compact"
-                            to={`/diaries/new?symbol=${encodeURIComponent(row.symbol)}&source=company&open=transactions`}
-                          >
-                            {l.record}
-                          </Link>
-                        </span>
-                      </th>
-                      <td>{formatQuantity(locale, row.quantity)}</td>
-                      <td>{amount(row.avgCost)}</td>
-                      <td>{amount(row.totalCost)}</td>
-                      <td>{amount(price ?? null)}</td>
-                      <td>{amount(value)}</td>
-                      <td className={marketClass(pnl)}>{formatMarketValue(locale, pnl, 2)}</td>
-                      <td className="holdings-quote">
-                        {price === undefined ? (
-                          c.missing
-                        ) : stale ? (
-                          <>
-                            {quote?.quoteAsOf ? (
-                              <time dateTime={quote.quoteAsOf}>
-                                {c.stale}
-                                <span className="sr-only"> · {formatInstantUtc(locale, quote.quoteAsOf)}</span>
-                              </time>
-                            ) : (
-                              <>
-                                {c.stale}
-                                <span className="sr-only"> · {c.timeUnknown}</span>
-                              </>
-                            )}
-                            <CaveatMark mark="†" />
-                          </>
-                        ) : (
-                          c.current
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
+          <div className="holdings-toolbar">
+            <label className="holdings-filter-field">
+              {c.filterLabel}
+              <input
+                type="search"
+                value={symbolFilter}
+                placeholder={c.filterPlaceholder}
+                maxLength={32}
+                onChange={event => setSymbolFilter(event.target.value)}
+              />
+            </label>
+            {symbolFilter && (
+              <button
+                type="button"
+                className="quiet-button button-compact holdings-toolbar-clear"
+                onClick={() => setSymbolFilter('')}
+              >
+                {c.clearFilter}
+              </button>
+            )}
           </div>
+          {visibleRows.length === 0 ? (
+            <p className="muted" role="status">
+              {c.filterEmpty}
+            </p>
+          ) : (
+            <>
+              <p className="holdings-scroll-hint muted" id="holdings-scroll-hint">
+                {c.scroll}
+              </p>
+              <div
+                className="holdings-table"
+                role="region"
+                aria-label={c.title}
+                aria-describedby="holdings-scroll-hint"
+                tabIndex={0}
+              >
+                <table aria-label={c.title}>
+                  <thead>
+                    <tr>
+                      {columns.map(col => {
+                        const sortKey = col.sortKey
+                        const active = sortKey && sort?.key === sortKey
+                        const ariaSort = sortKey
+                          ? active
+                            ? sort.direction === 'asc'
+                              ? 'ascending'
+                              : 'descending'
+                            : 'none'
+                          : undefined
+                        const indicator = active ? (sort.direction === 'asc' ? '↑' : '↓') : '↕'
+                        return (
+                          <th scope="col" key={col.key} aria-sort={ariaSort}>
+                            {sortKey ? (
+                              <button
+                                type="button"
+                                className="holdings-sort-button"
+                                onClick={() => setSort(current => nextHoldingsSort(current, sortKey))}
+                              >
+                                {col.label}
+                                {col.mark && <CaveatMark mark={col.mark} />}
+                                <span className="holdings-sort-indicator" aria-hidden="true">
+                                  {indicator}
+                                </span>
+                              </button>
+                            ) : (
+                              col.label
+                            )}
+                          </th>
+                        )
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleRows.map(item => {
+                      const { row, price, value, pnl, returnPct, weightPct, stale, quoteAsOf } = item
+                      return (
+                        <tr key={row.symbol}>
+                          <th scope="row">
+                            <span className="holdings-symbol">
+                              <Link to={`/stocks/${encodeURIComponent(row.symbol)}`}>{row.symbol}</Link>
+                              <CaptureEntry symbol={row.symbol} />
+                              <Link
+                                className="button quiet-button button-compact holdings-record-link"
+                                to={`/diaries/new?symbol=${encodeURIComponent(row.symbol)}&source=company&open=transactions`}
+                                aria-label={`${l.record} ${row.symbol}`}
+                              >
+                                <Icon name="plus" size={14} />
+                                <span className="holdings-record-label">{l.record}</span>
+                              </Link>
+                            </span>
+                          </th>
+                          <td>{formatQuantity(locale, row.quantity)}</td>
+                          <td>{amount(row.avgCost)}</td>
+                          <td>{amount(row.totalCost)}</td>
+                          <td>{amount(price ?? null)}</td>
+                          <td>{amount(value)}</td>
+                          <td className={marketClass(pnl)}>{formatMarketValue(locale, pnl, 2)}</td>
+                          <td className={marketClass(returnPct)}>{formatSignedPercent(locale, returnPct)}</td>
+                          <td aria-describedby={weightPct !== null ? 'holdings-weight-caveat' : undefined}>
+                            {formatPercent(locale, weightPct)}
+                          </td>
+                          <td className="holdings-quote">
+                            {price === undefined ? (
+                              c.missing
+                            ) : stale ? (
+                              <>
+                                {quoteAsOf ? (
+                                  <time dateTime={quoteAsOf}>
+                                    {c.stale}
+                                    <span className="sr-only"> · {formatInstantUtc(locale, quoteAsOf)}</span>
+                                  </time>
+                                ) : (
+                                  <>
+                                    {c.stale}
+                                    <span className="sr-only"> · {c.timeUnknown}</span>
+                                  </>
+                                )}
+                                <CaveatMark mark="†" />
+                              </>
+                            ) : (
+                              c.current
+                            )}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <CaveatNotes>
+                <CaveatNote id="holdings-weight-caveat" mark="‡">
+                  {c.weightCaveat}
+                </CaveatNote>
+              </CaveatNotes>
+            </>
+          )}
           <p className="muted">
             {c.updated}: <time dateTime={data.asOf}>{formatInstantUtc(locale, data.asOf)}</time>
           </p>
@@ -293,16 +414,17 @@ export default function Holdings() {
           {l.record}
         </Link>
         {data && data.holdings.length > 0 && (
-          <button
+          <ActionButton
+            type="button"
             className="secondary"
+            pending={ledgerLoading || marketLoading}
             onClick={() => {
               retryBook()
               retryPrices()
             }}
-            disabled={ledgerLoading || marketLoading}
           >
             {c.refresh}
-          </button>
+          </ActionButton>
         )}
       </div>
       {marketLoading && quotes && <p role="status">{c.refreshing}</p>}

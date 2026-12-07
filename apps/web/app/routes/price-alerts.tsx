@@ -213,6 +213,21 @@ export default function PriceAlerts() {
     }
   }
 
+  async function removeAlert(row: PriceAlertResponse) {
+    if (pending) return
+    const thresholdText =
+      row.type === 'CHANGE_PERCENT' ? `${row.threshold}%` : row.type === 'MOVING_AVG' ? '' : row.threshold
+    const summary = `${row.symbol} · ${conditionLabel(row, c)}${thresholdText ? ` ${thresholdText}` : ''}`
+    const ok = await confirm({
+      title: c.confirmRemove,
+      body: summary,
+      confirm: c.remove,
+      tone: 'danger',
+    })
+    if (!ok) return
+    await changeState(row.id, true)
+  }
+
   const thresholdLabel =
     formType === 'CHANGE_PERCENT' ? c.percentThreshold : formType === 'MOVING_AVG' ? c.period : c.priceThreshold
   const thresholdUnit =
@@ -407,6 +422,7 @@ export default function PriceAlerts() {
                       <div className="actions">
                         <CaptureEntry symbol={row.symbol} />
                         <button
+                          type="button"
                           className="secondary"
                           disabled={pending || editing !== null || dirty.current}
                           onClick={() => {
@@ -421,6 +437,7 @@ export default function PriceAlerts() {
                         </button>
                         {row.isTriggered && (
                           <button
+                            type="button"
                             className="secondary"
                             disabled={pending || editing !== null}
                             onClick={() => void changeState(row.id, false)}
@@ -429,9 +446,10 @@ export default function PriceAlerts() {
                           </button>
                         )}
                         <button
-                          className="secondary"
+                          type="button"
+                          className="danger-button"
                           disabled={pending || editing !== null}
-                          onClick={() => void changeState(row.id, true)}
+                          onClick={() => void removeAlert(row)}
                         >
                           {c.remove}
                         </button>

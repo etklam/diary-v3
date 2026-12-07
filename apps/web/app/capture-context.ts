@@ -204,8 +204,24 @@ export function normalizeCaptureContext(context: CaptureContext | null | undefin
   return symbol ? { source: CAPTURE_CONTEXT_SOURCE, symbol } : null
 }
 
+const RESERVED_STOCK_SEGMENTS = new Set(['watchlist', 'alerts'])
+
 export function captureContextForCompanySymbol(symbol: string): CaptureContext | null {
   return normalizeCaptureContext({ source: CAPTURE_CONTEXT_SOURCE, symbol })
+}
+
+/** Derive company capture context when invoked from a stock detail route. */
+export function captureContextFromPathname(pathname: string): CaptureContext | null {
+  const match = /^\/stocks\/([^/]+)(?:\/(?:thesis|gurus))?\/?$/.exec(pathname)
+  if (!match?.[1]) return null
+  let segment: string
+  try {
+    segment = decodeURIComponent(match[1])
+  } catch {
+    return null
+  }
+  if (RESERVED_STOCK_SEGMENTS.has(segment.toLowerCase())) return null
+  return captureContextForCompanySymbol(segment)
 }
 
 export function buildCapturePath(

@@ -147,13 +147,40 @@
   .holdings-table td {
     padding: var(--space-3) 10px;
   }
+
+  .holdings-workspace .holdings-symbol {
+    gap: var(--space-1);
+  }
+
+  .holdings-workspace .holdings-record-label {
+    display: none;
+  }
+
+  .holdings-workspace .holdings-record-link {
+    min-width: 36px;
+    padding-inline: var(--space-2);
+  }
+}
+
+.holdings-workspace .holdings-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin: var(--space-6) 0 var(--space-4);
+}
+
+.holdings-workspace .holdings-filter-field {
+  min-width: min(260px, 100%);
+  margin: 0;
 }
 
 .holdings-workspace .holdings-table {
   max-width: 100%;
+  margin-top: var(--space-3);
 }
 .holdings-workspace .holdings-table table {
-  min-width: 900px;
+  min-width: 1020px;
 }
 
 /* Quote state is one short word and a footnote mark, so the column sizes to its
@@ -170,6 +197,43 @@
    region already scrolls; a header splitting a two-word label does not. */
 .holdings-workspace .holdings-table th {
   white-space: nowrap;
+}
+
+.holdings-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: auto;
+  min-height: 36px;
+  padding: 2px var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: inherit;
+  box-shadow: none;
+}
+
+.holdings-sort-button:hover {
+  background: var(--action-tint);
+  color: var(--action-hover);
+}
+
+.holdings-sort-button:active {
+  background: var(--selected);
+  color: var(--action);
+}
+
+.holdings-sort-indicator {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.holdings-record-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 .holdings-details {
   margin-top: var(--space-6);

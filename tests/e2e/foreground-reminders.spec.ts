@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale, selectTheme, signOut } from '../support/e2e'
+import { test, expect, acceptConfirmation, selectLocale, selectTheme, signOut } from '../support/e2e'
 for (const width of [1440, 390])
   test(`foreground reminders recover and remain unique at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -114,6 +114,7 @@ for (const width of [1440, 390])
     await notice.getByRole('link', { name: 'View price alerts', exact: true }).click()
     await expect(page).toHaveURL(/\/stocks\/alerts$/)
     await page.getByRole('button', { name: 'Delete reminder', exact: true }).click()
+    await acceptConfirmation(page, 'Delete reminder')
     await expect(notice).toHaveCount(0)
     await signOut(page)
     await expect(notice).toHaveCount(0)

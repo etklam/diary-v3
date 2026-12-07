@@ -31,6 +31,9 @@ beforeAll(async () => {
       historical: async () => {
         throw new Error('not used')
       },
+      ohlcv: async () => {
+        throw new Error('not used')
+      },
       intraday: async () => {
         throw new Error('not used')
       },

@@ -50,6 +50,7 @@
     "./guru-consensus": "./src/guru-consensus.ts",
     "./guru-analysis": "./src/guru-analysis.ts",
     "./trade-plan-metrics": "./src/trade-plan-metrics.ts",
-    "./trade-csv": "./src/trade-csv.ts"
+    "./trade-csv": "./src/trade-csv.ts",
+    "./indicators": "./src/indicators.ts"
   }
 }

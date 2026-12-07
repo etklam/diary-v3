@@ -247,7 +247,7 @@ export default function AdminInstitutional() {
                           {manager.guruId && <Link to={`/admin/gurus/${manager.guruId}`}>{c.profile}</Link>}
                           <button
                             type="button"
-                            className="secondary"
+                            className="quiet-button button-compact"
                             onClick={() => {
                               setGuruId(manager.guruId ?? '')
                               setOffset(0)

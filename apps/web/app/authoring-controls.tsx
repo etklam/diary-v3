@@ -1,4 +1,6 @@
-import { type ReactNode } from 'react'
+import { type KeyboardEvent, type ReactNode } from 'react'
+import { countAuthoringText, isFormSubmitShortcut, matchMarkdownShortcut } from './authoring-metrics'
+import { defineCopy } from './locale-copy'
 import { useUi } from './ui'
 import './authoring.css'
 
@@ -181,21 +183,88 @@ const FORMAT_BUTTONS: ReadonlyArray<{
   { action: 'table', token: '⊞', key: 'formatTable' },
 ]
 
+export function onFormSubmitShortcut(event: KeyboardEvent<HTMLFormElement>, blocked = false) {
+  if (event.defaultPrevented) return
+  if (
+    !isFormSubmitShortcut({
+      key: event.key,
+      metaKey: event.metaKey,
+      ctrlKey: event.ctrlKey,
+      altKey: event.altKey,
+      shiftKey: event.shiftKey,
+      isComposing: event.nativeEvent.isComposing,
+    })
+  )
+    return
+  event.preventDefault()
+  if (!blocked) event.currentTarget.requestSubmit()
+}
+
+export function onMarkdownShortcut(
+  event: KeyboardEvent,
+  {
+    canFormat,
+    onFormat,
+    onTogglePreview,
+  }: {
+    canFormat?: boolean
+    onFormat?: (action: MarkdownFormatAction) => void
+    onTogglePreview: () => void
+  },
+) {
+  if (event.defaultPrevented) return
+  const matched = matchMarkdownShortcut({
+    key: event.key,
+    metaKey: event.metaKey,
+    ctrlKey: event.ctrlKey,
+    altKey: event.altKey,
+    shiftKey: event.shiftKey,
+    isComposing: event.nativeEvent.isComposing,
+  })
+  if (!matched) return
+  if (matched === 'bold') {
+    if (!canFormat || !onFormat) return
+    event.preventDefault()
+    onFormat('bold')
+    return
+  }
+  event.preventDefault()
+  onTogglePreview()
+}
+
+const authoringCountCopy = defineCopy(
+  {
+    count: '{units} 詞 · {chars} 字',
+  },
+  {
+    'zh-CN': {
+      count: '{units} 词 · {chars} 字',
+    },
+    en: {
+      count: '{units}w · {chars}c',
+    },
+  },
+)
+
 export function WritingToolbar({
   preview,
   onTogglePreview,
   onFormat,
+  text,
   children,
   status,
 }: {
   preview: boolean
   onTogglePreview: () => void
   onFormat?: (action: MarkdownFormatAction) => void
+  text?: string
   children?: ReactNode
   status?: ReactNode
 }) {
   const { locale } = useUi(),
-    c = authoringCopy[locale]
+    c = authoringCopy[locale],
+    countLabels = authoringCountCopy[locale]
+  const counts = typeof text === 'string' ? countAuthoringText(text) : null
   return (
     <div className="writing-toolbar">
       <button type="button" className="quiet-button button-compact" aria-pressed={preview} onClick={onTogglePreview}>
@@ -209,7 +278,7 @@ export function WritingToolbar({
               type="button"
               className="quiet-button button-compact writing-format-button"
               aria-label={c[item.key]}
-              title={c[item.key]}
+              title={item.action === 'bold' ? `${c[item.key]} (⌘/Ctrl+B)` : c[item.key]}
               onClick={() => onFormat(item.action)}
             >
               {item.token}
@@ -218,6 +287,11 @@ export function WritingToolbar({
         </span>
       )}
       {children}
+      {counts !== null && (
+        <span className="authoring-count" data-testid="authoring-count">
+          {countLabels.count.replace('{units}', String(counts.totalUnits)).replace('{chars}', String(counts.chars))}
+        </span>
+      )}
       {status}
     </div>
   )

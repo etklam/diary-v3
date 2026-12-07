@@ -14,7 +14,56 @@ import { api, useUi } from './ui'
 import { useSessionState } from './session'
 import { Icon, type IconName } from './icons'
 import { destinationLabel, destinations, matchScore, symbolCandidate } from './destinations'
+import { defineCopy } from './locale-copy'
+import { readRecentVisits, type RecentVisit } from './recent-visits'
+import { OPEN_SHORTCUTS_EVENT } from './shortcuts-dialog'
 import './command-palette.css'
+
+const paletteExtraCopy = defineCopy(
+  {
+    recentVisits: '最近造訪',
+    actionShortcuts: '鍵盤快捷鍵說明 (?)',
+    visitStock: '公司',
+    visitDiary: '日記',
+    visitPlan: '交易計劃',
+  },
+  {
+    'zh-CN': {
+      recentVisits: '最近访问',
+      actionShortcuts: '键盘快捷键说明 (?)',
+      visitStock: '公司',
+      visitDiary: '日记',
+      visitPlan: '交易计划',
+    },
+    en: {
+      recentVisits: 'Recent visits',
+      actionShortcuts: 'Keyboard shortcuts (?)',
+      visitStock: 'Company',
+      visitDiary: 'Diary',
+      visitPlan: 'Trade plan',
+    },
+  },
+)
+
+const PALETTE_CACHE_TTL_MS = 60_000
+type PaletteCache = {
+  revision: number
+  loadedAt: number
+  diaries: DiarySummary[]
+  tradePlans: TradePlanResponse[]
+  userStocks: UserStockSearchItem[]
+}
+let paletteCache: PaletteCache | null = null
+
+export function invalidatePaletteCache() {
+  paletteCache = null
+}
+
+function getFreshPaletteCache(revision: number): PaletteCache | null {
+  if (!paletteCache || paletteCache.revision !== revision) return null
+  if (Date.now() - paletteCache.loadedAt >= PALETTE_CACHE_TTL_MS) return null
+  return paletteCache
+}
 
 const copy = {
   'zh-TW': {
@@ -183,6 +232,7 @@ function Snippet({ snippet }: { snippet: NonNullable<DiarySummary['searchSnippet
 export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
   const { locale, t, theme, setTheme, marketColor, setMarketColor } = useUi()
   const c = copy[locale]
+  const extra = paletteExtraCopy[locale]
   const session = useSessionState()
   const navigate = useNavigate()
   const location = useLocation()
@@ -195,6 +245,7 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
   const [diaries, setDiaries] = useState<DiarySummary[]>([])
   const [tradePlans, setTradePlans] = useState<TradePlanResponse[]>([])
   const [userStocks, setUserStocks] = useState<UserStockSearchItem[]>([])
+  const [recentVisits, setRecentVisits] = useState<RecentVisit[]>([])
   const [guruResults, setGuruResults] = useState<GuruSearchItem[]>([])
   const [stockResults, setStockResults] = useState<GuruStockSearchItem[]>([])
   const [researchSearching, setResearchSearching] = useState(false)
@@ -210,17 +261,39 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
 
   const show = useCallback(() => {
     trigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const cached = getFreshPaletteCache(session.revision)
     setQuery('')
     setDebounced('')
-    setDiaries([])
-    setTradePlans([])
-    setUserStocks([])
+    setDiaries(cached ? cached.diaries : [])
+    setTradePlans(cached ? cached.tradePlans : [])
+    setUserStocks(cached ? cached.userStocks : [])
+    setRecentVisits(readRecentVisits())
     setGuruResults([])
     setStockResults([])
     setFailed(false)
+    setSearching(false)
     setActive(0)
     setOpen(true)
-  }, [])
+  }, [session.revision])
+
+  useEffect(() => {
+    if (session.authenticated !== true) return
+    const invalidate = () => invalidatePaletteCache()
+    window.addEventListener('diary-quick-saved', invalidate)
+    window.addEventListener('diary-saved', invalidate)
+    window.addEventListener('trade-plan-saved', invalidate)
+    window.addEventListener('diary-reminders-changed', invalidate)
+    window.addEventListener('diary-price-alerts-changed', invalidate)
+    window.addEventListener('diary-watchlist-changed', invalidate)
+    return () => {
+      window.removeEventListener('diary-quick-saved', invalidate)
+      window.removeEventListener('diary-saved', invalidate)
+      window.removeEventListener('trade-plan-saved', invalidate)
+      window.removeEventListener('diary-reminders-changed', invalidate)
+      window.removeEventListener('diary-price-alerts-changed', invalidate)
+      window.removeEventListener('diary-watchlist-changed', invalidate)
+    }
+  }, [session.authenticated])
 
   useEffect(() => {
     if (session.authenticated !== true) return
@@ -243,7 +316,10 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
     if (open) dialog.current?.showModal()
   }, [open])
   useEffect(() => {
-    if (session.authenticated === false) close()
+    if (session.authenticated === false) {
+      invalidatePaletteCache()
+      close()
+    }
   }, [session.authenticated, close])
   // A navigation means the reader has arrived; the palette must not survive it.
   useEffect(() => {
@@ -260,8 +336,9 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
     // An empty or one-character Latin query shows recent diaries instead of
     // searching; a single CJK character already carries a complete word/intent.
     const search = hasSearchableLength(debounced) ? debounced : undefined
+    const cached = !search ? getFreshPaletteCache(session.revision) : null
     const controller = new AbortController()
-    setSearching(true)
+    if (!cached) setSearching(true)
     setFailed(false)
     api
       .GET('/api/diaries/summary', {
@@ -272,14 +349,27 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
       .then(result => {
         if (controller.signal.aborted) return
         if (!result.response.ok || !result.data) {
-          setFailed(true)
-          setDiaries([])
+          if (!cached) {
+            setFailed(true)
+            setDiaries([])
+          }
           return
         }
-        setDiaries(diarySummaryListResponseSchema.parse(result.data).data)
+        const parsed = diarySummaryListResponseSchema.parse(result.data).data
+        setDiaries(parsed)
+        if (!search && session.revision) {
+          const prev = paletteCache && paletteCache.revision === session.revision ? paletteCache : null
+          paletteCache = {
+            revision: session.revision,
+            loadedAt: Date.now(),
+            diaries: parsed,
+            tradePlans: prev ? prev.tradePlans : [],
+            userStocks: prev ? prev.userStocks : [],
+          }
+        }
       })
       .catch(() => {
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !cached) {
           setFailed(true)
           setDiaries([])
         }
@@ -339,10 +429,14 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
       api.GET('/api/stocks/watchlist', { signal: controller.signal }),
     ]).then(([plansResult, holdingsResult, watchlistResult]) => {
       if (controller.signal.aborted) return
-      if (plansResult.status === 'fulfilled' && plansResult.value.response.ok) {
-        const parsed = tradePlanListResponseSchema.safeParse(plansResult.value.data)
-        setTradePlans(parsed.success ? parsed.data.data : [])
-      }
+      const nextPlans =
+        plansResult.status === 'fulfilled' && plansResult.value.response.ok
+          ? (() => {
+              const parsed = tradePlanListResponseSchema.safeParse(plansResult.value.data)
+              return parsed.success ? parsed.data.data : []
+            })()
+          : null
+      if (nextPlans !== null) setTradePlans(nextPlans)
       const seen = new Map<string, UserStockSearchItem>()
       if (holdingsResult.status === 'fulfilled' && holdingsResult.value.response.ok) {
         const parsed = holdingsResponseSchema.safeParse(holdingsResult.value.data)
@@ -365,7 +459,18 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
           }
         }
       }
-      setUserStocks(Array.from(seen.values()))
+      const nextStocks = Array.from(seen.values())
+      setUserStocks(nextStocks)
+      if (session.revision) {
+        const prev = paletteCache && paletteCache.revision === session.revision ? paletteCache : null
+        paletteCache = {
+          revision: session.revision,
+          loadedAt: Date.now(),
+          diaries: prev ? prev.diaries : [],
+          tradePlans: nextPlans ?? (prev ? prev.tradePlans : []),
+          userStocks: nextStocks,
+        }
+      }
     })
     return () => controller.abort()
   }, [open, session.authenticated, session.revision])
@@ -490,10 +595,31 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
         section: c.quickActions,
         onSelect: () => setMarketColor(nextMarketColor),
       },
+      {
+        key: 'action:shortcuts',
+        path: '',
+        label: extra.actionShortcuts,
+        icon: 'compass',
+        section: c.quickActions,
+        onSelect: () => {
+          requestAnimationFrame(() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT)))
+        },
+      },
     ]
     const quickActionEntries = text
       ? allActions.filter(item => matchScore(`${item.label} ${item.detail ?? ''}`, text) !== null)
       : allActions
+    const recentVisitEntries: Result[] = !text
+      ? recentVisits.map(visit => ({
+          key: `recent-visit:${visit.path}`,
+          path: visit.path,
+          label: visit.label,
+          detail:
+            visit.kind === 'stock' ? extra.visitStock : visit.kind === 'diary' ? extra.visitDiary : extra.visitPlan,
+          icon: visit.kind === 'stock' ? 'chart' : visit.kind === 'diary' ? 'book' : 'clipboard',
+          section: extra.recentVisits,
+        }))
+      : []
     const destinationEntries: Result[] = matched.map(entry => ({
       key: `go:${entry.destination.path}`,
       path: entry.destination.path,
@@ -525,6 +651,7 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
       ...userStockEntries,
       ...tradePlanEntries,
       ...diaryEntries,
+      ...recentVisitEntries,
       ...searchAllEntry,
       ...guruResults.map(guru => ({
         key: `guru:${guru.profile.slug}`,
@@ -551,11 +678,13 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
     diaries,
     userStocks,
     tradePlans,
+    recentVisits,
     guruResults,
     stockResults,
     locale,
     role,
     c,
+    extra,
     theme,
     setTheme,
     marketColor,

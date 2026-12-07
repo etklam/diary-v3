@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale, selectTheme, signOut } from '../support/e2e'
+import {
+  test,
+  expect,
+  acceptConfirmation,
+  cancelConfirmation,
+  confirmation,
+  selectLocale,
+  selectTheme,
+  signOut,
+} from '../support/e2e'
 for (const width of [1440, 390])
   test(`price reminder CRUD and rearm at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -105,7 +114,18 @@ for (const width of [1440, 390])
       await selectLocale(page, locale)
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible()
     }
-    await editedItem.getByRole('button', { name: 'Delete reminder', exact: true }).click()
+    const remove = editedItem.getByRole('button', { name: 'Delete reminder', exact: true })
+    await expect(remove).toHaveClass(/danger-button/)
+    // The destructive control now asks first, and cancelling keeps the reminder.
+    await remove.click()
+    const confirm = confirmation(page)
+    await expect(confirm).toBeVisible()
+    await expect(confirm.getByRole('heading', { name: 'Delete this price reminder?', exact: true })).toBeVisible()
+    await expect(confirm.getByRole('button', { name: 'Delete reminder', exact: true })).toHaveClass(/danger-button/)
+    await cancelConfirmation(page)
+    await expect(editedItem).toHaveCount(1)
+    await remove.click()
+    await acceptConfirmation(page, 'Delete reminder')
     await expect(editedItem).toHaveCount(0)
     await signOut(page)
     await expect(page.getByRole('button', { name: 'Create price reminder', exact: true })).toHaveCount(0)

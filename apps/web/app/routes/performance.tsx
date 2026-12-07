@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   performanceQuerySchema,
@@ -7,7 +7,7 @@ import {
 } from '@diary/contracts/performance'
 import { api, Disclosure, DisclosureSummary, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
-import { signInPath } from '../session'
+import { signInPath, useSessionState } from '../session'
 import { performanceCopy } from '../performance-copy'
 import { MIN_CHART_POINTS, PerformanceChart } from '../performance-chart'
 import { PerformanceTable } from '../performance-table'
@@ -27,15 +27,29 @@ import '../performance.css'
 export default function Performance() {
   const { locale, t } = useUi(),
     c = performanceCopy[locale],
+    session = useSessionState(),
     [params, setParams] = useSearchParams()
   const query = params.toString(),
     [period, setPeriod] = useState(params.get('period') ?? 'month'),
     [symbol, setSymbol] = useState(params.get('symbol') ?? '')
-  const [data, setData] = useState<PerformanceResponse | null>(null),
+  const [state, setState] = useState<{ identity: number; payload: PerformanceResponse } | null>(null),
+    [loading, setLoading] = useState(true),
     [targets, setTargets] = useState<{ expectedMonthlyTrades: number; expectedProfit: string } | null>(null),
     [error, setError] = useState<Failure | null>(null),
     [attempt, retry] = useState(0)
+  const translate = useRef(t)
+  translate.current = t
+  const identityRef = useRef(session.identity)
+  identityRef.current = session.identity
   useEffect(() => {
+    if (session.authenticated === false) {
+      setState(null)
+      setTargets(null)
+      setLoading(false)
+    }
+  }, [session.authenticated])
+  useEffect(() => {
+    if (session.authenticated === false) return
     const controller = new AbortController()
     api
       .GET('/api/user/settings', { signal: controller.signal })
@@ -48,32 +62,43 @@ export default function Performance() {
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, session.authenticated, session.identity])
   useEffect(() => {
+    if (session.authenticated === false) return
     const controller = new AbortController()
-    setData(null)
+    setLoading(true)
     setError(null)
     const search = new URLSearchParams(query),
       parsed = performanceQuerySchema.safeParse(Object.fromEntries(search))
     if (!parsed.success) {
-      setError({ message: t('failed'), code: 'SYS_VALIDATION_ERROR', fields: [] })
+      setLoading(false)
+      setError({ message: translate.current('failed'), code: 'SYS_VALIDATION_ERROR', fields: [] })
       return
     }
     setPeriod(parsed.data.period)
     setSymbol(parsed.data.symbol ?? '')
+    const requestIdentity = identityRef.current
     api
       .GET('/api/stats/performance', { params: { query: parsed.data }, signal: controller.signal })
       .then(result => {
         if (controller.signal.aborted) return
         const value = performanceResponseSchema.safeParse(result.data)
-        if (result.response.ok && value.success) setData(value.data)
-        else setError(apiFailure(result.error, t('failed')))
+        if (result.response.ok && value.success) {
+          setState({ identity: requestIdentity, payload: value.data })
+        } else {
+          if ([401, 403].includes(result.response.status)) setState(null)
+          setError(apiFailure(result.error, translate.current('failed')))
+        }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError(apiFailure(null, t('connection')))
+        if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [query, attempt])
+  }, [query, attempt, session.authenticated, session.identity])
+  const data = session.authenticated === false || !state || state.identity !== session.identity ? null : state.payload
   function submit(event: FormEvent) {
     event.preventDefault()
     setParams({ period, ...(symbol.trim() ? { symbol: symbol.trim().toUpperCase() } : {}) })
@@ -135,6 +160,14 @@ export default function Performance() {
         />
       </section>
     )
+  if (session.authenticated === false)
+    return (
+      <section className="performance-page">
+        <h1>{c.title}</h1>
+        <p>{t('loginRequired')}</p>
+        <Link to={signInPath('/strategy-performance')}>{t('login')}</Link>
+      </section>
+    )
   return (
     <section className="performance-page">
       <h1>{c.title}</h1>
@@ -166,17 +199,29 @@ export default function Performance() {
         <>
           <FailureNotice failure={error} />
           {error.code?.startsWith('AUTH_') && <Link to={signInPath('/strategy-performance')}>{t('login')}</Link>}
-          <button onClick={() => retry(value => value + 1)}>{t('retry')}</button>
+          <button type="button" onClick={() => retry(value => value + 1)}>
+            {t('retry')}
+          </button>
         </>
       ) : !data ? (
         <p role="status">{t('loading')}</p>
       ) : !data.summary.totalClosedTrades ? (
-        <>
+        <div aria-busy={loading || undefined}>
+          {loading && (
+            <p className="muted" role="status">
+              {c.refreshing}
+            </p>
+          )}
           <p>{c.empty}</p>
           <Link to="/diaries/new">{c.record}</Link>
-        </>
+        </div>
       ) : (
-        <>
+        <div aria-busy={loading || undefined}>
+          {loading && (
+            <p className="muted" role="status">
+              {c.refreshing}
+            </p>
+          )}
           {/* Seven figures are a column of amounts, closed by the one that is the
           point. Nine stat tiles side by side was more than working memory
           holds, and it gave "Not recorded" the same weight as a result. */}
@@ -337,7 +382,7 @@ export default function Performance() {
           {breakdown(c.emotion, data.emotionBreakdown)}
           {trades(c.topWins, data.topWins)}
           {trades(c.topLosses, data.topLosses)}
-        </>
+        </div>
       )}
     </section>
   )

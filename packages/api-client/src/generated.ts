@@ -553,6 +553,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/market/ohlcv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Guest-accessible OHLCV bars for a range and interval. Missing values are normalized, never interpolated. */
+        get: operations["marketOhlcvGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/market/spx-session": {
         parameters: {
             query?: never;
@@ -4143,6 +4160,14 @@ export interface components {
         MarketHistorical: {
             timestamp: number;
             close: number;
+        }[];
+        MarketOhlcv: {
+            timestamp: number;
+            open: number;
+            high: number;
+            low: number;
+            close: number;
+            volume: number | null;
         }[];
         DiaryListResponse: {
             data: {
@@ -12308,6 +12333,70 @@ export interface operations {
             };
         };
     };
+    marketOhlcvGet: {
+        parameters: {
+            query: {
+                symbol: string;
+                range?: "1mo" | "3mo" | "6mo" | "1y" | "5y" | "max";
+                interval?: "1d" | "1wk" | "1mo";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ascending OHLCV bars with Unix-second timestamps and nullable volume */
+            200: {
+                headers: {
+                    /** @description Whether the result came from upstream, server cache or stale fallback. */
+                    "X-Market-Data-Source"?: "upstream" | "cache" | "stale";
+                    /** @description UTC instant of the successful upstream fetch; unchanged for stale fallback. */
+                    "X-Market-Data-Fetched-At"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarketOhlcv"];
+                };
+            };
+            /** @description HTTP 400 error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 404 error */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 502 error */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 504 error */
+            504: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
     marketSpxSessionGet: {
         parameters: {
             query?: never;
@@ -15273,6 +15362,35 @@ export interface operations {
                             transactionCount: number;
                             /** @enum {string} */
                             relation: "explicit_context" | "transaction";
+                        }[];
+                        trades?: {
+                            id: string;
+                            diaryId: string | null;
+                            /** @enum {string} */
+                            type: "BUY" | "SELL";
+                            quantity: string;
+                            price: string;
+                            tradeDate: string;
+                        }[];
+                        tradePlans?: {
+                            id: string;
+                            /** @enum {string} */
+                            status: "draft" | "active" | "closed" | "cancelled";
+                            setupType: string | null;
+                            entryPrice: string | null;
+                            entryZoneLow: string | null;
+                            entryZoneHigh: string | null;
+                            stopLoss: string | null;
+                            targetPrice: string | null;
+                        }[];
+                        priceAlerts?: {
+                            id: string;
+                            /** @enum {string} */
+                            type: "PRICE_ABOVE" | "PRICE_BELOW" | "CHANGE_PERCENT" | "MOVING_AVG";
+                            threshold: string | null;
+                            /** @enum {string|null} */
+                            movingAverageDirection: "above" | "below" | null;
+                            isTriggered: boolean;
                         }[];
                     };
                 };

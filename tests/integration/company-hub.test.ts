@@ -223,6 +223,126 @@ it('retains research during missing quotes and rejects guest or invalid credenti
   expect((await browser.request('/api/stocks/INVALID%20SYMBOL/hub')).status).toBe(400)
 })
 
+it('projects decision overlays with strict isolation and safe metadata only', async () => {
+  const browser = await login(),
+    other = await login()
+  const userId = BigInt((await (await browser.request('/api/auth/me')).json()).data.id)
+  const otherId = BigInt((await (await other.request('/api/auth/me')).json()).data.id)
+
+  const diaryResponse = await browser.post('/api/diaries', {
+    date: '2026-09-05',
+    title: 'Decision diary',
+    content: 'Private diary body',
+    transactions: [
+      { symbol: 'AAPL', type: 'BUY', quantity: '2', price: '100', tradeDate: '2026-09-01T00:00:00Z' },
+      { symbol: 'MSFT', type: 'BUY', quantity: '1', price: '300', tradeDate: '2026-09-02T00:00:00Z' },
+    ],
+  })
+  expect(diaryResponse.status).toBe(201)
+  const diary = await diaryResponse.json()
+  // 205 extra synthetic trades prove the 200-row cap while the diary trade
+  // above stays newest.
+  await database.pool.query(
+    `insert into transactions (diary_id, user_id, symbol, type, quantity, price, trade_date)
+     select $1::bigint, $2::bigint, 'AAPL', 'BUY', 1, 100 + g,
+       timestamptz '2026-01-01 00:00:00+00' + (g || ' days')::interval
+     from generate_series(1, 205) g`,
+    [diary.id, userId.toString()],
+  )
+  expect(
+    (
+      await other.post('/api/diaries', {
+        date: '2026-09-06',
+        title: 'Foreign decision diary',
+        content: 'Foreign private body',
+        transactions: [{ symbol: 'AAPL', type: 'BUY', quantity: '5', price: '120', tradeDate: '2026-09-03T00:00:00Z' }],
+      })
+    ).status,
+  ).toBe(201)
+
+  for (let index = 0; index < 21; index += 1) {
+    await database.pool.query(
+      `insert into trade_plans
+         (user_id, symbol, status, setup_type, entry_price, entry_zone_low, entry_zone_high, stop_loss, target_price,
+          notes, created_at, updated_at)
+       values ($1, 'AAPL', $2, 'Breakout', 100, 95, 105, 90, 120, 'Private plan note', now(),
+          timestamptz '2026-01-01 00:00:00+00' + ($3 || ' minutes')::interval)`,
+      [userId.toString(), index % 2 ? 'active' : 'draft', index],
+    )
+  }
+  for (const [status, offset] of [
+    ['closed', 100],
+    ['cancelled', 101],
+  ] as const) {
+    await database.pool.query(
+      `insert into trade_plans
+         (user_id, symbol, status, setup_type, entry_price, notes, created_at, updated_at)
+       values ($1, 'AAPL', $2, 'Breakout', 100, 'Private plan note', now(),
+          timestamptz '2026-01-01 00:00:00+00' + ($3 || ' minutes')::interval)`,
+      [userId.toString(), status, offset],
+    )
+  }
+  await database.pool.query(
+    `insert into trade_plans (user_id, symbol, status, setup_type, notes, created_at, updated_at)
+     values ($1, 'AAPL', 'active', 'Foreign setup', 'Foreign plan note', now(), now())`,
+    [otherId.toString()],
+  )
+
+  for (const alert of [
+    { symbol: 'AAPL', type: 'PRICE_ABOVE', threshold: '150', message: 'Private alert message' },
+    { symbol: 'AAPL', type: 'PRICE_BELOW', threshold: '90' },
+    { symbol: 'AAPL', type: 'MOVING_AVG', threshold: '20', movingAverageDirection: 'above' },
+    { symbol: 'MSFT', type: 'PRICE_ABOVE', threshold: '400' },
+  ]) {
+    expect((await browser.post('/api/stocks/alerts', alert)).status).toBe(200)
+  }
+  expect(
+    (await other.post('/api/stocks/alerts', { symbol: 'AAPL', type: 'PRICE_ABOVE', threshold: '150' })).status,
+  ).toBe(200)
+
+  const result = await hub(browser)
+  expect(result.trades).toHaveLength(200)
+  expect(result.trades.every((trade: { type: string }) => trade.type === 'BUY')).toBe(true)
+  expect(result.trades[0]).toMatchObject({
+    diaryId: diary.id,
+    type: 'BUY',
+    quantity: '2.0000',
+    price: '100.0000',
+    tradeDate: '2026-09-01',
+  })
+  expect(result.tradePlans).toHaveLength(20)
+  expect(
+    result.tradePlans.every((plan: { status: string }) => plan.status === 'active' || plan.status === 'draft'),
+  ).toBe(true)
+  for (const plan of result.tradePlans) {
+    expect(plan.setupType).toBe('Breakout')
+    expect(typeof plan.entryPrice).toBe('string')
+  }
+  expect(result.priceAlerts).toHaveLength(3)
+  expect(new Set(result.priceAlerts.map((alert: { type: string }) => alert.type))).toEqual(
+    new Set(['PRICE_ABOVE', 'PRICE_BELOW', 'MOVING_AVG']),
+  )
+  expect(result.priceAlerts.find((alert: { type: string }) => alert.type === 'MOVING_AVG')).toMatchObject({
+    movingAverageDirection: 'above',
+    isTriggered: false,
+  })
+
+  const serialized = JSON.stringify(result)
+  expect(serialized).not.toContain('Private diary body')
+  expect(serialized).not.toContain('Private plan note')
+  expect(serialized).not.toContain('Private alert message')
+  expect(serialized).not.toContain('Foreign')
+  expect(serialized).not.toContain('MSFT')
+
+  const otherResult = await hub(other)
+  expect(otherResult.trades).toHaveLength(1)
+  expect(otherResult.trades[0]).toMatchObject({ type: 'BUY', tradeDate: '2026-09-03' })
+  expect(otherResult.tradePlans).toHaveLength(1)
+  expect(otherResult.tradePlans[0].setupType).toBe('Foreign setup')
+  expect(otherResult.priceAlerts).toHaveLength(1)
+  expect(JSON.stringify(otherResult)).not.toContain('Private')
+})
+
 it('keeps provider freshness separate from exchange quote time, including zero and unknown times', async () => {
   const browser = await login()
   await browser.post('/api/diaries', {

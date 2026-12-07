@@ -10,7 +10,7 @@ import {
 } from '@diary/domain/us-equity-calendar'
 import { api, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
-import { signInPath } from '../session'
+import { signInPath, useSessionState } from '../session'
 import { calendarCopy } from '../calendar-copy'
 import { Icon } from '../icons'
 import '../calendar.css'
@@ -43,26 +43,51 @@ function activityLevel(day: Activity | undefined) {
 export default function Calendar() {
   const { locale, t } = useUi()
   const l = calendarCopy[locale]
+  const session = useSessionState()
   const navigate = useNavigate()
   const grid = useRef<HTMLDivElement>(null)
   const heatmap = useRef<HTMLDivElement>(null)
+  const prevIdentity = useRef(session.identity)
   const [preferences, setPreferences] = useState<Preferences | null>(null)
   const [month, setMonth] = useState('')
   const [today, setToday] = useState('')
   const [monthActivity, setMonthActivity] = useState<Activity[]>([])
   const [yearActivity, setYearActivity] = useState<Activity[]>([])
+  const [hasLoadedMonth, setHasLoadedMonth] = useState(false)
   const [pending, setPending] = useState(true)
   const [error, setError] = useState<Failure | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [focusDate, setFocusDate] = useState('')
 
   useEffect(() => {
+    const identityChanged = prevIdentity.current !== session.identity
+    prevIdentity.current = session.identity
+    if (session.authenticated === false || identityChanged) {
+      setPreferences(null)
+      setMonthActivity([])
+      setYearActivity([])
+      setHasLoadedMonth(false)
+      setMonth('')
+      setToday('')
+      setError(null)
+      setPending(false)
+    }
+  }, [session.authenticated, session.identity])
+
+  useEffect(() => {
+    if (session.authenticated === false) return
     let active = true
     api
       .GET('/api/user/settings')
       .then(result => {
         if (!active) return
         if (!result.data) {
+          if ([401, 403].includes(result.response.status)) {
+            setPreferences(null)
+            setMonthActivity([])
+            setYearActivity([])
+            setHasLoadedMonth(false)
+          }
           setError(apiFailure(result.error, t('failed')))
           setPending(false)
           return
@@ -81,14 +106,14 @@ export default function Calendar() {
     return () => {
       active = false
     }
-  }, [attempt])
+  }, [attempt, session.authenticated, session.identity])
 
   const year = +month.slice(0, 4)
   const monthIndex = +month.slice(5) - 1
   const days = useMemo(() => (month ? calendarMonthKeys(year, monthIndex) : []), [month, year, monthIndex])
 
   useEffect(() => {
-    if (!month) return
+    if (!month || session.authenticated === false) return
     let active = true
     setPending(true)
     setError(null)
@@ -96,8 +121,17 @@ export default function Calendar() {
       .GET('/api/diaries/activity', { params: { query: { dateFrom: days[0]!, dateTo: days.at(-1)! } } })
       .then(result => {
         if (!active) return
-        if (!result.response.ok || !result.data) setError(apiFailure(result.error, t('failed')))
-        else setMonthActivity(result.data.data)
+        if (!result.response.ok || !result.data) {
+          if ([401, 403].includes(result.response.status)) {
+            setMonthActivity([])
+            setYearActivity([])
+            setHasLoadedMonth(false)
+          }
+          setError(apiFailure(result.error, t('failed')))
+        } else {
+          setMonthActivity(result.data.data)
+          setHasLoadedMonth(true)
+        }
       })
       .catch(() => {
         if (active) setError(apiFailure(null, t('connection')))
@@ -108,12 +142,12 @@ export default function Calendar() {
     return () => {
       active = false
     }
-  }, [month, days, attempt])
+  }, [month, days, attempt, session.authenticated, session.identity])
 
   // The year strip covers today − 370 → today and never depends on the month
   // being browsed, so paging through months costs one request each.
   useEffect(() => {
-    if (!today) return
+    if (!today || session.authenticated === false) return
     let active = true
     api
       .GET('/api/diaries/activity', { params: { query: { dateFrom: shift(today, -370), dateTo: today } } })
@@ -128,11 +162,11 @@ export default function Calendar() {
     return () => {
       active = false
     }
-  }, [today, attempt])
+  }, [today, attempt, session.authenticated, session.identity])
 
   useEffect(() => {
-    if (!pending && heatmap.current) heatmap.current.scrollLeft = heatmap.current.scrollWidth
-  }, [pending, today])
+    if (hasLoadedMonth && heatmap.current) heatmap.current.scrollLeft = heatmap.current.scrollWidth
+  }, [hasLoadedMonth, today])
 
   const byDate = new Map([...yearActivity, ...monthActivity].map(day => [day.date, day]))
   // Coverage and the month marks measure diary writing, so they count days that
@@ -232,6 +266,15 @@ export default function Calendar() {
     setMonth(date.toISOString().slice(0, 7))
   }
 
+  if (session.authenticated === false)
+    return (
+      <section className="diary-calendar">
+        <h1>{l.title}</h1>
+        <p>{t('loginRequired')}</p>
+        <Link to={signInPath('/calendar')}>{t('login')}</Link>
+      </section>
+    )
+
   return (
     <section className="diary-calendar">
       <header>
@@ -299,23 +342,31 @@ export default function Calendar() {
           </p>
         </div>
       )}
-      {pending ? (
-        <p role="status">{t('loading')}</p>
-      ) : error ? (
+      {error ? (
         <>
           <FailureNotice failure={error} />
-          <button onClick={() => setAttempt(value => value + 1)}>{t('retry')}</button>
+          <button type="button" onClick={() => setAttempt(value => value + 1)}>
+            {t('retry')}
+          </button>
           <Link to={signInPath('/calendar')}>{t('login')}</Link>
         </>
+      ) : !hasLoadedMonth && pending ? (
+        <p role="status">{t('loading')}</p>
       ) : (
-        preferences && (
+        preferences &&
+        days.length > 0 && (
           <>
+            {pending && (
+              <p className="muted" role="status">
+                {l.refreshing}
+              </p>
+            )}
             {excludeHolidays && !monthCalendarAvailable && (
               <div className="calendar-warning" role="status">
                 <p>{l.monthUnavailable}</p>
               </div>
             )}
-            <section className="calendar-month" aria-label={monthName}>
+            <section className="calendar-month" aria-label={monthName} aria-busy={pending || undefined}>
               <div className="calendar-weekdays" aria-hidden="true">
                 {Array.from({ length: 7 }, (_, index) => (
                   <span key={index}>
@@ -394,7 +445,7 @@ export default function Calendar() {
                   </span>
                 )}
               </p>
-              {!days.some(date => activeDays.has(date)) && (
+              {!pending && !days.some(date => activeDays.has(date)) && (
                 <div className="empty-state calendar-empty">
                   <p>{l.emptyMonth}</p>
                   <Link

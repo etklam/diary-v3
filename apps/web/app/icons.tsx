@@ -126,6 +126,7 @@ const paths = {
       <circle cx="18.6" cy="12" r="1.3" fill="currentColor" stroke="none" />
     </>
   ),
+  plus: <path d="M12 5v14M5 12h14" />,
 } as const
 
 export type IconName = keyof typeof paths

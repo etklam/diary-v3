@@ -285,8 +285,10 @@ test('the company page lists its sections and keeps one filled action at rest', 
   for (const href of targets) await expect(page.locator(`.company-market ${href}`)).toHaveCount(1)
 
   // One standing filled action, and it is the capture the product ranks first.
+  // Scope to the capture block: the interactive chart below adds neutral
+  // controls that are intentionally outside the page's filled-action set.
   const filled = page.locator(
-    '.company-market button:not(.secondary):not(.quiet-button):not(.danger-button), .company-market a.button:not(.secondary)',
+    '.market-capture button:not(.secondary):not(.quiet-button):not(.danger-button), .market-capture a.button:not(.secondary):not(.quiet-button)',
   )
   await expect(filled).toHaveCount(1)
   await expect(filled).toHaveText('Record a thought')

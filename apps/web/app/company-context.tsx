@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { companyHubResponseSchema, type CompanyHubResponse } from '@diary/contracts/company-hub'
 import { api, useUi } from './ui'
@@ -74,24 +74,37 @@ const copy = {
     hint: '显示最近最多十条原始决策及十次论点复盘。笔记可持续修改，证据保留当时事件。',
   },
 }
-export function CompanyContext({ symbol }: { symbol: string }) {
+export function CompanyContext({
+  symbol,
+  onLoaded,
+}: {
+  symbol: string
+  onLoaded?: (data: CompanyHubResponse | null) => void
+}) {
   const { locale, t } = useUi(),
     c = copy[locale],
     labels = thesisCopy[locale]
   const [data, setData] = useState<CompanyHubResponse | null>(null),
     [error, setError] = useState<Failure | null>(null),
     [attempt, retry] = useState(0)
+  const onLoadedRef = useRef(onLoaded)
+  onLoadedRef.current = onLoaded
   useEffect(() => {
     const controller = new AbortController()
     setData(null)
+    onLoadedRef.current?.(null)
     setError(null)
     api
       .GET('/api/stocks/{symbol}/hub', { params: { path: { symbol } }, signal: controller.signal })
       .then(result => {
         if (controller.signal.aborted) return
         const parsed = companyHubResponseSchema.safeParse(result.data)
-        if (result.response.ok && parsed.success) setData(parsed.data)
-        else setError(apiFailure(result.error, t('failed')))
+        if (result.response.ok && parsed.success) {
+          setData(parsed.data)
+          onLoadedRef.current?.(parsed.data)
+        } else {
+          setError(apiFailure(result.error, t('failed')))
+        }
       })
       .catch(() => {
         if (!controller.signal.aborted) setError(apiFailure(null, t('connection')))
