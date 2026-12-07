@@ -43,6 +43,9 @@ const diary: DiaryMarkdownInput = {
   risk: 'Valuation leaves no room for a miss.',
   execution: 'Bought at 100.5 with a half position.',
   transactions: [transaction],
+  // The production caller formats the instant in the device timezone; this
+  // fixture pins the output so the date itself stays deterministic here.
+  tradeDateFormatter: instant => instant.slice(0, 10),
 }
 
 describe('formatDiaryAsMarkdown', () => {
@@ -61,6 +64,14 @@ describe('formatDiaryAsMarkdown', () => {
     expect(markdown).toContain('| Symbols | Type | Quantity | Price | Trade date |')
     expect(markdown).toContain('| --- | --- | --- | --- | --- |')
     expect(markdown).toContain('| NVDA | BUY | 2 | 100.5 | 2026-04-01 |')
+  })
+
+  it('formats transaction instants through the device-time formatter', () => {
+    const markdown = formatDiaryAsMarkdown(
+      { ...diary, tradeDateFormatter: instant => `${instant} @ device` },
+      diaryLabels,
+    )
+    expect(markdown).toContain('| NVDA | BUY | 2 | 100.5 | 2026-04-01T00:00:00Z @ device |')
   })
 
   it('omits optional sections and blank original values', () => {

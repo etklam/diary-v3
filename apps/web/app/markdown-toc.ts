@@ -1,3 +1,6 @@
+import remarkGfm from 'remark-gfm'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
 import { countAuthoringText } from './authoring-metrics'
 
 export type TocEntry = {
@@ -30,42 +33,40 @@ export function createSlugger(): (text: string) => string {
   }
 }
 
-function stripInlineMarkdown(text: string): string {
-  return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/`([^`]*)`/g, '$1')
-    .replace(/(\*\*|__|\*|_|~~)/g, '')
-    .replace(/\\([\\`*_{}[\]()#+\-.!])/g, '$1')
-    .trim()
+type MdastNode = {
+  type?: string
+  value?: string
+  depth?: number
+  children?: MdastNode[]
+}
+
+/** Parses with the same remark stack the renderer uses, so fences, entities,
+ *  inline markup and raw HTML resolve exactly as they do for the heading id. */
+const markdownParser = unified().use(remarkParse).use(remarkGfm)
+
+/** Mirrors the renderer's text extraction: raw HTML is skipped, and an image
+ *  contributes no text because its alt is an attribute rather than a text node. */
+function headingText(node: MdastNode): string {
+  if (node.type === 'text' || node.type === 'inlineCode') return node.value ?? ''
+  if (node.type === 'html' || node.type === 'image' || node.type === 'imageReference') return ''
+  return (node.children ?? []).map(headingText).join('')
+}
+
+function collectHeadings(node: MdastNode, slug: (text: string) => string, entries: TocEntry[]) {
+  for (const child of node.children ?? []) {
+    if (child.type === 'heading' && (child.depth === 2 || child.depth === 3)) {
+      const text = headingText(child).trim()
+      if (text) entries.push({ id: slug(text), level: child.depth, text })
+      continue
+    }
+    collectHeadings(child, slug, entries)
+  }
 }
 
 export function extractMarkdownToc(markdown: string): TocEntry[] {
   if (!markdown) return []
-  const lines = markdown.split(/\r?\n/u)
-  const slug = createSlugger()
   const entries: TocEntry[] = []
-  let activeFence: string | null = null
-
-  for (const rawLine of lines) {
-    const trimmed = rawLine.trim()
-    const fenceMatch = /^(`{3,}|~{3,})/u.exec(trimmed)
-    if (fenceMatch) {
-      const marker = fenceMatch[1]!
-      if (!activeFence) activeFence = marker[0]!
-      else if (activeFence === marker[0] && marker.length >= 3) activeFence = null
-      continue
-    }
-    if (activeFence) continue
-
-    const headingMatch = /^\s{0,3}(#{2,3})\s+(.+?)\s*#*\s*$/u.exec(rawLine)
-    if (!headingMatch) continue
-    const level = headingMatch[1]!.length as 2 | 3
-    const text = stripInlineMarkdown(headingMatch[2]!)
-    if (!text) continue
-    entries.push({ id: slug(text), level, text })
-  }
-
+  collectHeadings(markdownParser.parse(markdown) as unknown as MdastNode, createSlugger(), entries)
   return entries
 }
 

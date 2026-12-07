@@ -36050,8 +36050,28 @@
               }
             }
           },
-          "404": {
-            "description": "HTTP 404 error",
+          "401": {
+            "description": "HTTP 401 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "HTTP 429 error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "HTTP 500 error",
             "content": {
               "application/json": {
                 "schema": {
@@ -36062,16 +36082,6 @@
           },
           "502": {
             "description": "HTTP 502 error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApiErrorResponse"
-                }
-              }
-            }
-          },
-          "504": {
-            "description": "HTTP 504 error",
             "content": {
               "application/json": {
                 "schema": {
@@ -40976,6 +40986,16 @@
             },
             "required": false,
             "name": "target",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "required": false,
+            "name": "search",
             "in": "query"
           }
         ],

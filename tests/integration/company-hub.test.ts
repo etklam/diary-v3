@@ -390,3 +390,28 @@ it('keeps provider freshness separate from exchange quote time, including zero a
     fetchedAt: refreshedAt,
   })
 })
+
+it('reports overlay trade days in the account timezone, not UTC', async () => {
+  const browser = await login()
+  const patchSettings = (body: Record<string, unknown>) =>
+    browser.request('/api/user/settings', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': browser.cookies.get('csrf-token')! },
+      body: JSON.stringify(body),
+    })
+  expect((await patchSettings({ timezone: 'America/New_York' })).status).toBe(200)
+  expect(
+    (
+      await browser.post('/api/diaries', {
+        date: '2026-09-02',
+        title: 'Late trade',
+        content: 'Synthetic',
+        transactions: [{ symbol: 'AAPL', type: 'BUY', quantity: '1', price: '100', tradeDate: '2026-09-02T01:30:00Z' }],
+      })
+    ).status,
+  ).toBe(201)
+  // 01:30Z is still the evening of September 1 in New York.
+  expect((await hub(browser)).trades[0]).toMatchObject({ tradeDate: '2026-09-01' })
+  expect((await patchSettings({ timezone: 'UTC' })).status).toBe(200)
+  expect((await hub(browser)).trades[0]).toMatchObject({ tradeDate: '2026-09-02' })
+})

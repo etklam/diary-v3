@@ -122,6 +122,20 @@ describe('web share target handoff', () => {
     expect(parseCaptureContext('?url=https%3A%2F%2Fexample.test&accountId=1').issue).toBe('unknown-query')
   })
 
+  it('accepts a share whose encoded CJK query exceeds the old raw budget', () => {
+    // 500 decoded characters: percent-encoding inflates each Han character to
+    // nine characters, so the raw query is far past the old 4096 ceiling while
+    // the decoded payload is well inside the documented limits.
+    const text = '財報'.repeat(250)
+    const query = `?text=${encodeURIComponent(text)}`
+    expect(query.length).toBeGreaterThan(4096)
+    const parsed = parseCaptureContext(query)
+    expect(parsed.issue).toBeNull()
+    expect(parsed.share?.text).toBe(text)
+    const path = buildCapturePath('quick', null, undefined, { text })
+    expect(safeCaptureReturnPath(path)).toBe(path)
+  })
+
   it('round-trips a share through the sign-in return path', () => {
     const share = { title: 'Filing summary', text: 'Revenue grew', url: 'https://example.test/filing' }
     const path = buildCapturePath('quick', null, '2026-09-12', share)

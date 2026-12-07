@@ -219,21 +219,29 @@ export default function DiaryPage() {
   const diaryMarkdown = useMemo(() => {
     if (!diary) return ''
     const ledger = ledgerCopy[locale]
-    return formatDiaryAsMarkdown(diary, {
-      date: t('date'),
-      tags: labels.tags,
-      symbols: companyContextCopy[locale].label,
-      original: labels.original,
-      thesis: labels.thesis,
-      risk: labels.risk,
-      execution: labels.execution,
-      transactions: ledger.title,
-      type: ledger.type,
-      quantity: ledger.quantity,
-      price: ledger.price,
-      tradeDate: ledger.tradeDate,
-    })
-  }, [diary, locale, labels, t])
+    return formatDiaryAsMarkdown(
+      {
+        ...diary,
+        // The ledger table and the copied Markdown label the column as device
+        // time, so both format the instant instead of slicing its UTC day.
+        tradeDateFormatter: instant => `${formatInstantIn(locale, instant, deviceZone)} · ${deviceZone}`,
+      },
+      {
+        date: t('date'),
+        tags: labels.tags,
+        symbols: companyContextCopy[locale].label,
+        original: labels.original,
+        thesis: labels.thesis,
+        risk: labels.risk,
+        execution: labels.execution,
+        transactions: ledger.title,
+        type: ledger.type,
+        quantity: ledger.quantity,
+        price: ledger.price,
+        tradeDate: ledger.tradeDate,
+      },
+    )
+  }, [diary, locale, labels, t, deviceZone])
   const extraCopy = readingExtraCopy[locale]
   const outlineCopy = readingOutlineCopy[locale]
 

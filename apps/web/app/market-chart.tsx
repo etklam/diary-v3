@@ -42,6 +42,7 @@ import {
   type RulerMetrics,
 } from './chart-drawings'
 import { ChartDrawingsPrimitive } from './chart-primitives'
+import { alignRecordTimestamp, barDayUtc } from './chart-overlays'
 import {
   MIN_REPLAY_BARS,
   REPLAY_SPEEDS,
@@ -173,6 +174,7 @@ const chartCopy = defineCopy(
     replayExit: '結束回放',
     staleNotice: '圖表暫時顯示上次成功取得的 K 線資料。',
     unavailableNotice: '互動式圖表暫時無法載入；下方歷史收盤價表格仍可正常使用。',
+    retry: '重試',
     loading: '正在載入圖表…',
     readoutDate: '日期',
     readoutOpen: '開',
@@ -256,6 +258,7 @@ const chartCopy = defineCopy(
       replayExit: '结束回放',
       staleNotice: '图表暂时显示上次成功获取的 K 线数据。',
       unavailableNotice: '交互式图表暂时无法加载；下方历史收盘价表格仍可正常使用。',
+      retry: '重试',
       loading: '正在加载图表…',
       readoutDate: '日期',
       readoutOpen: '开',
@@ -339,6 +342,7 @@ const chartCopy = defineCopy(
       staleNotice: 'Chart is showing the last successful OHLCV data.',
       unavailableNotice:
         'Interactive chart is temporarily unavailable; the closing price table below remains accessible.',
+      retry: 'Retry',
       loading: 'Loading chart…',
       readoutDate: 'Date',
       readoutOpen: 'O',
@@ -369,49 +373,6 @@ const chartCopy = defineCopy(
 type AlignedDecisions = {
   trades: CompanyHubTrade[]
   diaries: CompanyHubDiary[]
-}
-
-function barDayUtc(timestamp: number): string {
-  return new Date(timestamp * 1000).toISOString().slice(0, 10)
-}
-
-function recordDayUtc(dateText: string): string | null {
-  if (/^\d{4}-\d{2}-\d{2}/u.test(dateText)) return dateText.slice(0, 10)
-  const ms = Date.parse(dateText)
-  if (!Number.isFinite(ms)) return null
-  return new Date(ms).toISOString().slice(0, 10)
-}
-
-function dayEpochDays(day: string): number {
-  return Math.floor(Date.parse(`${day}T00:00:00Z`) / 86_400_000)
-}
-
-function alignRecordTimestamp(
-  bars: readonly MarketOhlcvBar[],
-  barDays: readonly string[],
-  dateText: string,
-  interval: MarketInterval,
-): number | null {
-  if (bars.length === 0) return null
-  const targetDay = recordDayUtc(dateText)
-  if (!targetDay) return null
-  const exactIndex = barDays.indexOf(targetDay)
-  if (exactIndex >= 0) return bars[exactIndex]!.timestamp
-
-  const firstDay = barDays[0]!
-  const lastDay = barDays[barDays.length - 1]!
-  const targetDays = dayEpochDays(targetDay)
-  const firstDays = dayEpochDays(firstDay)
-  const lastDays = dayEpochDays(lastDay)
-  const graceDays = interval === '1mo' ? 35 : interval === '1wk' ? 14 : 7
-  if (targetDays < firstDays - graceDays || targetDays > lastDays + graceDays) return null
-
-  let candidate: number | null = null
-  for (let index = 0; index < barDays.length; index += 1) {
-    if (barDays[index]! <= targetDay) candidate = bars[index]!.timestamp
-    else break
-  }
-  return candidate ?? bars[0]!.timestamp
 }
 
 function parseFinitePrice(value: string | number | null | undefined): number | null {
@@ -472,6 +433,7 @@ export default function MarketChart({
   const [bars, setBars] = useState<MarketOhlcvBar[]>([])
   const [loading, setLoading] = useState(true)
   const [failed, setFailed] = useState(false)
+  const [reloadToken, setReloadToken] = useState(0)
   const [stale, setStale] = useState(false)
   const [activeIndex, setActiveIndex] = useState<number | null>(null)
   const [clickedPrice, setClickedPrice] = useState<number | null>(null)
@@ -551,13 +513,17 @@ export default function MarketChart({
 
   useEffect(() => {
     setReplay(exitBarReplay())
-  }, [symbol, range, interval])
+  }, [symbol, range, interval, reloadToken])
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setFailed(false)
     setStale(false)
+    // Never leave the previous selection's bars on screen: until the new
+    // request resolves they would show another symbol/interval's prices and
+    // the drawing tools would persist levels against the wrong bars.
+    setBars([])
     setActiveIndex(null)
     setClickedPrice(null)
     setSelectedBarTime(null)
@@ -589,7 +555,7 @@ export default function MarketChart({
       })
 
     return () => controller.abort()
-  }, [symbol, range, interval])
+  }, [symbol, range, interval, reloadToken])
 
   useEffect(() => {
     if (!replay.active || !replay.playing || bars.length === 0) return
@@ -636,6 +602,7 @@ export default function MarketChart({
   const alignedDecisions = useMemo(() => {
     const map = new Map<number, AlignedDecisions>()
     if (!overlays || visibleBars.length === 0) return map
+    const replayCapDay = replay.active ? (barDays[barDays.length - 1] ?? null) : null
     const ensure = (timestamp: number): AlignedDecisions => {
       let bucket = map.get(timestamp)
       if (!bucket) {
@@ -646,18 +613,18 @@ export default function MarketChart({
     }
     if (overlayLayers.trades) {
       for (const trade of overlays.trades ?? []) {
-        const ts = alignRecordTimestamp(visibleBars, barDays, trade.tradeDate, interval)
+        const ts = alignRecordTimestamp(visibleBars, barDays, trade.tradeDate, interval, replayCapDay)
         if (ts !== null) ensure(ts).trades.push(trade)
       }
     }
     if (overlayLayers.diaries) {
       for (const diary of overlays.relatedDiaries) {
-        const ts = alignRecordTimestamp(visibleBars, barDays, diary.date, interval)
+        const ts = alignRecordTimestamp(visibleBars, barDays, diary.date, interval, replayCapDay)
         if (ts !== null) ensure(ts).diaries.push(diary)
       }
     }
     return map
-  }, [overlays, visibleBars, barDays, interval, overlayLayers.trades, overlayLayers.diaries])
+  }, [overlays, visibleBars, barDays, interval, overlayLayers.trades, overlayLayers.diaries, replay.active])
 
   const replayCutoff = replay.active ? (visibleBars[visibleBars.length - 1]?.timestamp ?? null) : null
   const visibleDrawings = useMemo(() => filterDrawingsForReplay(drawings, replayCutoff), [drawings, replayCutoff])
@@ -1027,8 +994,11 @@ export default function MarketChart({
         if (index !== undefined) setActiveIndex(current => (current === index ? current : index))
         if (activeToolRef.current !== 'none') {
           const fallbackBar = currentBars[index ?? currentBars.length - 1]
+          // A point inside an RSI/MACD/ATR pane is measured on that pane's own
+          // scale; only the main pane maps through the price series.
+          const onPricePane = (param.paneIndex ?? 0) === 0
           const rawPrice =
-            param.point && typeof mainSeries.coordinateToPrice === 'function'
+            onPricePane && param.point && typeof mainSeries.coordinateToPrice === 'function'
               ? mainSeries.coordinateToPrice(param.point.y)
               : null
           const price =
@@ -1049,8 +1019,11 @@ export default function MarketChart({
       const currentFallbackIdx = Math.min(activeIndexRef.current ?? currentBars.length - 1, currentBars.length - 1)
       const clickedBarTime =
         typeof param.time === 'number' ? param.time : (currentBars[currentFallbackIdx]?.timestamp ?? null)
+      // Subpane coordinates are not prices: fall back to the bar close so an
+      // alert or trade-plan prefill never carries an unrelated scale value.
+      const onPricePane = (param.paneIndex ?? 0) === 0
       const rawPrice =
-        param.point && typeof mainSeries.coordinateToPrice === 'function'
+        onPricePane && param.point && typeof mainSeries.coordinateToPrice === 'function'
           ? mainSeries.coordinateToPrice(param.point.y)
           : null
       const fallbackIdx = clickedBarTime !== null ? barIndexByTimeRef.current.get(clickedBarTime) : undefined
@@ -1356,21 +1329,14 @@ export default function MarketChart({
     }
   }
 
-  if (failed) {
-    return (
-      <p className="market-chart-notice" role="status" data-testid="market-chart-unavailable">
-        {c.unavailableNotice}
-      </p>
-    )
-  }
-
-  if (!loading && bars.length === 0) return null
+  if (!loading && bars.length === 0 && !failed) return null
 
   const displayedBarIndex = clampedActiveIndex ?? visibleBars.length - 1
   const displayedBar = displayBars[displayedBarIndex] ?? visibleBars[displayedBarIndex] ?? null
   const displayedDecisionTime = selectedBarTime ?? displayedBar?.timestamp ?? null
   const currentDecisions = displayedDecisionTime !== null ? alignedDecisions.get(displayedDecisionTime) : undefined
-  const referenceClose = visibleBars[visibleBars.length - 1]?.close ?? null
+  // Alert direction compares against the live series, not the replay cursor.
+  const referenceClose = bars[bars.length - 1]?.close ?? null
   const clickedAlertType =
     clickedPrice !== null && referenceClose !== null && clickedPrice >= referenceClose ? 'PRICE_ABOVE' : 'PRICE_BELOW'
   const clickedPriceRaw = clickedPrice !== null ? formatRawPriceForUrl(clickedPrice) : ''
@@ -1638,6 +1604,15 @@ export default function MarketChart({
         <p className="market-chart-notice" role="status">
           {c.staleNotice}
         </p>
+      )}
+
+      {failed && (
+        <div className="market-chart-notice market-chart-failure" role="status" data-testid="market-chart-unavailable">
+          <span>{c.unavailableNotice}</span>
+          <button type="button" className="secondary button-compact" onClick={() => setReloadToken(value => value + 1)}>
+            {c.retry}
+          </button>
+        </div>
       )}
 
       {loading && bars.length === 0 ? (

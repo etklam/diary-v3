@@ -81,6 +81,32 @@ describe('extractMarkdownToc', () => {
     ])
   })
 
+  it('keeps intraword underscores so ids match the rendered heading', () => {
+    expect(extractMarkdownToc('## gross_margin')).toEqual<TocEntry[]>([
+      { id: 'gross-margin', level: 2, text: 'gross_margin' },
+    ])
+  })
+
+  it('decodes entities exactly as the renderer does', () => {
+    expect(extractMarkdownToc('## R&D &amp; margin')).toEqual<TocEntry[]>([
+      { id: 'rd-margin', level: 2, text: 'R&D & margin' },
+    ])
+  })
+
+  it('closes a fence only at its opener length', () => {
+    const markdown = ['````md', '```', '## Nested example', '```', '````', '## After'].join('\n')
+    expect(extractMarkdownToc(markdown).map(entry => entry.id)).toEqual(['after'])
+  })
+
+  it('includes quoted headings and skips raw HTML the renderer drops', () => {
+    const markdown = ['> ## Quoted heading', '', '## <b>Bold</b> heading', '', '## ![Diagram](x.png) Setup'].join('\n')
+    expect(extractMarkdownToc(markdown)).toEqual<TocEntry[]>([
+      { id: 'quoted-heading', level: 2, text: 'Quoted heading' },
+      { id: 'bold-heading', level: 2, text: 'Bold heading' },
+      { id: 'setup', level: 2, text: 'Setup' },
+    ])
+  })
+
   it('produces deterministic unique ids for repeated headings', () => {
     const markdown = ['## Same', '### Same', '## Same'].join('\n')
     expect(extractMarkdownToc(markdown).map(entry => entry.id)).toEqual(['same', 'same-2', 'same-3'])

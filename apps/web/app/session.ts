@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { createAccountResource } from './account-resource'
 import { createWebSession } from '@diary/api-client'
 import { clearPrivateServiceWorkerCache } from './pwa-client'
-import { RECENT_VISITS_STORAGE_KEY } from './recent-visits'
+import { clearRecentVisits } from './recent-visits'
 import { safeAuthReturnPath } from './return-paths'
 
 export const CHART_DRAWINGS_STORAGE_PREFIX = 'diary-chart-drawings:'
@@ -131,6 +131,9 @@ export function clearPrivateSession(broadcast = false, clearDrafts = false) {
       /* Private in-memory state is still cleared. */
     }
   }
+  // Recent visits are route history, not writing: they must not outlive the
+  // identity even when a 401 keeps drafts so the text survives re-login.
+  clearRecentVisits()
   if ((broadcast || clearDrafts) && typeof sessionStorage !== 'undefined') {
     try {
       for (const key of Object.keys(sessionStorage))
@@ -139,8 +142,7 @@ export function clearPrivateSession(broadcast = false, clearDrafts = false) {
           key.startsWith('review-session:') ||
           key === 'diary-full-handoff' ||
           key === 'tradePlanPrefill' ||
-          key === 'position-sizing-draft' ||
-          key === RECENT_VISITS_STORAGE_KEY
+          key === 'position-sizing-draft'
         )
           sessionStorage.removeItem(key)
     } catch {

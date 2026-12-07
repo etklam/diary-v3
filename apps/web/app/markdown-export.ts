@@ -11,6 +11,8 @@ export type DiaryMarkdownInput = {
   risk: string | null
   execution: string | null
   transactions?: readonly LedgerTransactionResponse[]
+  /** Renders a transaction instant for the column labelled as device time. */
+  tradeDateFormatter?: (instant: string) => string
 }
 
 export type DiaryMarkdownLabels = {
@@ -28,7 +30,15 @@ export type DiaryMarkdownLabels = {
   tradeDate: string
 }
 
+/** Fallback for callers without an explicit zone: the device's own date and time. */
+function formatDeviceInstant(instant: string): string {
+  const date = new Date(instant)
+  if (Number.isNaN(date.getTime())) return instant
+  return new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+}
+
 export function formatDiaryAsMarkdown(diary: DiaryMarkdownInput, labels: DiaryMarkdownLabels): string {
+  const formatTradeDate = diary.tradeDateFormatter ?? formatDeviceInstant
   const lines: string[] = [`# ${diary.title}`, '', `- ${labels.date}: ${diary.date}`]
   if (diary.tags.length > 0) lines.push(`- ${labels.tags}: ${diary.tags.join(', ')}`)
   if (diary.stockSymbols && diary.stockSymbols.length > 0) {
@@ -60,7 +70,7 @@ export function formatDiaryAsMarkdown(diary: DiaryMarkdownInput, labels: DiaryMa
       '| --- | --- | --- | --- | --- |',
     )
     for (const tx of diary.transactions) {
-      lines.push(`| ${tx.symbol} | ${tx.type} | ${tx.quantity} | ${tx.price} | ${tx.tradeDate.slice(0, 10)} |`)
+      lines.push(`| ${tx.symbol} | ${tx.type} | ${tx.quantity} | ${tx.price} | ${formatTradeDate(tx.tradeDate)} |`)
     }
   }
 

@@ -183,6 +183,56 @@ it('scopes items and counts to the requested target type', async () => {
   expect(both.today).toHaveLength(2)
   expect(both.counts.today).toBe(2)
 })
+it('scopes items, counts and pages to a keyword search', async () => {
+  const browser = await login()
+  const post = async (extra: Record<string, unknown>) => {
+    const response = await browser.post('/api/diaries', {
+      title: 'Queue entry',
+      content: 'Synthetic body',
+      date: '2026-09-01',
+      thesis: null,
+      risk: null,
+      ...extra,
+    })
+    expect(response.status).toBe(201)
+    return response.json()
+  }
+  await post({ title: 'NVDA earnings note', date: '2026-09-01', reviewDueAt: '2026-09-05T10:00:00Z' })
+  await post({
+    title: 'Macro note',
+    thesis: 'NVDA supply cycle',
+    date: '2026-09-02',
+    reviewDueAt: '2026-09-05T10:00:00Z',
+  })
+  await post({ title: 'Unrelated entry', date: '2026-09-03', reviewDueAt: '2026-09-05T10:00:00Z' })
+  expect(
+    (
+      await update(
+        browser,
+        '/api/stocks/AAPL/thesis',
+        { status: 'ACTIVE', summary: 'NVDA reads across', whyIOwnIt: 'Reason', reviewDueAt: '2026-09-05T10:00:00Z' },
+        'PUT',
+      )
+    ).status,
+  ).toBe(200)
+  const filtered = await queue(browser, '?search=nvda')
+  // Two diaries (title and linked symbol) plus the thesis summary match.
+  expect(filtered.counts.today).toBe(3)
+  expect(filtered.today).toHaveLength(3)
+  // Counts and pages describe the filtered selection, not everything.
+  const secondPage = await queue(browser, '?search=nvda&limit=2&page=2')
+  expect(secondPage.counts.today).toBe(3)
+  expect(secondPage.today).toHaveLength(1)
+  // LIKE metacharacters stay literal instead of matching every row.
+  expect((await queue(browser, '?search=%25')).counts.today).toBe(0)
+  expect((await queue(browser, '?search=no-such-entry')).counts).toEqual({
+    overdue: 0,
+    today: 0,
+    upcoming: 0,
+    unscheduled: 0,
+    completed: 0,
+  })
+})
 it('reports absolute bucket totals beyond the page slice and caps diary stock symbols', async () => {
   const browser = await login()
   const post = async (extra: Record<string, unknown>) => {

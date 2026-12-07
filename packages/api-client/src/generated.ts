@@ -12368,8 +12368,26 @@ export interface operations {
                     "application/json": components["schemas"]["ApiErrorResponse"];
                 };
             };
-            /** @description HTTP 404 error */
-            404: {
+            /** @description HTTP 401 error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 429 error */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description HTTP 500 error */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -12379,15 +12397,6 @@ export interface operations {
             };
             /** @description HTTP 502 error */
             502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiErrorResponse"];
-                };
-            };
-            /** @description HTTP 504 error */
-            504: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14948,6 +14957,7 @@ export interface operations {
                 unscheduledPage?: number;
                 completedPage?: number;
                 target?: "diary" | "thesis";
+                search?: string;
             };
             header?: never;
             path?: never;

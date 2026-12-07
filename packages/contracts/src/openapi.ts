@@ -1028,7 +1028,7 @@ registry.registerPath({
       ...json(MarketOhlcv, 'Ascending OHLCV bars with Unix-second timestamps and nullable volume'),
       headers: marketFreshnessHeaders,
     },
-    ...errors([400, 404, 502, 504]),
+    ...errors([400, 401, 429, 502, 500]),
   },
 })
 registry.registerPath({

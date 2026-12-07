@@ -278,12 +278,36 @@ function Shell() {
   }, [location.pathname])
   useEffect(() => {
     if (session.authenticated !== true) return
-    const frame = requestAnimationFrame(() => {
+    let recorded = false
+    const main = document.getElementById('main')
+    const recordIfReady = () => {
+      if (recorded) return true
       const heading = document.getElementById('main')?.querySelector('h1')?.textContent
       const visit = visitTargetFromRoute(location.pathname, heading)
-      if (visit) recordRecentVisit(visit)
+      if (!visit) return false
+      recordRecentVisit(visit)
+      recorded = true
+      return true
+    }
+    let observer: MutationObserver | null = null
+    if (main) {
+      observer = new MutationObserver(() => {
+        if (recordIfReady()) observer?.disconnect()
+      })
+    }
+    // A single diary or trade plan renders a loading skeleton first, so one
+    // frame after navigation there may be no heading yet. Sample after that
+    // frame and then watch until the route's own heading appears.
+    const frame = requestAnimationFrame(() => {
+      if (!recordIfReady() && observer && main)
+        observer.observe(main, { childList: true, subtree: true, characterData: true })
     })
-    return () => cancelAnimationFrame(frame)
+    const timer = window.setTimeout(() => observer?.disconnect(), 15000)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer?.disconnect()
+      window.clearTimeout(timer)
+    }
   }, [location.pathname, session.authenticated])
   // Route announcement state for assistive technology; `announcedPath` holds
   // the last path announced so the first settled title of a session — which is

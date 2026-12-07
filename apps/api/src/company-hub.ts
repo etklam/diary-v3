@@ -1,6 +1,7 @@
 import { type ErrorCode } from '@diary/contracts'
 import { companyHubResponseSchema } from '@diary/contracts/company-hub'
 import { stockSymbolSchema } from '@diary/contracts/watchlist'
+import { calendarDateInTimezone } from '@diary/domain'
 import { concentration } from '@diary/domain/portfolio'
 import {
   stocks,
@@ -11,6 +12,7 @@ import {
   transactions,
   tradePlans,
   priceAlerts,
+  users,
   type Database,
 } from '@diary/db'
 import { and, desc, eq, inArray, sql } from 'drizzle-orm'
@@ -48,6 +50,10 @@ export function registerCompanyHubRoute(
       .catch(() => null)
     const snapshot = await db.transaction(
       async tx => {
+        // Overlay dates are calendar days, so they follow the same account
+        // timezone as diary dates and ledger rendering instead of UTC midnight.
+        const [account] = await tx.select({ timezone: users.timezone }).from(users).where(eq(users.id, userId))
+        const timezone = account?.timezone ?? 'UTC'
         const [stock] = await tx.select().from(stocks).where(eq(stocks.symbol, symbol))
         const holdings = (await getHoldings(tx, userId)).map(row => ({
           symbol: row.symbol,
@@ -205,7 +211,7 @@ export function registerCompanyHubRoute(
             type: row.type,
             quantity: row.quantity,
             price: row.price,
-            tradeDate: row.tradeDate.toISOString().slice(0, 10),
+            tradeDate: calendarDateInTimezone(row.tradeDate, timezone),
           })),
           tradePlans: tradePlanRows.map(row => ({
             id: String(row.id),

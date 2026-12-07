@@ -28,9 +28,25 @@ export function registerReviewQueueRoute(
     if (!user) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
     const parsed = reviewQueueQuerySchema.safeParse(c.req.query())
     if (!parsed.success) return validationError(parsed.error)
-    const { page, limit, target } = parsed.data,
+    const { page, limit, target, search } = parsed.data,
       userId = BigInt(user.id),
       timestamp = now().toISOString()
+    // Keyword search runs inside the same snapshot as ranking and counting, so
+    // page slices and totals describe the identical filtered selection. LIKE
+    // metacharacters are escaped; the value itself stays a bound parameter.
+    const searchPattern = search === undefined ? null : `%${search.replace(/[\\%_]/gu, '\\$&')}%`
+    const diarySearchMatch =
+      searchPattern === null
+        ? sql`true`
+        : sql`(d.title ilike ${searchPattern} or coalesce(d.thesis, '') ilike ${searchPattern} or exists (
+            select 1 from diary_stocks ds join stocks s on s.id = ds.stock_id
+            where ds.diary_id = d.id and s.symbol ilike ${searchPattern}
+          ))`
+    const thesisSearchMatch =
+      searchPattern === null
+        ? sql`true`
+        : sql`(t.symbol ilike ${searchPattern} or coalesce(t.summary, '') ilike ${searchPattern})`
+    const searchPredicate = searchPattern === null ? sql`true` : sql`matches_search`
     const pages = {
       overdue: parsed.data.overduePage ?? page,
       today: parsed.data.todayPage ?? page,
@@ -64,7 +80,8 @@ export function registerReviewQueueRoute(
           0 as target_order, d.id as numeric_id,
           jsonb_build_object('targetType','diary','id',d.id::text,'title',d.title,'date',d.date::text,
             'thesis',d.thesis,'risk',d.risk,'reviewDueAt',d.review_due_at,'reviewStatus',d.review_status,
-            'reviewedAt',d.reviewed_at,'reviewOutcome',d.review_outcome) as item
+            'reviewedAt',d.reviewed_at,'reviewOutcome',d.review_outcome) as item,
+          ${diarySearchMatch} as matches_search
         from diary_candidates d cross join context x
         union all
         select case when not t.review_pending and coalesce(r.reviewed_at,t.last_reviewed_at) is not null and
@@ -81,16 +98,17 @@ export function registerReviewQueueRoute(
               (t.review_due_at is null or coalesce(r.reviewed_at,t.last_reviewed_at) >= t.review_due_at) then 'reviewed'
               when t.review_due_at is not null then 'pending' else 'none' end,
             'reviewedAt',coalesce(r.reviewed_at,t.last_reviewed_at),'reviewOutcome',r.outcome,
-            'symbol',t.symbol,'thesisStatus',t.status,'latestReviewOutcome',t.latest_review_outcome,'portfolioDecision',r.portfolio_decision) as item
+            'symbol',t.symbol,'thesisStatus',t.status,'latestReviewOutcome',t.latest_review_outcome,'portfolioDecision',r.portfolio_decision) as item,
+          ${thesisSearchMatch} as matches_search
         from thesis_candidates t cross join context x left join lateral (
           select reviewed_at,outcome,portfolio_decision from thesis_reviews
           where thesis_id=t.id and user_id=${userId} order by reviewed_at desc,id desc limit 1
         ) r on true
       ), ranked as (
         select bucket,item,row_number() over(partition by bucket order by sort_time asc,target_order asc,numeric_id asc) as position
-        from entries where bucket is not null and ${targetPredicate}
+        from entries where bucket is not null and ${targetPredicate} and ${searchPredicate}
       ), bucket_counts as (
-        select bucket,count(*)::int as total from entries where bucket is not null and ${targetPredicate} group by bucket
+        select bucket,count(*)::int as total from entries where bucket is not null and ${targetPredicate} and ${searchPredicate} group by bucket
       ) select coalesce((select jsonb_object_agg(bucket,total) from bucket_counts),'{}'::jsonb) as counts,
         page_items.bucket as bucket, page_items.item as item
       from bucket_counts left join lateral (

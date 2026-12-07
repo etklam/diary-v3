@@ -5,8 +5,13 @@ const CAPTURE_CONTEXT_SOURCE = 'company' as const
 export const CAPTURE_QUERY_MAX_LENGTH = 256
 /** A share sheet sends a real URL and a real excerpt, so the share-carrying
  *  query needs more room than the company handoff — still bounded, and every
- *  value is bounded again on its own. */
-export const CAPTURE_SHARE_QUERY_MAX_LENGTH = 4096
+ *  value is bounded again on its own. The budget counts decoded characters:
+ *  percent-encoding inflates CJK text roughly ninefold, so measuring the raw
+ *  query would reject valid shares far below the documented field limits. */
+export const CAPTURE_SHARE_QUERY_MAX_LENGTH = 8192
+/** Hard ceiling on the raw query before decoding work; the decoded budget above
+ *  is the real limit, but a pathological encoded string is stopped first. */
+export const CAPTURE_RAW_QUERY_MAX_LENGTH = 128 * 1024
 export const CAPTURE_SHARE_LIMITS = { title: 300, url: 2048, text: 2000 } as const
 
 export type CaptureSource = typeof CAPTURE_CONTEXT_SOURCE
@@ -126,13 +131,23 @@ function hasDuplicate(params: URLSearchParams): boolean {
   return [...new Set(params.keys())].some(key => params.getAll(key).length > 1)
 }
 
+/** Length in decoded characters, matching the documented per-field limits. */
+function decodedQueryLength(params: URLSearchParams): number {
+  let total = 0
+  for (const [key, value] of params) total += key.length + value.length
+  return total
+}
+
 /** Parse the small, allowlisted handoff query without accepting private state. */
 export function parseCaptureContext(input: SearchInput): CaptureContextParse {
   const { raw, params } = searchFor(input)
   if (malformedPercentEncoding(raw)) return { context: null, issue: 'invalid-encoding' }
   const shareKeys = ['title', 'text', 'url']
   const shared = shareKeys.some(key => params.has(key))
-  if (raw.length > (shared ? CAPTURE_SHARE_QUERY_MAX_LENGTH : CAPTURE_QUERY_MAX_LENGTH))
+  if (
+    raw.length > CAPTURE_RAW_QUERY_MAX_LENGTH ||
+    decodedQueryLength(params) > (shared ? CAPTURE_SHARE_QUERY_MAX_LENGTH : CAPTURE_QUERY_MAX_LENGTH)
+  )
     return { context: null, issue: 'query-too-long' }
   if (hasDuplicate(params)) return { context: null, issue: 'duplicate-query' }
 
@@ -260,7 +275,7 @@ export function buildCompanyPath(context: CaptureContext | null | undefined): st
 export function safeCaptureReturnPath(candidate: string | null): string | null {
   if (
     !candidate ||
-    candidate.length > CAPTURE_SHARE_QUERY_MAX_LENGTH + 64 ||
+    candidate.length > CAPTURE_RAW_QUERY_MAX_LENGTH ||
     candidate.includes('\\') ||
     candidate.includes('#') ||
     hasUnsafeControl(candidate) ||

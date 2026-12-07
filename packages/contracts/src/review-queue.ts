@@ -79,5 +79,9 @@ export const reviewQueueQuerySchema = z
     completedPage: z.coerce.number().int().min(1).max(1000000).optional(),
     // Optional focus filter; pagination and counts stay scoped to the selection.
     target: z.enum(['diary', 'thesis']).optional(),
+    // Optional keyword filter over titles, summaries and linked symbols. Bucket
+    // counts and page slices are scoped to it, so paging never hides a match on
+    // another page.
+    search: z.string().trim().min(1).max(200).optional(),
   })
   .strict()

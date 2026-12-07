@@ -268,6 +268,39 @@ test('#2 closing Quick Diary flushes a local draft before closing', async ({ pag
   await expect(content).toHaveValue(typed)
 })
 
+test('#2 closing Quick Diary asks before discarding text typed over a stored draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page, '/stocks')
+  const dialog = page.locator('dialog.capture-dialog')
+  const content = dialog.getByRole('textbox', { name: 'Content', exact: true })
+  const stored = `Stored draft ${randomUUID()}`
+
+  await openQuick(page)
+  await expect(dialog).toBeVisible()
+  await waitForComposerAccount(page, dialog)
+  await content.fill(stored)
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.quick-draft-toast')).toHaveText('Quick diary draft saved on this device.')
+
+  await openQuick(page)
+  await expect(dialog).toBeVisible()
+  await waitForComposerAccount(page, dialog)
+  await expect(dialog.getByRole('button', { name: 'Restore saved draft', exact: true })).toBeVisible()
+
+  // Ignore the restore banner and type. Autosave is paused to protect the
+  // stored draft, so Close must not drop this writing silently.
+  const typed = `Typed over stored draft ${randomUUID()}`
+  await content.fill(typed)
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  const confirm = confirmation(page)
+  await expect(confirm.getByRole('heading', { name: 'Close without saving local draft?', exact: true })).toBeVisible()
+  await confirm.getByRole('button', { name: 'Keep writing', exact: true }).click()
+  await expect(confirm).toBeHidden()
+  await expect(dialog).toBeVisible()
+  await expect(content).toHaveValue(typed)
+})
+
 test('#2 closing Quick Diary asks first when local storage rejects the draft', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await signIn(page, '/stocks')

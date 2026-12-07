@@ -242,7 +242,27 @@ export default function Reviews() {
     location = useLocation(),
     session = useSessionState()
   const [owner, setOwner] = useState('')
-  const [keyword, setKeyword] = useState('')
+  const [keyword, setKeyword] = useState(() => params.get('search') ?? '')
+  const searchTerm = (params.get('search') ?? '').trim()
+  // Filtering is applied by the API so counts and page slices include matches
+  // beyond the visible page; the input stays responsive and settles into the URL
+  // after a short idle instead of issuing a request per keystroke.
+  useEffect(() => {
+    const next = keyword.trim()
+    if (next === searchTerm) return
+    const timer = window.setTimeout(() => {
+      const updated = new URLSearchParams(params)
+      if (next) updated.set('search', next)
+      else updated.delete('search')
+      updated.delete('page')
+      for (const key of Object.values(pageParameters)) updated.delete(key)
+      setParams(updated, { replace: true })
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [keyword, params, searchTerm, setParams])
+  useEffect(() => {
+    setKeyword(current => (current.trim() === searchTerm ? current : searchTerm))
+  }, [searchTerm])
   function start() {
     if (!data || loading || loadedQuery !== query || !owner) return
     const first = reviewBuckets.flatMap(bucket => data[bucket]).find(item => item.targetType === 'diary' || item.symbol)
@@ -263,6 +283,7 @@ export default function Reviews() {
       page: params.get('page') ?? undefined,
       limit: 20,
       target: params.get('target') ?? undefined,
+      search: params.get('search') ?? undefined,
       overduePage: params.get('overduePage') ?? undefined,
       todayPage: params.get('todayPage') ?? undefined,
       upcomingPage: params.get('upcomingPage') ?? undefined,
@@ -303,6 +324,7 @@ export default function Reviews() {
       page: raw.get('page') ?? undefined,
       limit: 20,
       target: raw.get('target') ?? undefined,
+      search: raw.get('search') ?? undefined,
       overduePage: raw.get('overduePage') ?? undefined,
       todayPage: raw.get('todayPage') ?? undefined,
       upcomingPage: raw.get('upcomingPage') ?? undefined,
@@ -476,19 +498,10 @@ export default function Reviews() {
       </li>
     )
   }
-  const normalizedKeyword = keyword.trim().toLowerCase()
-  const matchesKeyword = (item: ReviewItem) => {
-    if (!normalizedKeyword) return true
-    const haystack = [
-      item.title,
-      item.thesis ?? '',
-      item.targetType === 'diary' ? item.stockSymbols.join(' ') : (item.symbol ?? ''),
-    ]
-      .join(' ')
-      .toLowerCase()
-    return haystack.includes(normalizedKeyword)
-  }
-  const bucketItems = (bucket: Bucket) => (data ? data[bucket].filter(matchesKeyword) : [])
+  // The API has already narrowed buckets and counts to the search term, so the
+  // page slice is the complete result for that term.
+  const filtering = searchTerm.length > 0
+  const bucketItems = (bucket: Bucket) => (data ? data[bucket] : [])
   const filterUi = queueFilterCopy[locale]
   const emptyLine = {
     overdue: c.emptyOverdue,
@@ -515,7 +528,7 @@ export default function Reviews() {
         {items.length ? (
           <ul className="plan-list">{items.map(renderItem)}</ul>
         ) : (
-          <p className="queue-empty-line">{normalizedKeyword ? filterUi.noMatches : emptyLine[bucket]}</p>
+          <p className="queue-empty-line">{filtering ? filterUi.noMatches : emptyLine[bucket]}</p>
         )}
         {totalPages > 1 && (
           <nav className="queue-pagination" aria-label={`${c[bucket]} ${c.pagination}`}>
@@ -545,12 +558,12 @@ export default function Reviews() {
   }
   // Secondary buckets stay collapsed unless there is nothing urgent to review.
   const hasSecondaryMatch =
-    Boolean(normalizedKeyword) && secondaryBuckets.some(bucket => bucketItems(bucket).length > 0)
+    filtering && data !== null && secondaryBuckets.some(bucket => bucketItems(bucket).length > 0)
   const showSecondary =
     data !== null &&
     ((priorityBuckets.every(bucket => data.counts[bucket] === 0) && data.unscheduled.length > 0) || hasSecondaryMatch)
   // An empty queue gets the welcome block alone; buckets, counts and paging are all noise there.
-  const emptyQueue = data !== null && buckets.every(bucket => data.counts[bucket] === 0)
+  const emptyQueue = data !== null && !filtering && buckets.every(bucket => data.counts[bucket] === 0)
   if (session.authenticated === false) return <Link to={signInPath('/reviews')}>{t('login')}</Link>
   return (
     <section className="plan-page">

@@ -22,6 +22,13 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 }
 
+async function csrfHeaders(page: Page) {
+  await page.request.get('/api/auth/me')
+  const token = (await page.context().cookies()).find(cookie => cookie.name === 'csrf-token')?.value
+  expect(token).toBeTruthy()
+  return { 'x-csrf-token': token! }
+}
+
 async function openDesktopPreferences(page: Page) {
   const details = page.locator('details.desktop-preferences-disclosure')
   if ((await details.count()) === 0) return
@@ -257,4 +264,37 @@ test('#18 daily bar replay slices future bars without API calls and guards futur
   await page.getByRole('button', { name: '1W', exact: true }).click()
   expect((await weekly).status()).toBe(200)
   await expect(replayToggle).toBeDisabled()
+})
+
+test('#18 replay hides trades and diaries dated after the visible cutoff', async ({ page }) => {
+  test.setTimeout(90_000)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await signIn(page, '/stocks/AAPL')
+  const headers = await csrfHeaders(page)
+  expect(
+    (
+      await page.request.post('/api/diaries', {
+        headers,
+        data: {
+          date: '2026-09-08',
+          title: 'Future decision',
+          content: 'Synthetic future decision',
+          transactions: [
+            { symbol: 'AAPL', type: 'BUY', quantity: '1', price: '100', tradeDate: '2026-09-08T00:00:00Z' },
+          ],
+        },
+      })
+    ).status(),
+  ).toBe(201)
+
+  await page.reload()
+  await selectLocale(page, 'en')
+  await expect(page.getByTestId('market-chart-stage')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('market-chart-overlays')).toBeVisible()
+
+  await page.getByTestId('market-chart-replay-toggle').click()
+  await expect(page.getByTestId('market-chart-replay-bar')).toBeVisible()
+  // Replay starts by masking at least the last bar. The 9/8 decision is later
+  // than the cutoff, so the grace window must not pin it onto that bar.
+  await expect(page.getByTestId('market-chart-decision-strip')).toHaveCount(0)
 })

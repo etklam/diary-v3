@@ -288,6 +288,57 @@ test('Review queue filters by type and keeps its context across a completed revi
   await page.locator('main').screenshot({ path: 'docs/design/evidence/review-queue/return-from-review.png' })
 })
 
+test('Review queue keyword search is scoped by the API and clears with the input', async ({ page, context }) => {
+  const email = `queue-search-${randomUUID()}@example.test`,
+    password = 'synthetic-queue-password'
+  expect((await page.request.post('/api/auth/register', { data: { email, password } })).status()).toBe(200)
+  await page.goto('/login?returnTo=%2Fdiaries%2Fnew')
+  await selectLocale(page, 'en')
+  await page.getByLabel('Email', { exact: true }).fill(email)
+  await page.getByLabel('Password', { exact: true }).fill(password)
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(page).toHaveURL(/\/diaries\/new$/)
+  await selectLocale(page, 'en')
+  const headers = { 'x-csrf-token': (await context.cookies()).find(cookie => cookie.name === 'csrf-token')!.value }
+  for (const [title, date] of [
+    ['Alpha keyword entry', '2026-01-02'],
+    ['Beta other entry', '2026-01-03'],
+  ] as const) {
+    expect(
+      (
+        await page.request.post('/api/diaries', {
+          headers,
+          data: { title, date, content: 'Synthetic', reviewDueAt: '2020-01-01T00:00:00Z' },
+        })
+      ).status(),
+    ).toBe(201)
+  }
+
+  let searchedTerm: string | null = null
+  page.on('request', request => {
+    try {
+      const url = new URL(request.url())
+      if (url.pathname === '/api/reviews') searchedTerm = url.searchParams.get('search')
+    } catch {
+      /* ignore non-URL requests */
+    }
+  })
+
+  await page.goto('/reviews')
+  const items = page.getByTestId('review-queue-item')
+  await expect(items).toHaveCount(2)
+  const input = page.getByRole('searchbox', { name: 'Filter by symbol or keyword', exact: true })
+  await input.fill('Alpha')
+  await expect(page).toHaveURL(/search=Alpha/)
+  await expect.poll(() => searchedTerm).toBe('Alpha')
+  await expect(items).toHaveCount(1)
+  await expect(items).toContainText('Alpha keyword entry')
+
+  await input.fill('')
+  await expect.poll(() => searchedTerm).toBeNull()
+  await expect(items).toHaveCount(2)
+})
+
 test('Review queue welcomes a fresh account with an entry point', async ({ page }) => {
   const email = `queue-empty-${randomUUID()}@example.test`,
     password = 'synthetic-queue-password'

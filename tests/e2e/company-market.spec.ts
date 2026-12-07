@@ -75,3 +75,64 @@ test('a failed quote refresh is identified as stale without presenting a new quo
   await selectLocale(page, 'zh-CN')
   await expect(page.getByRole('heading', { name: '最新报价', exact: true })).toBeVisible()
 })
+
+test('a failed interactive chart keeps its controls and can retry', async ({ page }) => {
+  await page.goto('/stocks/SPY')
+  await selectLocale(page, 'en')
+  await expect(page.getByTestId('market-chart-stage')).toBeVisible({ timeout: 20_000 })
+
+  let failChart = true
+  await page.route('**/api/market/ohlcv**', async route => {
+    if (failChart) {
+      await route.fulfill({
+        status: 502,
+        contentType: 'application/json',
+        body: JSON.stringify({ error: { code: 'SYS_EXTERNAL_SERVICE_ERROR', message: 'Synthetic chart failure' } }),
+      })
+      return
+    }
+    await route.continue()
+  })
+
+  // Interval changes refetch through the same panel; the failure must not unmount
+  // the controls that let the user change back or try again.
+  await page.getByRole('button', { name: '1W', exact: true }).click()
+  const unavailable = page.getByTestId('market-chart-unavailable')
+  await expect(unavailable).toBeVisible()
+  await expect(page.getByRole('button', { name: '1W', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'SMA 20/50', exact: true })).toBeVisible()
+
+  failChart = false
+  await unavailable.getByRole('button', { name: 'Retry', exact: true }).click()
+  await expect(page.getByTestId('market-chart-stage')).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByTestId('market-chart-unavailable')).toHaveCount(0)
+})
+
+test('switching symbols clears the previous series while the new request loads', async ({ page }) => {
+  await page.goto('/stocks/SPY')
+  await selectLocale(page, 'en')
+  const stage = page.getByTestId('market-chart-stage')
+  await expect(stage).toBeVisible({ timeout: 20_000 })
+
+  const gate: { release: () => void } = { release: () => {} }
+  await page.route('**/api/market/ohlcv**', async route => {
+    const url = new URL(route.request().url())
+    if (url.searchParams.get('symbol') === 'AAPL') {
+      await new Promise<void>(resolve => {
+        gate.release = resolve
+      })
+    }
+    await route.continue().catch(() => {})
+  })
+
+  await page.getByRole('textbox', { name: 'Stock or index symbol', exact: true }).fill('aapl')
+  await page.getByRole('button', { name: 'View market data', exact: true }).click()
+  await expect(page).toHaveURL(/\/stocks\/AAPL$/)
+  // The old symbol's bars, readout and drawing tools must not remain under the new symbol.
+  await expect(stage).toHaveCount(0)
+  await expect(page.getByText('Loading chart…', { exact: true })).toBeVisible()
+
+  gate.release()
+  await expect(stage).toBeVisible({ timeout: 20_000 })
+  await page.unroute('**/api/market/ohlcv**')
+})

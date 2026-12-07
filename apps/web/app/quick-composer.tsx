@@ -697,7 +697,10 @@ function Composer({
     if (!composerHandleRef) return
     composerHandleRef.current = {
       flushBeforeClose() {
-        if (skipSave.current || restorable || !hasDraftContent) return 'clean'
+        if (skipSave.current || !hasDraftContent) return 'clean'
+        // Writing typed while a stored draft is still offered is unsaved: the
+        // save is paused to protect that draft, so closing must ask first.
+        if (restorable) return 'failed'
         if (!draftChecked || !key || session.authenticated !== true) return 'failed'
         return flushDraft() ? 'saved' : 'failed'
       },

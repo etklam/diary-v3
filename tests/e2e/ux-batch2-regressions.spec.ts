@@ -313,6 +313,20 @@ test('#9 palette caches within 60s, lists recent visits after diaries and clears
   await page.keyboard.press('Escape')
   await expect(palette).toBeHidden()
 
+  // A diary page renders its heading only after its own fetch resolves, so the
+  // recorder has to wait for the heading instead of sampling once on arrival.
+  const recentDiary = await createDiary(page, headers, {
+    title: 'Recent visit diary',
+    content: 'Synthetic recent visit body',
+    date: '2026-09-02',
+  })
+  await page.goto(`/diaries/${recentDiary.id}`)
+  await selectLocale(page, 'en')
+  await expect(page.getByRole('heading', { name: 'Recent visit diary', exact: true })).toBeVisible()
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('diary-recent-visits')))
+    .toContain(`/diaries/${recentDiary.id}`)
+
   // An explicit sign-out is an identity change: device-local visits must go.
   await signOut(page)
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('diary-recent-visits'))).toBeNull()
