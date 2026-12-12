@@ -6,6 +6,8 @@ import { and, desc, eq, isNull } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { requireUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
 import type { RateLimitPolicy } from './rate-limit/types.js'
 export function registerApiKeyRoutes(
@@ -14,16 +16,22 @@ export function registerApiKeyRoutes(
     db: Database
     now: () => Date
     consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, consume, fail, validationError, parseJson } = dependencies
+  const {
+    db,
+    now,
+    consume,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+  } = dependencies
   const owner = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    return user ? BigInt(user.id) : fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    return requireUserId(c)
   }
   const columns = {
     id: apiKeyCredentials.id,

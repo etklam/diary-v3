@@ -5,7 +5,6 @@ import {
   aiProviderConfigVersions,
   aiReportSources,
   aiReportRequests,
-  aiReportAttempts,
   aiReports,
   aiRuntimeState,
   transactions,
@@ -36,11 +35,12 @@ import {
 import { decryptAiSecret, encryptAiSecret } from './secrets.js'
 import { resolveReportPromptInTransaction } from '../shared-prompts/service.js'
 import { buildAiMessages } from './prompt-renderer.js'
-import { recordUserQuotaUsage, releaseUserQuota, reserveUserQuota, readUserQuota } from './quota.js'
+import { reserveUserQuota, readUserQuota } from './quota.js'
 import { cancelAiReport, deleteAiReport, lockAiGlobal, lockAiOwner } from './job-store.js'
-import { releaseGlobalAiBudget, reserveGlobalAiBudget, settleGlobalAiBudget } from './budget.js'
+import { releaseGlobalAiBudget, reserveGlobalAiBudget } from './budget.js'
 import type { AiMessage } from './deepseek-provider.js'
 import { aiConsentIsValid } from './consent.js'
+import { cancelOwnerJobsInTransaction, currentProvider } from './admin-service.js'
 export type AiBuildContext = (
   db: Database,
   input: Parameters<typeof buildReportContext>[1],
@@ -155,22 +155,6 @@ function serializeReportSummary(row: typeof aiReports.$inferSelect): AiReportSum
     schemaVersion: row.schemaVersion,
     errorCode: row.errorCode,
   })
-}
-
-async function currentProvider(db: Database) {
-  const [runtime] = await db.select().from(aiRuntimeState).where(eq(aiRuntimeState.singleton, 'default')).limit(1)
-  if (!runtime?.activeProviderConfigId) return null
-  const [provider] = await db
-    .select()
-    .from(aiProviderConfigVersions)
-    .where(
-      and(
-        eq(aiProviderConfigVersions.id, runtime.activeProviderConfigId),
-        eq(aiProviderConfigVersions.status, 'published'),
-      ),
-    )
-    .limit(1)
-  return provider ?? null
 }
 
 async function currentPromptForPreview(db: Database, reportType: 'weekly' | 'monthly', now: Date) {
@@ -346,71 +330,7 @@ export class AiReportService {
         .set({ revokedAt: now, updatedAt: now })
         .where(eq(aiUserConsents.userId, userId))
         .returning()
-      const active = await tx
-        .select({
-          id: aiReports.id,
-          createdAt: aiReports.createdAt,
-          dispatchedAt: aiReports.dispatchedAt,
-          reservationBucketMonth: aiReports.reservationBucketMonth,
-          reservationCostCents: aiReports.reservationCostCents,
-        })
-        .from(aiReports)
-        .where(
-          and(
-            eq(aiReports.userId, userId),
-            sql`${aiReports.status} in ('queued','running')`,
-            isNull(aiReports.deletedAt),
-          ),
-        )
-        .for('update')
-      for (const report of active) {
-        await tx
-          .update(aiReports)
-          .set({
-            status: 'cancelled',
-            errorCode: 'AI_CONSENT_REQUIRED',
-            finishedAt: now,
-            leaseToken: null,
-            workerId: null,
-            leaseExpiresAt: null,
-            heartbeatAt: null,
-            updatedAt: now,
-          })
-          .where(eq(aiReports.id, report.id))
-        if (report.dispatchedAt === null) {
-          await releaseUserQuota(tx, {
-            userId,
-            bucketMonth: `${report.createdAt.toISOString().slice(0, 7)}-01`,
-            reservationCostCents: 0,
-          })
-          if (report.reservationCostCents > 0)
-            await releaseGlobalAiBudget(tx, {
-              month: report.reservationBucketMonth,
-              reservationCostCents: report.reservationCostCents,
-            })
-        } else {
-          const [attempt] = await tx
-            .update(aiReportAttempts)
-            .set({ status: 'cancelled', errorCode: 'AI_CONSENT_REQUIRED', finishedAt: now })
-            .where(and(eq(aiReportAttempts.reportId, report.id), eq(aiReportAttempts.status, 'dispatched')))
-            .returning({ id: aiReportAttempts.id })
-          if (attempt) {
-            if (report.reservationCostCents > 0)
-              await settleGlobalAiBudget(tx, {
-                month: report.reservationBucketMonth,
-                reservationCostCents: report.reservationCostCents,
-                actualCostCents: null,
-                inputTokens: null,
-                outputTokens: null,
-              })
-            await recordUserQuotaUsage(
-              tx,
-              { userId, bucketMonth: `${report.createdAt.toISOString().slice(0, 7)}-01`, reservationCostCents: 0 },
-              { unknown: true },
-            )
-          }
-        }
-      }
+      await cancelOwnerJobsInTransaction(tx, userId, now, 'AI_CONSENT_REQUIRED')
       return updated ?? null
     })
     return row
@@ -806,7 +726,6 @@ export class AiReportService {
       .where(and(eq(aiReports.id, reportId), eq(aiReports.userId, userId), isNull(aiReports.deletedAt)))
       .limit(1)
     if (!row || row.sourceState === 'invalidated') throw new AiReportServiceError('SYS_NOT_FOUND', 404)
-    const { aiReportSources } = await import('@diary/db')
     const sources = await this.db
       .select()
       .from(aiReportSources)

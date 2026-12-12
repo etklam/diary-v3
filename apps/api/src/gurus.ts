@@ -25,11 +25,12 @@ import {
 } from '@diary/db'
 import { instant, type AppEnv } from './app-context.js'
 
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 type GuruRoutesDependencies = {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: import('zod').ZodError) => never
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: import('zod').ZodError) => never
   consumePublicRead: (context: Context<AppEnv>) => Promise<void>
 }
 
@@ -176,7 +177,7 @@ function latestRecord<T extends { managerId: bigint }>(rows: readonly T[]) {
 }
 
 export function registerGuruRoutes(app: Hono<AppEnv>, dependencies: GuruRoutesDependencies) {
-  const { db, now, fail, validationError, consumePublicRead } = dependencies
+  const { db, now, fail = apiFail, validationError = apiValidationError, consumePublicRead } = dependencies
 
   async function adminSafeUserId(context: Context<AppEnv>): Promise<bigint | undefined> {
     const session = context.get('user')

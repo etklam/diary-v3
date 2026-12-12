@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
 import { and, eq, isNotNull, lt, ne } from 'drizzle-orm'
 import {
   aiPromptVersions,
@@ -25,6 +24,7 @@ import {
 } from './job-store.js'
 import { AiReportService, AiReportServiceError } from './report-service.js'
 import { aiConsentIsValid } from './consent.js'
+import { createLeaseHeartbeat, sleepAbortable } from '../infra/worker-runtime.js'
 
 export interface AiWorkerOptions {
   db: Database
@@ -126,24 +126,19 @@ export async function runAiReportOnce(options: AiWorkerOptions): Promise<AiWorke
   if (!leaseToken) return { status: 'failed', reportId: claimed.id, errorCode: 'AI_WORKER_UNAVAILABLE' }
   let admitted = false
   let attemptId: bigint | null = null
-  const heartbeatAbort = new AbortController()
-  const providerSignal = options.signal
-    ? AbortSignal.any([options.signal, heartbeatAbort.signal])
-    : heartbeatAbort.signal
-  const heartbeatTimer = setInterval(
-    () => {
-      const heartbeatNow = now()
-      void Promise.all([
-        heartbeatAiReport(options.db, { reportId: claimed.id, leaseToken, now: heartbeatNow, leaseMs }),
-        touchWorker(options.db, workerId, heartbeatNow),
+  const heartbeat = createLeaseHeartbeat({
+    intervalMs: Math.min(10_000, Math.max(1_000, Math.floor(leaseMs / 3))),
+    now,
+    async heartbeat(at) {
+      const [ok] = await Promise.all([
+        heartbeatAiReport(options.db, { reportId: claimed.id, leaseToken, now: at, leaseMs }),
+        touchWorker(options.db, workerId, at),
       ])
-        .then(([ok]) => {
-          if (!ok) heartbeatAbort.abort()
-        })
-        .catch(() => heartbeatAbort.abort())
+      return ok
     },
-    Math.min(10_000, Math.max(1_000, Math.floor(leaseMs / 3))),
-  )
+  })
+  heartbeat.start()
+  const providerSignal = options.signal ? AbortSignal.any([options.signal, heartbeat.signal]) : heartbeat.signal
   try {
     const provider = await assertDispatchStillAdmissible(options.db, claimed)
     const input = await service.dispatchInput(claimed)
@@ -214,8 +209,7 @@ export async function runAiReportOnce(options: AiWorkerOptions): Promise<AiWorke
     })
     return { status: 'failed', reportId: claimed.id, errorCode: failed ? code : 'AI_SOURCE_INVALIDATED' }
   } finally {
-    clearInterval(heartbeatTimer)
-    heartbeatAbort.abort()
+    heartbeat.stop()
     await touchWorker(options.db, workerId, now())
     if (attemptId !== null) {
       try {
@@ -271,11 +265,7 @@ export async function runAiWorker(options: AiWorkerOptions & { intervalMs?: numb
       })
     }
     if (options.signal?.aborted) break
-    try {
-      // An abortable sleep lets SIGINT/SIGTERM exit without waiting intervalMs.
-      await delay(intervalMs, undefined, { signal: options.signal })
-    } catch {
-      break
-    }
+    // An abortable sleep lets SIGINT/SIGTERM exit without waiting intervalMs.
+    await sleepAbortable(intervalMs, options.signal)
   }
 }

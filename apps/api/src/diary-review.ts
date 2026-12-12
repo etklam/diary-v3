@@ -5,12 +5,14 @@ import {
   structuredReviewInputSchema,
   type StructuredReviewInput,
 } from '@diary/contracts/review'
-import { serializedIdSchema, type ErrorCode } from '@diary/contracts'
+import type { ErrorCode } from '@diary/contracts'
 import { diaries, type Database } from '@diary/db'
 import { and, eq, sql } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { requireOwnerAndId } from './infra/auth-guards.js'
+import { fail as apiFail, parseJson as apiParseJson } from './app-context.js'
 import { projectDiaryReview, readDiaryReview } from './diary-read.js'
 async function saveDiaryReview(db: Database, id: bigint, userId: bigint, input: StructuredReviewInput, now: Date) {
   return db.transaction(async tx => {
@@ -38,18 +40,14 @@ export function registerDiaryReviewRoutes(
   dependencies: {
     db: Database
     now: () => Date
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail = apiFail, parseJson = apiParseJson } = dependencies
   function ownerAndId(context: Context<AppEnv>) {
-    const user = context.get('user')
-    if (!user) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    const id = serializedIdSchema.safeParse(context.req.param('id'))
-    if (!id.success) return validationError(id.error)
-    return { id: BigInt(id.data), userId: BigInt(user.id) }
+    return requireOwnerAndId(context)
   }
   app.get('/api/diaries/:id/review-workflow', async context => {
     const { id, userId } = ownerAndId(context)

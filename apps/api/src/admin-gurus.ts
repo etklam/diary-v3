@@ -9,17 +9,19 @@ import {
   serializedIdSchema,
   type ErrorCode,
 } from '@diary/contracts'
-import { gurus, institutionalManagers, users, type Database } from '@diary/db'
+import { gurus, institutionalManagers, type Database } from '@diary/db'
 import { and, count, desc, eq, ilike, or } from 'drizzle-orm'
 import { instant, isUniqueViolation, type AppEnv } from './app-context.js'
+import { requireAdminId as requireAdminUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { canonicalizeCik } from './sec-edgar/validation.js'
 
 type AdminGuruDependencies = {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
 }
 
 type GuruRow = typeof gurus.$inferSelect
@@ -57,18 +59,10 @@ function serialize(guru: GuruRow, manager: ManagerRow) {
 }
 
 export function registerAdminGuruRoutes(app: Hono<AppEnv>, dependencies: AdminGuruDependencies) {
-  const { db, now, fail, validationError, parseJson } = dependencies
-  const requireAdmin = async (context: Context<AppEnv>) => {
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
+  const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const session = context.get('user')
-    if (!session) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    const [current] = await db
-      .select({ role: users.role })
-      .from(users)
-      .where(eq(users.id, BigInt(session.id)))
-      .limit(1)
-    if (!current) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (current.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
+    requireAdminUserId(context)
   }
   const parseId = (context: Context<AppEnv>) => {
     const parsed = serializedIdSchema.safeParse(context.req.param('id'))

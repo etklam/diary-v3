@@ -12,6 +12,8 @@ import { and, asc, eq, or, sql } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { requireUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 export async function persistDiaryAlert(
   tx: Transaction,
@@ -50,16 +52,15 @@ export function registerAlertRoutes(
   dependencies: {
     db: Database
     now: () => Date
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
   const owner = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    return user ? BigInt(user.id) : fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    return requireUserId(c)
   }
   app.get('/api/alerts', async c => {
     const userId = owner(c)

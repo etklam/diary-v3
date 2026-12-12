@@ -12,6 +12,8 @@ import {
 import { etfs, etfPrices, etfWatchlists, type Database } from '@diary/db'
 import { asc, count, eq, sql } from 'drizzle-orm'
 import type { AppEnv } from './app-context.js'
+import { requireAdminId as requireAdminUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { MarketDataError, type createMarketData } from './market-data/index.js'
 import { COMMON_ETFS } from './etf-seed.js'
 export function registerEtfAdminRoutes(
@@ -20,17 +22,22 @@ export function registerEtfAdminRoutes(
     db: Database
     now: () => Date
     market: ReturnType<typeof createMarketData>
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, market, fail, validationError, parseJson } = dependencies
+  const {
+    db,
+    now,
+    market,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+  } = dependencies
   const admin = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    if (!user) fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (user.role !== 'ADMIN') fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
+    requireAdminUserId(c)
   }
   const id = (c: Context<AppEnv>) => {
     const parsed = serializedIdSchema.safeParse(c.req.param('id'))

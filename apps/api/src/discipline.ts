@@ -17,6 +17,8 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { requireUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 const defaults = ['寫日記是提升交易心態的最好方法', '明天又是新的一天，持續寫日記吧', '明天見']
 const serialize = (row: typeof disciplines.$inferSelect) =>
   disciplineResponseSchema.parse({
@@ -30,16 +32,15 @@ export function registerDisciplineRoutes(
   dependencies: {
     db: Database
     now: () => Date
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
   const owner = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    return user ? BigInt(user.id) : fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    return requireUserId(c)
   }
   const id = (c: Context<AppEnv>) => {
     const parsed = serializedIdSchema.safeParse(c.req.param('id'))

@@ -26,12 +26,13 @@ import {
   type Database,
 } from '@diary/db'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 
 type Dependencies = {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: import('zod').ZodError) => never
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: import('zod').ZodError) => never
 }
 
 const SCALE = 100_000_000n
@@ -114,7 +115,10 @@ function actionCounts(analytics: typeof guruQuarterAnalytics.$inferSelect | unde
     : { new: 0, add: 0, reduce: 0, exit: 0 }
 }
 
-export function registerGuruComparisonRoutes(app: Hono<AppEnv>, { db, now, fail, validationError }: Dependencies) {
+export function registerGuruComparisonRoutes(
+  app: Hono<AppEnv>,
+  { db, now, fail = apiFail, validationError = apiValidationError }: Dependencies,
+) {
   const cached = (context: Context<AppEnv>) =>
     context.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60')
 

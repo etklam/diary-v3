@@ -33,13 +33,14 @@ import {
   institutionalSecurityMappingRefreshJobs,
   institutionalSnapshotChangeEvents,
   secRequestSchedulerState,
-  users,
   type Database,
 } from '@diary/db'
 import { GURU_CONSENSUS_VERSION } from '@diary/domain/guru-consensus'
 import { GURU_PORTFOLIO_ANALYTICS_VERSION } from '@diary/domain/guru-portfolio-analytics'
 import { GURU_ANALYSIS_CONTEXT_VERSION, GURU_ANALYSIS_SCHEMA_VERSION } from '@diary/domain/guru-analysis'
 import type { AppEnv } from '../app-context.js'
+import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { INSTITUTIONAL_13F_PARSER_VERSION } from './13f-parser.js'
 import { EFFECTIVE_SNAPSHOT_RESOLVER_VERSION } from './effective-snapshots.js'
 import { SECURITY_MAPPING_ALGORITHM_VERSION } from './security-mapping.js'
@@ -47,9 +48,9 @@ import { SECURITY_MAPPING_ALGORITHM_VERSION } from './security-mapping.js'
 type Dependencies = {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
 }
 
 const PARSED_ROW_SAMPLE = 50
@@ -75,20 +76,11 @@ function discoveryState(value: string | undefined) {
 }
 
 export function registerAdminInstitutionalOperationRoutes(app: Hono<AppEnv>, dependencies: Dependencies) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
 
-  const requireAdmin = async (context: Context<AppEnv>) => {
+  const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const session = context.get('user')
-    if (!session) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    const [actor] = await db
-      .select({ id: users.id, role: users.role })
-      .from(users)
-      .where(eq(users.id, BigInt(session.id)))
-      .limit(1)
-    if (!actor) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (actor.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return actor.id
+    return requireAdminUserId(context)
   }
 
   const parseId = (context: Context<AppEnv>, name = 'id') => {

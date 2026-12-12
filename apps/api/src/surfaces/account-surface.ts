@@ -1,5 +1,5 @@
 import type { Hono } from 'hono'
-import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import type { AppEnv } from '../app-context.js'
 import { registerAchievementRoutes } from '../achievements.js'
 import { registerAgentStockRoutes } from '../agent-stocks.js'
 import { registerAlertRoutes } from '../alerts.js'
@@ -17,12 +17,12 @@ import type { SurfaceContext } from './context.js'
  * credential is the one costly write.
  */
 export function registerAccountSurface(app: Hono<AppEnv>, { db, now, consume }: SurfaceContext) {
-  registerAgentStockRoutes(app, { db, now, fail, validationError, parseJson })
-  registerApiKeyRoutes(app, { db, now, fail, validationError, parseJson, consume })
-  registerPartnerRoutes(app, { db, now, fail, validationError, parseJson, consume })
-  registerDisciplineRoutes(app, { db, now, fail, validationError, parseJson })
-  registerAchievementRoutes(app, { db, now, fail, validationError, parseJson })
-  registerGoalRoutes(app, { db, now, fail, validationError, parseJson })
-  registerPriceAlertRoutes(app, { db, now, fail, validationError, parseJson })
-  registerAlertRoutes(app, { db, now, fail, validationError, parseJson })
+  registerAgentStockRoutes(app, { db, now })
+  registerApiKeyRoutes(app, { db, now, consume })
+  registerPartnerRoutes(app, { db, now, consume })
+  registerDisciplineRoutes(app, { db, now })
+  registerAchievementRoutes(app, { db, now })
+  registerGoalRoutes(app, { db, now })
+  registerPriceAlertRoutes(app, { db, now })
+  registerAlertRoutes(app, { db, now })
 }

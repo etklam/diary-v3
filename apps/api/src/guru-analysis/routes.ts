@@ -20,10 +20,11 @@ import {
   gurus,
   institutionalEffectiveSnapshotPublications,
   institutionalFilings,
-  users,
   type Database,
 } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
+import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { buildGuruAnalysisInput } from './context.js'
 import {
   GuruAnalysisError,
@@ -36,9 +37,9 @@ import {
 type Dependencies = {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   consumePublicRead: (context: Context<AppEnv>) => Promise<void>
 }
 
@@ -88,7 +89,14 @@ function contextFacts(value: unknown) {
 }
 
 export function registerGuruAnalysisRoutes(app: Hono<AppEnv>, dependencies: Dependencies) {
-  const { db, now, fail, validationError, parseJson, consumePublicRead } = dependencies
+  const {
+    db,
+    now,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+    consumePublicRead,
+  } = dependencies
 
   async function providerNames(runs: readonly RunRow[]) {
     const ids = [...new Set(runs.flatMap(run => (run.providerConfigVersionId ? [run.providerConfigVersionId] : [])))]
@@ -100,18 +108,9 @@ export function registerGuruAnalysisRoutes(app: Hono<AppEnv>, dependencies: Depe
     return new Map(rows.map(row => [row.id.toString(), row.displayName]))
   }
 
-  const requireAdmin = async (context: Context<AppEnv>) => {
+  const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const session = context.get('user')
-    if (!session) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    const [actor] = await db
-      .select({ id: users.id, role: users.role })
-      .from(users)
-      .where(eq(users.id, BigInt(session.id)))
-      .limit(1)
-    if (!actor) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (actor.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return actor.id
+    return requireAdminUserId(context)
   }
 
   async function latestReadyPeriod(managerId: bigint) {

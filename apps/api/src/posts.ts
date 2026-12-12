@@ -47,6 +47,9 @@ import {
 } from './article-translations/reader.js'
 import { enqueueArticleTranslationJob } from './article-translations/store.js'
 import type { AppEnv } from './app-context.js'
+import { requireAdminId as requireAdminUserId } from './infra/auth-guards.js'
+import { assertAdminInTx } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
 import type { RateLimitPolicy } from './rate-limit/types.js'
 import { safeErrorContext } from './diagnostics.js'
@@ -404,19 +407,24 @@ export function registerPostRoutes(
     latestCompletedSession?: ResearchLatestCompletedSession
     consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
     clientIp: (context: Context<AppEnv>) => string
-    fail: PostFail
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: PostFail
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson, consume, clientIp } = dependencies
+  const {
+    db,
+    now,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+    consume,
+    clientIp,
+  } = dependencies
   const logger = dependencies.logger ?? console
   const admin = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    if (!user) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (user.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return BigInt(user.id)
+    return requireAdminUserId(c)
   }
   const readAdmin = async (id: bigint) => {
     const [row] = await db
@@ -488,8 +496,7 @@ export function registerPostRoutes(
   }
   const lockMutation = async (tx: ResearchTransaction, actorId: bigint) => {
     await lockResearchMutation(tx)
-    const [actor] = await tx.select({ role: users.role }).from(users).where(eq(users.id, actorId))
-    if (actor?.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
+    await assertAdminInTx(tx, actorId)
   }
   const queueAutomaticTranslations = async (
     post: typeof posts.$inferSelect,

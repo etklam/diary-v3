@@ -1,7 +1,6 @@
 import type { Context, Hono } from 'hono'
 import { z } from 'zod'
-import { eq } from 'drizzle-orm'
-import { users, type Database } from '@diary/db'
+import type { Database } from '@diary/db'
 import type { ErrorCode } from '@diary/contracts'
 import {
   sharedPromptActionSchema,
@@ -14,6 +13,8 @@ import {
   sharedPromptVersionSchema,
 } from '@diary/contracts/shared-prompts'
 import type { AppEnv } from '../app-context.js'
+import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import type { AiTransport } from '../ai-reports/outbound-policy.js'
 import {
   admitAdminAttempt,
@@ -21,7 +22,7 @@ import {
   estimateCost,
   mapProviderError,
   settleAdminAttempt,
-} from '../ai-reports/admin-routes.js'
+} from '../ai-reports/admin-service.js'
 import {
   actOnSharedPrompt,
   listSharedPrompts,
@@ -37,23 +38,22 @@ interface Dependencies {
   db: Database
   now: () => Date
   transport?: AiTransport
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
 }
 export function registerSharedPromptRoutes(app: Hono<AppEnv>, dependencies: Dependencies) {
-  const { db, now, fail, validationError, parseJson, transport } = dependencies
-  const admin = async (context: Context<AppEnv>) => {
+  const {
+    db,
+    now,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+    transport,
+  } = dependencies
+  const admin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const session = context.get('user')
-    if (!session) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    const [actor] = await db
-      .select({ id: users.id, role: users.role })
-      .from(users)
-      .where(eq(users.id, BigInt(session.id)))
-      .limit(1)
-    if (!actor || actor.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return actor.id
+    return requireAdminUserId(context)
   }
   const keyFor = (context: Context<AppEnv>) => {
     const key = sharedPromptKeySchema.safeParse(context.req.param('key'))

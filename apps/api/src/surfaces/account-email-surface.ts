@@ -1,5 +1,5 @@
 import type { Context, Hono } from 'hono'
-import { fail, parseJson, type AppEnv } from '../app-context.js'
+import type { AppEnv } from '../app-context.js'
 import { registerAccountEmailAdminRoutes } from '../account-email/admin-routes.js'
 import { registerAccountEmailPublicRoutes } from '../account-email/public-routes.js'
 import type { SmtpKeyring } from '../account-email/secrets.js'
@@ -44,8 +44,6 @@ export function registerAccountEmailSurface(
     webOrigin: config.webOrigin,
     now,
     clientIp,
-    fail,
-    parseJson,
     onAccountRevoked,
     clearAuthCookies,
     ...(smtpKeyring ? { keyring: smtpKeyring } : {}),
@@ -55,8 +53,6 @@ export function registerAccountEmailSurface(
     db,
     ...(databasePool ? { pool: databasePool } : {}),
     now,
-    fail,
-    parseJson,
     ...(smtpTransportFactory ? { smtpTransportFactory } : {}),
     ...(smtpKeyring ? { smtpKeyring } : {}),
     ...(smtpHostLookup ? { smtpHostLookup } : {}),

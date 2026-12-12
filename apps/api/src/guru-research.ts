@@ -31,11 +31,13 @@ import {
   type Database,
 } from '@diary/db'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
+import { assertCsvWithinLimit, toCsv } from './infra/csv.js'
 
 type Dependencies = {
   db: Database
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: import('zod').ZodError) => never
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: import('zod').ZodError) => never
 }
 type AnalyticsRow = typeof guruQuarterAnalytics.$inferSelect
 type FilingRow = typeof institutionalFilings.$inferSelect
@@ -100,14 +102,12 @@ function actionGroup(action: string) {
   return 'unchanged'
 }
 
-function csvCell(value: unknown): string {
-  let text = value == null ? '' : String(value)
-  if (!/^-?\d+(?:\.\d+)?$/.test(text) && /^\s*[=+\-@]/.test(text)) text = `'${text}`
-  return `"${text.replaceAll('"', '""')}"`
-}
+const GURU_CSV_OPTIONS = { alwaysQuote: true, lineEnding: '\r\n', trailingLineEnding: true } as const
 
-function toCsv(rows: readonly (readonly unknown[])[]): string {
-  return rows.map(row => row.map(csvCell).join(',')).join('\r\n') + '\r\n'
+function guruCsv(rows: readonly (readonly unknown[])[]): string {
+  const body = toCsv(rows, GURU_CSV_OPTIONS)
+  assertCsvWithinLimit(body)
+  return body
 }
 
 function csvResponse(context: Context<AppEnv>, filename: string, body: string) {
@@ -118,7 +118,10 @@ function csvResponse(context: Context<AppEnv>, filename: string, body: string) {
   })
 }
 
-export function registerGuruResearchRoutes(app: Hono<AppEnv>, { db, fail, validationError }: Dependencies) {
+export function registerGuruResearchRoutes(
+  app: Hono<AppEnv>,
+  { db, fail = apiFail, validationError = apiValidationError }: Dependencies,
+) {
   const publicCache = (context: Context<AppEnv>) =>
     context.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60')
 
@@ -933,7 +936,7 @@ export function registerGuruResearchRoutes(app: Hono<AppEnv>, { db, fail, valida
     return csvResponse(
       context,
       `${result.found.guru.slug}-${result.selected.quarter?.periodEnd ?? 'unknown'}-portfolio.csv`,
-      toCsv([
+      guruCsv([
         headers,
         ...result.rows
           .filter(row => row.quantity !== null && row.reportedValueUsd !== null)
@@ -967,7 +970,7 @@ export function registerGuruResearchRoutes(app: Hono<AppEnv>, { db, fail, valida
     return csvResponse(
       context,
       `${result.found.guru.slug}-${result.selected.quarter?.periodEnd ?? 'unknown'}-changes.csv`,
-      toCsv([
+      guruCsv([
         [
           'ticker',
           'company',
@@ -1013,7 +1016,7 @@ export function registerGuruResearchRoutes(app: Hono<AppEnv>, { db, fail, valida
     return csvResponse(
       context,
       `${result.found.guru.slug}-position-history.csv`,
-      toCsv([
+      guruCsv([
         [
           'period_end',
           'ticker',

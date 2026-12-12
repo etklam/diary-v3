@@ -3,6 +3,7 @@ import { replayLedger, roundDecimalString } from '@diary/domain/ledger'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { readUserLedger } from './ledger.js'
 import { ExportTooLargeError, MAX_EXPORT_BYTES } from './export-guard.js'
+import { toCsv } from './infra/csv.js'
 
 async function assertExportFits(db: Database, where: ReturnType<typeof and> | ReturnType<typeof eq>) {
   const [size] = await db
@@ -18,14 +19,6 @@ async function assertExportFits(db: Database, where: ReturnType<typeof and> | Re
     .where(where)
   const estimated = Number(size?.bytes ?? 0)
   if (!Number.isFinite(estimated) || estimated > MAX_EXPORT_BYTES) throw new ExportTooLargeError()
-}
-
-function csvField(value: string) {
-  return /[,"\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value
-}
-
-function safeSpreadsheetText(value: string) {
-  return /^[\s]*[=+\-@]|^[\t\r\n]/.test(value) ? `'${value}` : value
 }
 
 export async function exportClosedTrades(db: Database, userId: bigint, symbol?: string) {
@@ -47,23 +40,21 @@ export async function exportClosedTrades(db: Database, userId: bigint, symbol?: 
         tradeDate: row.tradeDate,
       })),
   )
-  return [
-    'symbol,sellDate,sellQuantity,sellPrice,avgCostBasis,realizedPnL,realizedPnLPct',
-    ...closedTrades.map(trade =>
-      [
-        // Spreadsheet formula prefixes are text, even when a legacy symbol contains them.
-        /^[\s]*[=+\-@]|^[\t\r\n]/.test(trade.symbol) ? `'${trade.symbol}` : trade.symbol,
+  return toCsv(
+    [
+      ['symbol', 'sellDate', 'sellQuantity', 'sellPrice', 'avgCostBasis', 'realizedPnL', 'realizedPnLPct'],
+      ...closedTrades.map(trade => [
+        trade.symbol,
         trade.sellDate.toISOString().slice(0, 10),
         trade.sellQuantity,
         trade.sellPrice,
         trade.avgCostBasis,
         roundDecimalString(trade.realizedPnL, 2),
         roundDecimalString(trade.realizedPnLPct, 2),
-      ]
-        .map(csvField)
-        .join(','),
-    ),
-  ].join('\n')
+      ]),
+    ],
+    { lineEnding: '\n' },
+  )
 }
 
 export function tradeExportFilename(now: Date, symbol?: string) {
@@ -83,24 +74,23 @@ export async function exportAllTrades(db: Database, userId: bigint, symbol?: str
     .where(where)
     .orderBy(asc(transactions.tradeDate), asc(transactions.id))
 
-  return [
-    'id,tradeDate,symbol,type,quantity,price,strategy,emotion,notes',
-    ...rows.map(row =>
-      [
+  return toCsv(
+    [
+      ['id', 'tradeDate', 'symbol', 'type', 'quantity', 'price', 'strategy', 'emotion', 'notes'],
+      ...rows.map(row => [
         row.id.toString(),
         row.tradeDate.toISOString(),
-        safeSpreadsheetText(row.symbol),
+        row.symbol,
         row.type,
         row.quantity,
         row.price,
-        safeSpreadsheetText(row.strategy ?? ''),
-        safeSpreadsheetText(row.emotion ?? ''),
-        safeSpreadsheetText(row.notes ?? ''),
-      ]
-        .map(csvField)
-        .join(','),
-    ),
-  ].join('\n')
+        row.strategy ?? '',
+        row.emotion ?? '',
+        row.notes ?? '',
+      ]),
+    ],
+    { lineEnding: '\n' },
+  )
 }
 
 export function allTradeExportFilename(now: Date, symbol?: string) {

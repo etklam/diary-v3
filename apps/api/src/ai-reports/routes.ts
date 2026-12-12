@@ -13,6 +13,7 @@ import {
 } from '@diary/contracts'
 import type { Database } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { RATE_LIMIT_POLICIES } from '../rate-limit/policies.js'
 import type { RateLimitPolicy } from '../rate-limit/types.js'
 import { AiReportService, AiReportServiceError } from './report-service.js'
@@ -20,9 +21,9 @@ import { AiReportService, AiReportServiceError } from './report-service.js'
 interface AiRouteDependencies {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
   service?: AiReportService
 }
@@ -54,7 +55,7 @@ function errorStatus(code: string, fallback: number): number {
 
 export function registerAiReportRoutes(app: Hono<AppEnv>, dependencies: AiRouteDependencies) {
   const service = dependencies.service ?? new AiReportService({ db: dependencies.db, now: dependencies.now })
-  const { fail, validationError, parseJson, consume } = dependencies
+  const { fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson, consume } = dependencies
 
   const userId = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')

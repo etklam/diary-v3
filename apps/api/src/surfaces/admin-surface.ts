@@ -1,5 +1,5 @@
 import type { Hono } from 'hono'
-import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import type { AppEnv } from '../app-context.js'
 import { registerAdminGuruRoutes } from '../admin-gurus.js'
 import { registerAdminUserRoutes } from '../admin-users.js'
 import type { SurfaceContext } from './context.js'
@@ -18,6 +18,6 @@ export function registerAdminSurface(
   { db, now }: SurfaceContext,
   { onAccountRevoked }: AdminSurfaceDependencies,
 ) {
-  registerAdminUserRoutes(app, { db, now, onAccountRevoked, fail, validationError, parseJson })
-  registerAdminGuruRoutes(app, { db, now, fail, validationError, parseJson })
+  registerAdminUserRoutes(app, { db, now, onAccountRevoked })
+  registerAdminGuruRoutes(app, { db, now })
 }

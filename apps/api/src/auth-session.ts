@@ -1,15 +1,12 @@
 import { createHash, randomUUID as nodeRandomUUID } from 'node:crypto'
-import {
-  MAX_SERIALIZED_ID,
-  nativeTokenPairSchema,
-  serializedIdSchema,
-  type ErrorCode,
-  type NativeTokenPair,
-} from '@diary/contracts'
+import { nativeTokenPairSchema, serializedIdSchema, type ErrorCode, type NativeTokenPair } from '@diary/contracts'
 import { refreshTokens, users, type Database, type DatabaseTx } from '@diary/db'
 import bcrypt from 'bcryptjs'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
 import { SignJWT, jwtVerify } from 'jose'
+import { databaseId, type SessionUser } from './app-context.js'
+
+export type { SessionUser } from './app-context.js'
 
 export const ACCESS_COOKIE = 'access-token'
 export const REFRESH_COOKIE = 'refresh-token'
@@ -18,13 +15,6 @@ export const REFRESH_SECONDS = 60 * 60 * 24 * 30
 
 const JWT_ISSUER = 'invest-diary'
 const JWT_AUDIENCE = 'invest-diary-api'
-
-export interface SessionUser {
-  id: string
-  email: string
-  role: 'USER' | 'ADMIN'
-  tokenVersion: number
-}
 
 interface TokenPayload extends SessionUser {
   expiresAt: number
@@ -88,16 +78,6 @@ export function userSessionLock(userId: bigint) {
 /** Native operations take the user lock before this family lock. */
 function nativeFamilyLock(familyId: string) {
   return sql`select pg_advisory_xact_lock(hashtextextended(${'native-family:' + familyId}, 0::bigint))`
-}
-
-function databaseId(value: string): bigint | undefined {
-  if (
-    !serializedIdSchema.safeParse(value).success ||
-    value.length > MAX_SERIALIZED_ID.length ||
-    (value.length === MAX_SERIALIZED_ID.length && value > MAX_SERIALIZED_ID)
-  )
-    return undefined
-  return BigInt(value)
 }
 
 export function createAuthSessionService({

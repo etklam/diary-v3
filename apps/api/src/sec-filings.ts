@@ -13,6 +13,7 @@ import {
 } from '@diary/contracts/sec-filings'
 import type { ErrorCode } from '@diary/contracts'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 import { SecProviderError } from './sec-edgar/errors.js'
 import { buildBatchPackage, buildSingleFilingPackage } from './sec-edgar/package.js'
 import {
@@ -31,13 +32,13 @@ type SecRouteDependencies = {
   service: SecEdgarService
   consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
   clientIp: (context: Context<AppEnv>) => string
-  fail: (
+  fail?: (
     status: number,
     code: ErrorCode,
     message: string,
     details?: { field?: string; message?: string; value?: unknown }[] | null,
   ) => never
-  validationError: (error: z.ZodError) => never
+  validationError?: (error: z.ZodError) => never
 }
 
 function queryValues(context: Context<AppEnv>, key: string): string[] {
@@ -46,7 +47,7 @@ function queryValues(context: Context<AppEnv>, key: string): string[] {
 }
 
 export function registerSecFilingRoutes(app: Hono<AppEnv>, dependencies: SecRouteDependencies) {
-  const { service, consume, clientIp, fail, validationError } = dependencies
+  const { service, consume, clientIp, fail = apiFail, validationError = apiValidationError } = dependencies
   const policies = {
     metadata: RATE_LIMIT_POLICIES.secMetadataIp,
     download: RATE_LIMIT_POLICIES.secDownloadIp,

@@ -17,11 +17,13 @@ import {
 import type { ErrorCode } from '@diary/contracts'
 import { guruConsensusSnapshots, guruSectorConsensus, guruStockConsensus, type Database } from '@diary/db'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
+import { assertCsvWithinLimit, toCsv } from './infra/csv.js'
 
 type Dependencies = {
   db: Database
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: ZodError) => never
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: import('zod').ZodError) => never
 }
 
 function decimalPercent(numerator: number, denominator: number): string | null {
@@ -128,27 +130,26 @@ function stockSort(ranking: GuruStocksQuery['ranking'] | GuruConsensusQuery['sor
   }
 }
 
-function csvCell(value: unknown): string {
-  let text = value === null || value === undefined ? '' : String(value)
-  if (!/^-?\d+(?:\.\d+)?$/.test(text) && /^\s*[=+\-@]/.test(text)) text = `'${text}`
-  return `"${text.replaceAll('"', '""')}"`
-}
-
-function toCsv(rows: readonly (readonly unknown[])[]) {
-  return `${rows.map(row => row.map(csvCell).join(',')).join('\r\n')}\r\n`
+function guruCsv(rows: readonly (readonly unknown[])[]): string {
+  const body = toCsv(rows, { alwaysQuote: true, lineEnding: '\r\n', trailingLineEnding: true })
+  assertCsvWithinLimit(body)
+  return body
 }
 
 function parsePeriodQuery<T extends { period?: string }>(
   context: Context<AppEnv>,
   schema: ZodType<T>,
-  validationError: Dependencies['validationError'],
+  validationError: NonNullable<Dependencies['validationError']>,
 ) {
   const parsed = schema.safeParse(context.req.query())
   if (!parsed.success) validationError(parsed.error)
   return parsed.data
 }
 
-export function registerGuruConsensusRoutes(app: Hono<AppEnv>, { db, fail, validationError }: Dependencies) {
+export function registerGuruConsensusRoutes(
+  app: Hono<AppEnv>,
+  { db, fail = apiFail, validationError = apiValidationError }: Dependencies,
+) {
   const cached = (context: Context<AppEnv>) =>
     context.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60')
 
@@ -329,7 +330,7 @@ export function registerGuruConsensusRoutes(app: Hono<AppEnv>, { db, fail, valid
       'quarter_coverage_percent',
       'mapping_coverage_percent',
     ]
-    const body = toCsv([
+    const body = guruCsv([
       header,
       ...rows.map(row => [
         row.ticker,

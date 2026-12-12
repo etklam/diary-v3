@@ -12,6 +12,8 @@ import { and, desc, eq } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { requireUserId } from './infra/auth-guards.js'
+import { validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { insertStockTimelineRecord } from './stock-timeline-capture.js'
 import { ensureWatchingStock } from './watchlist.js'
 
@@ -20,16 +22,15 @@ export function registerEvidenceRoutes(
   dependencies: {
     db: Database
     now: () => Date
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
   const owner = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    return user ? BigInt(user.id) : fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    return requireUserId(c)
   }
   const symbolParam = (c: Context<AppEnv>) => {
     const result = stockSymbolSchema.safeParse(c.req.param('symbol'))

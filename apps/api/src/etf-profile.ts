@@ -5,15 +5,16 @@ import { etfProfileQuerySchema, etfProfileSchema } from '@diary/contracts/etf-pr
 import { computeEtfRisk, computeEtfRelativeStrength } from '@diary/domain/etf-risk'
 import { rangeStart, type createMarketData, type MarketRead } from './market-data/index.js'
 import type { AppEnv } from './app-context.js'
+import { validationError as apiValidationError } from './app-context.js'
 export function registerEtfProfileRoutes(
   app: Hono<AppEnv>,
   dependencies: {
     market: ReturnType<typeof createMarketData>
     now: () => Date
-    validationError: (error: z.ZodError) => never
+    validationError?: (error: z.ZodError) => never
   },
 ) {
-  const { market, now, validationError } = dependencies
+  const { market, now, validationError = apiValidationError } = dependencies
   for (const part of ['profile', 'risk', 'valuation', 'rs'] as const)
     app.get(`/api/etf/:symbol/${part}`, async c => {
       const symbol = marketSymbolSchema.safeParse(c.req.param('symbol')),

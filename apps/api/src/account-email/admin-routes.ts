@@ -10,7 +10,9 @@ import {
 import type { ErrorCode } from '@diary/contracts'
 import type { z } from 'zod'
 import type { AppEnv } from '../app-context.js'
+import { fail as apiFail, parseJson as apiParseJson } from '../app-context.js'
 import type { SmtpKeyring } from './secrets.js'
+import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
 import type { SmtpTransportFactory } from './smtp.js'
 import type { MailDispatchPool } from './dispatch-fence.js'
 import {
@@ -26,8 +28,8 @@ interface AdminEmailDependencies {
   db: Database
   pool?: MailDispatchPool
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   smtpTransportFactory?: SmtpTransportFactory
   smtpKeyring?: SmtpKeyring
   smtpHostLookup?: (hostname: string) => Promise<string[]>
@@ -54,7 +56,7 @@ function mapError(error: unknown): { status: number; code: ErrorCode; message: s
 }
 
 export function registerAccountEmailAdminRoutes(app: Hono<AppEnv>, dependencies: AdminEmailDependencies) {
-  const { db, now, fail, parseJson } = dependencies
+  const { db, now, fail = apiFail, parseJson = apiParseJson } = dependencies
   const smtpOptions = {
     ...(dependencies.pool ? { pool: dependencies.pool } : {}),
     ...(dependencies.smtpKeyring ? { keyring: dependencies.smtpKeyring } : {}),
@@ -67,15 +69,14 @@ export function registerAccountEmailAdminRoutes(app: Hono<AppEnv>, dependencies:
 
   const requireAdmin = async (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const session = context.get('user')
-    if (!session) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    // The session already carries the fresh role; only the locale is extra.
+    const actorId = requireAdminUserId(context)
     const [current] = await db
-      .select({ id: users.id, role: users.role, locale: users.locale })
+      .select({ id: users.id, locale: users.locale })
       .from(users)
-      .where(eq(users.id, BigInt(session.id)))
+      .where(eq(users.id, actorId))
       .limit(1)
     if (!current) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (current.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
     return current
   }
 

@@ -9,12 +9,13 @@ import {
   type Database,
 } from '@diary/db'
 import { aiHttpsTransport, type AiTransport } from '../ai-reports/outbound-policy.js'
-import { decryptAiSecret } from '../ai-reports/secrets.js'
+import { decryptAiSecret } from '../infra/secrets.js'
 import { createAiTranslationProvider } from './ai-provider.js'
 import { createEdgeTranslationProvider, type EdgeTranslationProviderOptions } from './edge-provider.js'
 import { errorCode, safeErrorContext } from '../diagnostics.js'
 import { translateMarkdownDocuments } from './markdown.js'
 import { TranslationProviderError, type ArticleTranslationLocale, type TranslationProvider } from './types.js'
+import { createLeaseHeartbeat } from '../infra/worker-runtime.js'
 
 const DEFAULT_LEASE_MS = 45_000
 const DEFAULT_HEARTBEAT_MS = 5_000
@@ -671,24 +672,22 @@ async function translateClaimed(
     }
     return { status: 'stale', jobId: claimed.job.id }
   }
-  const heartbeatAbort = new AbortController()
-  const signal = options.signal ? AbortSignal.any([options.signal, heartbeatAbort.signal]) : heartbeatAbort.signal
   const heartbeatMs = options.heartbeatMs ?? DEFAULT_HEARTBEAT_MS
   let heartbeatError: unknown
   let leaseLost = false
-  const timer = setInterval(() => {
-    void heartbeat(db, claimed, workerId, now(), leaseMs)
-      .then(ok => {
-        if (!ok) {
-          leaseLost = true
-          heartbeatAbort.abort()
-        }
-      })
-      .catch(error => {
-        heartbeatError = setWorkerStage(error, 'heartbeat_database')
-        heartbeatAbort.abort()
-      })
-  }, heartbeatMs)
+  const leaseHeartbeat = createLeaseHeartbeat({
+    intervalMs: heartbeatMs,
+    now,
+    heartbeat: at => heartbeat(db, claimed, workerId, at, leaseMs),
+    onLost: () => {
+      leaseLost = true
+    },
+    onError: error => {
+      heartbeatError = setWorkerStage(error, 'heartbeat_database')
+    },
+  })
+  leaseHeartbeat.start()
+  const signal = options.signal ? AbortSignal.any([options.signal, leaseHeartbeat.signal]) : leaseHeartbeat.signal
   let stage = 'provider_configuration'
   try {
     const configured = await loadProvider(options, claimed.job, post)
@@ -771,8 +770,7 @@ async function translateClaimed(
     logWorkerError(options, 'provider_failure', error, claimed, undefined, code)
     return { status: 'failed', jobId: claimed.job.id, errorCode: code }
   } finally {
-    clearInterval(timer)
-    heartbeatAbort.abort()
+    leaseHeartbeat.stop()
     try {
       await db
         .update(articleTranslationRuntime)

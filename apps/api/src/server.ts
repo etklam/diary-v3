@@ -24,6 +24,7 @@ const config: ApiConfig = {
   webOrigin: process.env.WEB_ORIGIN ?? 'http://127.0.0.1:3100',
   secUserAgent: process.env.SEC_USER_AGENT,
   ...(process.env.SEC_CACHE_MAX_BYTES ? { secCacheMaxBytes: Number(process.env.SEC_CACHE_MAX_BYTES) } : {}),
+  ...(process.env.TAVILY_API_KEY ? { tavilyApiKey: process.env.TAVILY_API_KEY } : {}),
 }
 // The release smoke harness runs the production build with fixture market data.
 // Allow that only behind a test-only opt-in a real deployment never sets, and

@@ -19,6 +19,7 @@ import { and, desc, eq, inArray, sql } from 'drizzle-orm'
 import type { Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 import type { createMarketData } from './market-data/index.js'
 import { getHoldings } from './ledger.js'
 import { serializeThesis, serializeThesisReview } from './investment-thesis.js'
@@ -30,11 +31,11 @@ export function registerCompanyHubRoute(
     db: Database
     now: () => Date
     market: ReturnType<typeof createMarketData>
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
   },
 ) {
-  const { db, now, market, fail, validationError } = dependencies
+  const { db, now, market, fail = apiFail, validationError = apiValidationError } = dependencies
   app.get('/api/stocks/:symbol/hub', async c => {
     c.header('Cache-Control', 'no-store')
     const user = c.get('user')

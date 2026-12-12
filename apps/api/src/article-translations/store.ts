@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, isNull, or } from 'drizzle-orm'
 import { articleTranslationJobs, posts, type Database } from '@diary/db'
+import { isUniqueViolation } from '../app-context.js'
 
 export interface EnqueueArticleTranslationInput {
   postId: bigint
@@ -104,8 +105,7 @@ export async function enqueueArticleTranslationJob(
       }
     })
   } catch (error) {
-    const candidate = error as { code?: unknown }
-    if (candidate.code === '23505') {
+    if (isUniqueViolation(error)) {
       const [post] = await db
         .select({ sourceRevision: posts.sourceRevision, sourceHash: posts.sourceHash })
         .from(posts)

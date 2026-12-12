@@ -3,7 +3,7 @@ import {
   marketRotationMonitorQuerySchema,
   marketRotationMonitorResponseSchema,
 } from '@diary/contracts/rotation-monitor'
-import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import { fail, validationError, type AppEnv } from '../app-context.js'
 import { createNagerHolidayProvider, registerHolidayRoutes, type HolidayProvider } from '../holidays.js'
 import { registerEtfAdminRoutes } from '../etf-admin.js'
 import { registerEtfProfileRoutes } from '../etf-profile.js'
@@ -57,7 +57,7 @@ export function registerMarketSurface(
     await next()
   })
 
-  registerMarketRoutes(app, { market, consume, clientIp, fail, validationError })
+  registerMarketRoutes(app, { market, consume, clientIp })
   registerSecFilingRoutes(app, {
     service:
       secFilings ??
@@ -69,8 +69,6 @@ export function registerMarketSurface(
       ),
     consume,
     clientIp,
-    fail,
-    validationError,
   })
 
   app.get('/api/market/rotation-monitor', async c => {
@@ -83,14 +81,12 @@ export function registerMarketSurface(
     return c.json(marketRotationMonitorResponseSchema.parse(snapshot.payload))
   })
 
-  registerMarketStateRoutes(app, { db, fail, validationError })
+  registerMarketStateRoutes(app, { db })
   registerRotationAdmin(app, {
     run: databasePool ? scope => runRotationBatch({ db, pool: databasePool, market, now }, scope) : undefined,
-    parseJson,
-    fail,
   })
-  registerEtfProfileRoutes(app, { market, now, validationError })
-  registerEtfWatchlistRoutes(app, { db, now, fail, validationError, parseJson })
-  registerEtfAdminRoutes(app, { db, now, market, fail, validationError, parseJson })
-  registerHolidayRoutes(app, { holidays: holidays ?? createNagerHolidayProvider(), fail, validationError })
+  registerEtfProfileRoutes(app, { market, now })
+  registerEtfWatchlistRoutes(app, { db, now })
+  registerEtfAdminRoutes(app, { db, now, market })
+  registerHolidayRoutes(app, { holidays: holidays ?? createNagerHolidayProvider() })
 }

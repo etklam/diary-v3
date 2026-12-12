@@ -13,23 +13,31 @@ import type { z } from 'zod'
 import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
 import type { RateLimitPolicy } from './rate-limit/types.js'
 import type { AppEnv } from './app-context.js'
+import { requireUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 export function registerPartnerRoutes(
   app: Hono<AppEnv>,
   dependencies: {
     db: Database
     now: () => Date
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
     consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
   },
 ) {
-  const { db, now, fail, validationError, parseJson, consume } = dependencies
+  const {
+    db,
+    now,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+    consume,
+  } = dependencies
   type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
   const owner = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    return user ? BigInt(user.id) : fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    return requireUserId(c)
   }
   const id = (c: Context<AppEnv>) => {
     const parsed = serializedIdSchema.safeParse(c.req.param('id'))

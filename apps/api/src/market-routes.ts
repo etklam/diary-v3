@@ -9,6 +9,7 @@ import {
   spxSessionSummarySchema,
 } from '@diary/contracts/market'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 import { MarketDataError, type createMarketData, type MarketRead } from './market-data/index.js'
 import { buildSpxSessionSummary } from './market-data/session.js'
 import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
@@ -18,13 +19,13 @@ type MarketRouteDependencies = {
   market: ReturnType<typeof createMarketData>
   consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
   clientIp: (context: Context<AppEnv>) => string
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
 }
 
 /** Register after the shared credential resolver: public reads still reject invalid explicit credentials. */
 export function registerMarketRoutes(app: Hono<AppEnv>, dependencies: MarketRouteDependencies) {
-  const { market, consume, clientIp, fail, validationError } = dependencies
+  const { market, consume, clientIp, fail = apiFail, validationError = apiValidationError } = dependencies
   function parse<T>(schema: z.ZodType<T>, input: unknown): T {
     const result = schema.safeParse(input)
     if (!result.success) return validationError(result.error)

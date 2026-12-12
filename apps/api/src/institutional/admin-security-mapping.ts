@@ -28,20 +28,21 @@ import {
   institutionalSecurityMappingOverrides,
   institutionalSecurityMappingRefreshJobs,
   institutionalSecurities,
-  users,
   type Database,
 } from '@diary/db'
 import { and, asc, count, desc, eq, ilike, inArray, or, sql } from 'drizzle-orm'
 import { instant, isUniqueViolation, type AppEnv } from '../app-context.js'
+import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { runSecurityMappingRefreshBatch } from './security-mapping.js'
 import { enqueueEffectivePortfolioForFiling } from './effective-snapshots.js'
 
 type AdminSecurityMappingDependencies = {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
 }
 
 function previousDay(value: string) {
@@ -55,19 +56,10 @@ function escapedPattern(value: string | undefined) {
 }
 
 export function registerAdminSecurityMappingRoutes(app: Hono<AppEnv>, dependencies: AdminSecurityMappingDependencies) {
-  const { db, now, fail, validationError, parseJson } = dependencies
-  const requireAdmin = async (context: Context<AppEnv>) => {
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
+  const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const session = context.get('user')
-    if (!session) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    const [current] = await db
-      .select({ role: users.role })
-      .from(users)
-      .where(eq(users.id, BigInt(session.id)))
-      .limit(1)
-    if (!current) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (current.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return BigInt(session.id)
+    return requireAdminUserId(context)
   }
   const parseParamId = (context: Context<AppEnv>, name: string) => {
     const parsed = serializedIdSchema.safeParse(context.req.param(name))

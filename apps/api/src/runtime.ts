@@ -25,6 +25,7 @@ export function createApiRuntime(dependencies: Omit<AppDependencies, 'onAccountR
   const lifecycle = { shuttingDown: false }
   const app = createApp({
     ...dependencies,
+    auth,
     marketData,
     rateLimiter,
     shuttingDown: () => lifecycle.shuttingDown,

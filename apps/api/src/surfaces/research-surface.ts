@@ -1,5 +1,5 @@
 import type { Hono } from 'hono'
-import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import type { AppEnv } from '../app-context.js'
 import { registerResearchRoutes } from '../research-studio/routes.js'
 import type {
   ResearchEvidenceProvider,
@@ -41,9 +41,6 @@ export function registerResearchSurface(
     latestCompletedSession,
     allowSyntheticEvidence,
     officialSourcePolicies: researchOfficialSources?.map(source => source.policy),
-    fail,
-    validationError,
-    parseJson,
     consume,
   })
 }

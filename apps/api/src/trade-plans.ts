@@ -16,6 +16,8 @@ import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import { serializedIdSchema, type ErrorCode } from '@diary/contracts'
 import type { AppEnv } from './app-context.js'
+import { requireUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { registerTradePlanExecutionRoutes } from './trade-plan-execution.js'
 
 type DbTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]
@@ -118,16 +120,13 @@ export function registerTradePlanRoutes(
   dependencies: {
     db: Database
     now: () => Date
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
-  const owner = (context: Context<AppEnv>) => {
-    const user = context.get('user')
-    return user ? BigInt(user.id) : fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-  }
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
+  const owner = (context: Context<AppEnv>) => requireUserId(context)
   const resource = (context: Context<AppEnv>) => {
     const parsed = serializedIdSchema.safeParse(context.req.param('id'))
     if (!parsed.success) return validationError(parsed.error)

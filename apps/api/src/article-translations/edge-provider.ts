@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { parseRetryAfterMs, readBoundedText } from '../infra/outbound-http.js'
 import {
   TranslationProviderError,
   type ArticleTranslationLocale,
@@ -60,43 +61,23 @@ function sleep(delayMs: number, signal?: AbortSignal): Promise<void> {
   })
 }
 
-function parseRetryAfter(value: string | null, now = Date.now()): number | null {
-  if (!value) return null
-  if (/^\d+(?:\.\d+)?$/.test(value.trim()))
-    return Math.min(MAX_RETRY_AFTER_MS, Math.max(0, Math.ceil(Number(value) * 1_000)))
-  const timestamp = Date.parse(value)
-  return Number.isFinite(timestamp) ? Math.min(MAX_RETRY_AFTER_MS, Math.max(0, timestamp - now)) : null
-}
+const parseRetryAfter = (value: string | null, now = Date.now()): number | null =>
+  parseRetryAfterMs(value, now, MAX_RETRY_AFTER_MS)
 
 async function readBoundedBody(response: Response, signal: AbortSignal): Promise<string> {
-  if (!response.body) return ''
-  const reader = response.body.getReader()
-  const chunks: Uint8Array[] = []
-  let total = 0
   try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      total += value.byteLength
-      if (total > MAX_RESPONSE_BYTES) {
-        await reader.cancel().catch(() => undefined)
+    return await readBoundedText(response, MAX_RESPONSE_BYTES, {
+      signal,
+      onTooLarge: () => {
         throw new TranslationProviderError('TRANSLATION_OUTPUT_INVALID')
-      }
-      chunks.push(value)
-    }
+      },
+    })
   } catch (error) {
     if (error instanceof TranslationProviderError) throw error
     throw new TranslationProviderError(
       signal.aborted ? 'TRANSLATION_PROVIDER_TIMEOUT' : 'TRANSLATION_PROVIDER_UNAVAILABLE',
     )
   }
-  const bytes = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return new TextDecoder().decode(bytes)
 }
 
 function batches(blocks: readonly string[]): string[][] {

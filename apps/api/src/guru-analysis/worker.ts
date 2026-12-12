@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto'
-import { setTimeout as delay } from 'node:timers/promises'
 import { and, asc, eq, gt, isNull, lt } from 'drizzle-orm'
 import {
   aiProviderConfigVersions,
@@ -13,12 +12,13 @@ import {
 import type { GuruAnalysisContext } from '@diary/domain/guru-analysis'
 import { generateAiAnalysis } from '../ai-reports/deepseek-provider.js'
 import { AiProviderError, type AiTransport } from '../ai-reports/outbound-policy.js'
-import { decryptAiSecret } from '../ai-reports/secrets.js'
+import { decryptAiSecret } from '../infra/secrets.js'
 import { countActiveCallSlots, lockAiGlobal, reapExpiredCallSlots, releaseAiCallSlot } from '../ai-reports/job-store.js'
 import { consumeGlobalAiBudget, releaseGlobalAiBudget, settleGlobalAiBudget } from '../ai-reports/budget.js'
 import { buildGuruAnalysisInput } from './context.js'
 import { buildGuruAnalysisMessages, defaultGuruAnalysisTemplate, validateGuruAnalysisOutput } from './prompt.js'
 import { GuruAnalysisError, type GuruAnalysisRun } from './service.js'
+import { createLeaseHeartbeat, sleepAbortable } from '../infra/worker-runtime.js'
 
 const GURU_ANALYSIS_LEASE_MS = 180_000
 
@@ -444,20 +444,13 @@ export async function runGuruAnalysisOnce(options: GuruAnalysisWorkerOptions): P
   if (!claimed) return { status: 'idle' }
   const leaseToken = claimed.leaseToken!
   let run = claimed
-  const heartbeatAbort = new AbortController()
-  const providerSignal = options.signal
-    ? AbortSignal.any([options.signal, heartbeatAbort.signal])
-    : heartbeatAbort.signal
-  const heartbeatTimer = setInterval(
-    () => {
-      void heartbeatGuruAnalysisRun(options.db, { runId: claimed.id, leaseToken, now: now(), leaseMs })
-        .then(ok => {
-          if (!ok) heartbeatAbort.abort()
-        })
-        .catch(() => heartbeatAbort.abort())
-    },
-    Math.min(10_000, Math.max(1_000, Math.floor(leaseMs / 3))),
-  )
+  const heartbeat = createLeaseHeartbeat({
+    intervalMs: Math.min(10_000, Math.max(1_000, Math.floor(leaseMs / 3))),
+    now,
+    heartbeat: at => heartbeatGuruAnalysisRun(options.db, { runId: claimed.id, leaseToken, now: at, leaseMs }),
+  })
+  heartbeat.start()
+  const providerSignal = options.signal ? AbortSignal.any([options.signal, heartbeat.signal]) : heartbeat.signal
   try {
     const context = await assertRunStillCurrent(options.db, claimed)
     const admitted = await admitGuruAnalysisDispatch(options.db, { run: claimed, leaseToken, now: now() })
@@ -515,8 +508,7 @@ export async function runGuruAnalysisOnce(options: GuruAnalysisWorkerOptions): P
     const failed = await failGuruAnalysisRun(options.db, { run, leaseToken, now: now(), errorCode: code })
     return { status: 'failed', runId: claimed.id, errorCode: failed ? code : 'AI_SOURCE_INVALIDATED' }
   } finally {
-    clearInterval(heartbeatTimer)
-    heartbeatAbort.abort()
+    heartbeat.stop()
     if (run.attemptId !== null) {
       try {
         await releaseAiCallSlot(options.db, { attemptId: run.attemptId, now: now() })
@@ -551,11 +543,7 @@ export async function runGuruAnalysisWorker(options: GuruAnalysisWorkerOptions &
       })
     }
     if (options.signal?.aborted) break
-    try {
-      // An abortable sleep lets SIGINT/SIGTERM exit without waiting intervalMs.
-      await delay(intervalMs, undefined, { signal: options.signal })
-    } catch {
-      break
-    }
+    // An abortable sleep lets SIGINT/SIGTERM exit without waiting intervalMs.
+    await sleepAbortable(intervalMs, options.signal)
   }
 }

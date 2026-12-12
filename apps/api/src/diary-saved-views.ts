@@ -14,20 +14,15 @@ import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { requireUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
+import { isUniqueViolation } from './app-context.js'
 
 type SavedViewRow = typeof diarySavedViews.$inferSelect
 type SavedViewFail = (status: number, code: ErrorCode, message: string) => never
 
 const diarySavedViewLock = (userId: bigint) =>
   sql`select pg_advisory_xact_lock(hashtextextended(${'diary-saved-views:' + userId.toString()}, 0::bigint))`
-
-function uniqueViolation(error: unknown, seen = new Set<object>()): boolean {
-  if (!error || typeof error !== 'object' || seen.has(error)) return false
-  seen.add(error)
-  const candidate = error as { code?: unknown; cause?: unknown }
-  if (candidate.code === '23505') return true
-  return candidate.cause !== undefined && uniqueViolation(candidate.cause, seen)
-}
 
 function serializeSavedView(row: SavedViewRow) {
   const query = diarySavedViewQuerySchema.safeParse(row.query)
@@ -48,16 +43,15 @@ export function registerDiarySavedViewRoutes(
   dependencies: {
     db: Database
     now: () => Date
-    fail: SavedViewFail
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: SavedViewFail
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
   const owner = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    return user ? BigInt(user.id) : fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    return requireUserId(c)
   }
   const id = (c: Context<AppEnv>) => {
     const parsed = serializedIdSchema.safeParse(c.req.param('id'))
@@ -115,7 +109,8 @@ export function registerDiarySavedViewRoutes(
       })
       return c.json(view, 201)
     } catch (error) {
-      if (uniqueViolation(error)) return fail(409, 'SYS_VALIDATION_ERROR', 'A saved view with this name already exists')
+      if (isUniqueViolation(error))
+        return fail(409, 'SYS_VALIDATION_ERROR', 'A saved view with this name already exists')
       throw error
     }
   })
@@ -154,7 +149,8 @@ export function registerDiarySavedViewRoutes(
       })
       return c.json(view)
     } catch (error) {
-      if (uniqueViolation(error)) return fail(409, 'SYS_VALIDATION_ERROR', 'A saved view with this name already exists')
+      if (isUniqueViolation(error))
+        return fail(409, 'SYS_VALIDATION_ERROR', 'A saved view with this name already exists')
       throw error
     }
   })

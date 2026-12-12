@@ -13,6 +13,7 @@ import {
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import bcrypt from 'bcryptjs'
 import { userSessionLock } from '../auth-session.js'
+import { isUniqueViolation } from '../app-context.js'
 import { renderAccountEmail, type EmailLocale } from './templates.js'
 import { environmentSmtpKeyring, type SmtpKeyring } from './secrets.js'
 import { sealMailPayload } from './runtime.js'
@@ -598,11 +599,4 @@ export function createAccountEmailLifecycle({
     completePasswordReset,
     invalidateForPasswordChange,
   }
-}
-
-function isUniqueViolation(error: unknown, constraint: string): boolean {
-  if (!error || typeof error !== 'object') return false
-  const candidate = error as { code?: unknown; constraint?: unknown; cause?: unknown }
-  if (candidate.code === '23505' && candidate.constraint === constraint) return true
-  return candidate.cause !== undefined && isUniqueViolation(candidate.cause, constraint)
 }

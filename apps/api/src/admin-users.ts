@@ -16,6 +16,8 @@ import {
 import { alerts, diaries, transactions, users, type Database } from '@diary/db'
 import { count, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import { isForeignKeyViolation, type AppEnv } from './app-context.js'
+import { requireAdminId as requireAdminUserId } from './infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { userSessionLock } from './auth-session.js'
 import { lockAiOwner } from './ai-reports/job-store.js'
 
@@ -23,9 +25,9 @@ type AdminDependencies = {
   db: Database
   now: () => Date
   onAccountRevoked?: (userId: string) => void
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
 }
 
 const adminUserColumns = {
@@ -146,22 +148,18 @@ async function selectAdminDiaries(
 }
 
 export function registerAdminUserRoutes(app: Hono<AppEnv>, dependencies: AdminDependencies) {
-  const { db, now, onAccountRevoked, fail, validationError, parseJson } = dependencies
+  const {
+    db,
+    now,
+    onAccountRevoked,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+  } = dependencies
 
-  const requireAdmin = async (context: Context<AppEnv>) => {
+  const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const session = context.get('user')
-    if (!session) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    // Authentication already reads the user row, but repeat the role lookup at
-    // the admin boundary so a role downgrade cannot race with a stale request.
-    const [current] = await db
-      .select({ id: users.id, role: users.role })
-      .from(users)
-      .where(eq(users.id, BigInt(session.id)))
-      .limit(1)
-    if (!current) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (current.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return current.id
+    return requireAdminUserId(context)
   }
 
   const parseId = (context: Context<AppEnv>) => {

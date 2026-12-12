@@ -7,23 +7,27 @@ import {
 } from '@diary/contracts/market-state'
 import type { ErrorCode } from '@diary/contracts'
 import type { Database } from '@diary/db'
+import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 import { getBreadthHistory, getLatestBreadthSnapshot, getRegimeGuidance } from './market-state-queries.js'
 
 export function registerMarketStateRoutes(
   app: Hono<AppEnv>,
   dependencies: {
     db: Database
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: import('zod').ZodError) => never
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
   },
 ) {
+  const fail: (status: number, code: ErrorCode, message: string) => never = dependencies.fail ?? apiFail
+  const validationError: (error: z.ZodError) => never = dependencies.validationError ?? apiValidationError
   app.get('/api/market/state/snapshot', async c => {
     c.header('Cache-Control', 'no-store')
     const query = marketStateSnapshotQuerySchema.safeParse(c.req.query())
-    if (!query.success) dependencies.validationError(query.error)
+    if (!query.success) validationError(query.error)
     const snapshot = await getLatestBreadthSnapshot(dependencies.db)
-    if (!snapshot) return dependencies.fail(404, 'SYS_NOT_FOUND', 'No market state snapshot available')
+    if (!snapshot) return fail(404, 'SYS_NOT_FOUND', 'No market state snapshot available')
     const guidance = getRegimeGuidance(snapshot.marketState)
     return c.json(marketStateSnapshotSchema.parse({ ...snapshot, ...guidance }))
   })
@@ -31,7 +35,7 @@ export function registerMarketStateRoutes(
   app.get('/api/market/state/history', async c => {
     c.header('Cache-Control', 'no-store')
     const query = marketStateHistoryQuerySchema.safeParse(c.req.query())
-    if (!query.success) dependencies.validationError(query.error)
+    if (!query.success) validationError(query.error)
     const history = await getBreadthHistory(dependencies.db, query.data.days)
     return c.json(
       marketStateHistoryResponseSchema.parse(

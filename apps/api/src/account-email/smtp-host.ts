@@ -1,5 +1,6 @@
 import { resolve4 } from 'node:dns/promises'
 import { domainToASCII } from 'node:url'
+import { isPublicIpv4 } from '../infra/outbound-http.js'
 
 function ipv4Parts(address: string): number[] | undefined {
   const parts = address.split('.').map(Number)
@@ -8,32 +9,9 @@ function ipv4Parts(address: string): number[] | undefined {
     : undefined
 }
 
-function inRange(parts: number[], first: number[], prefix: number) {
-  const wholeBytes = Math.floor(prefix / 8)
-  for (let index = 0; index < wholeBytes; index++) if (parts[index] !== first[index]) return false
-  const remainingBits = prefix % 8
-  return remainingBits === 0 || parts[wholeBytes]! >> (8 - remainingBits) === first[wholeBytes]! >> (8 - remainingBits)
-}
-
+/** Historical SMTP name; the shared IPv4 public-address rule is authoritative. */
 export function isPublicSmtpIpv4(address: string): boolean {
-  const parts = ipv4Parts(address)
-  if (!parts) return false
-  return ![
-    [[0, 0, 0, 0], 8],
-    [[10, 0, 0, 0], 8],
-    [[100, 64, 0, 0], 10],
-    [[127, 0, 0, 0], 8],
-    [[169, 254, 0, 0], 16],
-    [[172, 16, 0, 0], 12],
-    [[192, 0, 0, 0], 24],
-    [[192, 0, 2, 0], 24],
-    [[192, 88, 99, 0], 24],
-    [[192, 168, 0, 0], 16],
-    [[198, 18, 0, 0], 15],
-    [[198, 51, 100, 0], 24],
-    [[203, 0, 113, 0], 24],
-    [[224, 0, 0, 0], 3],
-  ].some(([network, prefix]) => inRange(parts, network as number[], prefix as number))
+  return ipv4Parts(address) !== undefined && isPublicIpv4(address)
 }
 
 export function normalizeSmtpHostname(host: string): string {

@@ -27,7 +27,6 @@ import {
   articleTranslationRuntime,
   postTranslations,
   posts,
-  users,
   type Database,
 } from '@diary/db'
 import type { Context, Hono } from 'hono'
@@ -38,13 +37,17 @@ import {
   type ResearchTransaction,
 } from '../research-studio/publication.js'
 import type { ResearchLatestCompletedSession } from '../research-studio/service.js'
-import { encryptAiSecret } from '../ai-reports/secrets.js'
+import { encryptAiSecret } from '../infra/secrets.js'
 import { AiProviderError, validateHttpsAiBaseUrl } from '../ai-reports/outbound-policy.js'
 import { enqueueArticleTranslationJob } from './store.js'
 import { currentPublishedTranslation } from './reader.js'
 import { assertMarkdownTranslationPreservesSource } from './markdown.js'
 import { TranslationProviderError } from './types.js'
 import type { AppEnv } from '../app-context.js'
+import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { assertAdminInTx } from '../infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
+import { isUniqueViolation } from '../app-context.js'
 import { RATE_LIMIT_POLICIES } from '../rate-limit/policies.js'
 import type { RateLimitPolicy } from '../rate-limit/types.js'
 
@@ -197,18 +200,22 @@ export function registerArticleTranslationRoutes(
     now: () => Date
     latestCompletedSession?: ResearchLatestCompletedSession
     consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
-    fail: PostFail
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: PostFail
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson, consume } = dependencies
+  const {
+    db,
+    now,
+    fail = apiFail,
+    validationError = apiValidationError,
+    parseJson = apiParseJson,
+    consume,
+  } = dependencies
   const admin = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    const user = c.get('user')
-    if (!user) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (user.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return BigInt(user.id)
+    return requireAdminUserId(c)
   }
   const readPost = async (id: bigint) => {
     const [post] = await db.select().from(posts).where(eq(posts.id, id)).limit(1)
@@ -246,8 +253,7 @@ export function registerArticleTranslationRoutes(
   }
   const lockActor = async (tx: ResearchTransaction, actorId: bigint) => {
     await lockResearchMutation(tx)
-    const [actor] = await tx.select({ role: users.role }).from(users).where(eq(users.id, actorId))
-    if (actor?.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
+    await assertAdminInTx(tx, actorId)
   }
   const readAdminTranslation = async (post: typeof posts.$inferSelect, targetLocale: ArticleLocale) => {
     const translation = await readTranslation(post.id, targetLocale)
@@ -795,7 +801,7 @@ export function registerArticleTranslationRoutes(
       if (!created) return fail(500, 'SYS_INTERNAL_ERROR', 'Provider profile could not be created')
       return c.json(safeAiProfile(created))
     } catch (error) {
-      if ((error as { code?: unknown }).code === '23505')
+      if (isUniqueViolation(error))
         return fail(409, 'AI_ADMIN_REVISION_CONFLICT', 'A provider with this name already exists')
       throw error
     }
@@ -910,7 +916,7 @@ export function registerArticleTranslationRoutes(
         return updated
       })
     } catch (error) {
-      if ((error as { code?: unknown }).code === '23505')
+      if (isUniqueViolation(error))
         return fail(409, 'AI_ADMIN_REVISION_CONFLICT', 'A provider with this name already exists')
       throw error
     }

@@ -10,6 +10,7 @@ import { eq, sql } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 import { safeErrorContext } from './diagnostics.js'
 import type { createMarketData } from './market-data/index.js'
 import { valuePortfolio, valuePortfolioFromHoldings } from './portfolio.js'
@@ -102,12 +103,12 @@ export function registerPortfolioAttentionRoutes(
     db: Database
     now: () => Date
     market: ReturnType<typeof createMarketData>
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
     logger: { error(message: string, context: Record<string, unknown>): void }
   },
 ) {
-  const { db, now, market, fail, validationError, logger } = dependencies
+  const { db, now, market, fail = apiFail, validationError = apiValidationError, logger } = dependencies
   const read = async (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
     const user = c.get('user')

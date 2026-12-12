@@ -30,14 +30,15 @@ import {
   type Database,
 } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { buildGuruDecisionContext, resolveGuruSymbol } from './context.js'
 
 type Dependencies = {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
 }
 
 type NotificationRow = typeof guruNotifications.$inferSelect
@@ -68,7 +69,7 @@ function classification(value: unknown) {
 }
 
 export function registerGuruNotificationRoutes(app: Hono<AppEnv>, dependencies: Dependencies) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
 
   const requireMember = async (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')

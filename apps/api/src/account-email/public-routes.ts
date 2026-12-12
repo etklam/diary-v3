@@ -11,6 +11,7 @@ import { mailSettings } from '@diary/db'
 import { eq } from 'drizzle-orm'
 import type { Database } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
+import { fail as apiFail, parseJson as apiParseJson } from '../app-context.js'
 import { createAccountEmailLifecycle, type EmailFail } from './lifecycle.js'
 import { environmentSmtpKeyring, type SmtpKeyring } from './secrets.js'
 
@@ -19,15 +20,15 @@ interface AccountEmailPublicRouteDependencies {
   webOrigin: string
   now: () => Date
   clientIp: (context: Context<AppEnv>) => string
-  fail: EmailFail
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: EmailFail
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   onAccountRevoked?: (userId: string) => void
   clearAuthCookies?: (context: Context<AppEnv>) => void
   keyring?: SmtpKeyring
 }
 
 export function registerAccountEmailPublicRoutes(app: Hono<AppEnv>, dependencies: AccountEmailPublicRouteDependencies) {
-  const { db, fail, parseJson } = dependencies
+  const { db, fail = apiFail, parseJson = apiParseJson } = dependencies
   const lifecycle = createAccountEmailLifecycle({
     db,
     now: dependencies.now,

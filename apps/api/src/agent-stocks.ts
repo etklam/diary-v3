@@ -7,6 +7,7 @@ import { agentTimelineBatchRequestSchema, agentTimelineBatchResponseSchema } fro
 import { diaries, stocks, stockWatchlists, stockNotes, type Database } from '@diary/db'
 import { and, asc, eq } from 'drizzle-orm'
 import type { AppEnv } from './app-context.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { insertStockTimelineRecord } from './stock-timeline-capture.js'
 import { ensureWatchingStock, watchlistLock } from './watchlist.js'
 export function registerAgentStockRoutes(
@@ -14,12 +15,12 @@ export function registerAgentStockRoutes(
   dependencies: {
     db: Database
     now: () => Date
-    fail: (status: number, code: ErrorCode, message: string) => never
-    validationError: (error: z.ZodError) => never
-    parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+    fail?: (status: number, code: ErrorCode, message: string) => never
+    validationError?: (error: z.ZodError) => never
+    parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   },
 ) {
-  const { db, now, fail, validationError, parseJson } = dependencies
+  const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
   const agent = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
     const key = c.get('apiKey')

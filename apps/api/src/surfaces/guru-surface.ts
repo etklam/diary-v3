@@ -1,5 +1,5 @@
 import type { Context, Hono } from 'hono'
-import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import type { AppEnv } from '../app-context.js'
 import { RATE_LIMIT_POLICIES } from '../rate-limit/index.js'
 import { registerGuruAnalysisRoutes } from '../guru-analysis/routes.js'
 import { registerGuruComparisonRoutes } from '../guru-comparison-routes.js'
@@ -40,11 +40,11 @@ export function registerGuruSurface(app: Hono<AppEnv>, { db, now, consume, clien
     await consumePublicRead(context)
     await next()
   })
-  registerGuruResearchRoutes(app, { db, fail, validationError })
-  registerGuruConsensusRoutes(app, { db, fail, validationError })
-  registerGuruComparisonRoutes(app, { db, now, fail, validationError })
-  registerGuruNotificationRoutes(app, { db, now, fail, validationError, parseJson })
-  registerGuruAnalysisRoutes(app, { db, now, fail, validationError, parseJson, consumePublicRead })
+  registerGuruResearchRoutes(app, { db })
+  registerGuruConsensusRoutes(app, { db })
+  registerGuruComparisonRoutes(app, { db, now })
+  registerGuruNotificationRoutes(app, { db, now })
+  registerGuruAnalysisRoutes(app, { db, now, consumePublicRead })
   // Must stay last: see the ordering constraint above.
-  registerGuruRoutes(app, { db, now, fail, validationError, consumePublicRead })
+  registerGuruRoutes(app, { db, now, consumePublicRead })
 }

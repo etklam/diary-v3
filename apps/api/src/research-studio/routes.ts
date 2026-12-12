@@ -22,6 +22,8 @@ import {
 } from '@diary/contracts'
 import type { Database } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
+import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { RATE_LIMIT_POLICIES } from '../rate-limit/policies.js'
 import type { RateLimitPolicy } from '../rate-limit/types.js'
 import {
@@ -38,9 +40,9 @@ import { ResearchSourceError } from './sources.js'
 export interface ResearchRouteDependencies {
   db: Database
   now: () => Date
-  fail: (status: number, code: ErrorCode, message: string) => never
-  validationError: (error: z.ZodError) => never
-  parseJson: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
+  fail?: (status: number, code: ErrorCode, message: string) => never
+  validationError?: (error: z.ZodError) => never
+  parseJson?: <T>(context: Context<AppEnv>, schema: z.ZodType<T>) => Promise<T>
   consume: (context: Context<AppEnv>, policy: RateLimitPolicy, scope: string, identity: string) => Promise<void>
   transport?: ResearchTransport
   evidenceProvider?: ResearchEvidenceProvider
@@ -94,13 +96,10 @@ export function registerResearchRoutes(app: Hono<AppEnv>, dependencies: Research
       allowSyntheticEvidence: dependencies.allowSyntheticEvidence,
       officialSourcePolicies: dependencies.officialSourcePolicies,
     })
-  const { fail, validationError, parseJson, consume } = dependencies
+  const { fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson, consume } = dependencies
   const admin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    const user = context.get('user')
-    if (!user) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
-    if (user.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
-    return BigInt(user.id)
+    return requireAdminUserId(context)
   }
   const invoke = async <T>(context: Context<AppEnv>, operation: () => Promise<T>) => {
     try {

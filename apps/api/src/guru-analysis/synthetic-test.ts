@@ -1,7 +1,7 @@
 import type { aiProviderConfigVersions } from '@diary/db'
 import { generateAiAnalysis } from '../ai-reports/deepseek-provider.js'
 import { AiProviderError, type AiTransport } from '../ai-reports/outbound-policy.js'
-import { decryptAiSecret } from '../ai-reports/secrets.js'
+import { decryptAiSecret } from '../infra/secrets.js'
 import { buildGuruAnalysisMessages, syntheticGuruAnalysisContext, validateGuruAnalysisOutput } from './prompt.js'
 
 /** Admin capability test. It uses the synthetic fixture, never a tracked manager. */

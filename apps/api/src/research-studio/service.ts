@@ -45,7 +45,7 @@ import {
   type ResearchRunDetail,
 } from '@diary/contracts'
 import { z } from 'zod'
-import { decryptAiSecret, encryptAiSecret } from '../ai-reports/secrets.js'
+import { decryptAiSecret, encryptAiSecret } from '../infra/secrets.js'
 import { RESEARCH_METHOD_DOCUMENTS, RESEARCH_REPORT_RULES } from './method-bundle.js'
 import { ResearchTransportError } from './transport.js'
 import {

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { alerts, diaries, type Database } from '@diary/db'
 import { and, asc, eq, gte, lt, sql } from 'drizzle-orm'
+import { createCoalescingInterval } from './infra/worker-runtime.js'
 
 const ALERT_CHECK_INTERVAL = 60_000
 const ALERT_LOOKAHEAD = 65_000
@@ -34,15 +35,13 @@ export function createAlertPusher(dependencies: {
   log: (context: Context, result: 'emitted' | 'offline' | 'failed', error?: unknown) => void
   now?: () => Date
 }) {
-  let timer: ReturnType<typeof setInterval> | undefined
-  let running: Promise<void> | undefined
-  let stopped = false
-  async function push() {
+  const interval = createCoalescingInterval({ intervalMs: ALERT_CHECK_INTERVAL, run: push })
+  async function push(isStopped: () => boolean) {
     const jobId = randomUUID(),
       start = dependencies.now?.() ?? new Date()
     try {
       const rows = await dependencies.findUpcoming(start, new Date(start.getTime() + ALERT_LOOKAHEAD))
-      if (stopped) return
+      if (isStopped()) return
       for (const row of rows) {
         const context = { operation: 'alert_push', jobId, alertId: String(row.id), userId: String(row.diary.userId) }
         try {
@@ -61,28 +60,5 @@ export function createAlertPusher(dependencies: {
       dependencies.log({ operation: 'alert_scheduler_tick', jobId }, 'failed', error)
     }
   }
-  function checkAndPushAlerts() {
-    // Coalesce ticks while a slow read is running rather than stacking queries.
-    if (!running)
-      running = push().finally(() => {
-        running = undefined
-      })
-    return running
-  }
-  function start() {
-    if (timer !== undefined) return
-    stopped = false
-    timer = setInterval(() => {
-      void checkAndPushAlerts()
-    }, ALERT_CHECK_INTERVAL)
-    timer.unref?.()
-    void checkAndPushAlerts()
-  }
-  async function stop() {
-    stopped = true
-    if (timer !== undefined) clearInterval(timer)
-    timer = undefined
-    await running
-  }
-  return { start, stop, checkAndPushAlerts }
+  return { start: interval.start, stop: interval.stop, checkAndPushAlerts: interval.trigger }
 }

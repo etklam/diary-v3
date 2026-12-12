@@ -4,6 +4,7 @@ import { PRICE_ALERT_MOVING_AVG_PERIODS } from '@diary/contracts/price-alerts'
 import { priceAlerts, type Database } from '@diary/db'
 import { isCompletedRegularMarketDay } from './market-data/ttl.js'
 import { and, asc, eq, gt } from 'drizzle-orm'
+import { createCoalescingInterval } from './infra/worker-runtime.js'
 
 const PRICE_CHECK_INTERVAL = 5 * 60_000
 /** Bound one tick so a large installation cannot monopolize the market queue. */
@@ -148,11 +149,8 @@ export function createPriceAlertChecker(dependencies: {
   log: (context: { operation: string; jobId: string; alertId?: string; symbol?: string }, error: unknown) => void
   now?: () => Date
 }) {
-  let running: Promise<void> | undefined,
-    timer: ReturnType<typeof setInterval> | undefined,
-    stopped = false,
-    cursor = 0n
-  async function check() {
+  let cursor = 0n
+  async function check(isStopped: () => boolean) {
     const jobId = randomUUID()
     try {
       // Rotate through the pending set instead of always scanning every
@@ -172,7 +170,7 @@ export function createPriceAlertChecker(dependencies: {
       const needsHistory = groupPriceAlertHistoryNeeds(batch)
       const market = new Map<string, PriceAlertMarketData | null>()
       for (const [symbol, requiresHistory] of needsHistory) {
-        if (stopped) return
+        if (isStopped()) return
         try {
           market.set(symbol, normalizeMarketRead(await dependencies.quote(symbol, requiresHistory)))
         } catch (error) {
@@ -181,7 +179,7 @@ export function createPriceAlertChecker(dependencies: {
         }
       }
       for (const candidate of batch) {
-        if (stopped) return
+        if (isStopped()) return
         const snapshot = market.get(candidate.symbol)
         if (!snapshot) continue
         try {
@@ -191,7 +189,7 @@ export function createPriceAlertChecker(dependencies: {
             const matches = row
               ? evaluatePriceAlert(row.type, snapshot, row.threshold, row.movingAverageDirection, timestamp) === true
               : false
-            if (stopped || !row || row.isTriggered || !matches) return undefined
+            if (isStopped() || !row || row.isTriggered || !matches) return undefined
             await tx
               .update(priceAlerts)
               .set({ isTriggered: true, triggeredAt: timestamp, updatedAt: timestamp })
@@ -212,7 +210,7 @@ export function createPriceAlertChecker(dependencies: {
             }
           })
           // A notification error must never undo the committed trigger state.
-          if (triggered && !stopped) dependencies.emit(triggered.userId, triggered.payload)
+          if (triggered && !isStopped()) dependencies.emit(triggered.userId, triggered.payload)
         } catch (error) {
           dependencies.log(
             { operation: 'price_alert_process', jobId, alertId: String(candidate.id), symbol: candidate.symbol },
@@ -224,27 +222,6 @@ export function createPriceAlertChecker(dependencies: {
       dependencies.log({ operation: 'price_alert_tick', jobId }, error)
     }
   }
-  function checkPriceAlerts() {
-    if (!running)
-      running = check().finally(() => {
-        running = undefined
-      })
-    return running
-  }
-  function start() {
-    if (timer !== undefined) return
-    stopped = false
-    timer = setInterval(() => {
-      void checkPriceAlerts()
-    }, PRICE_CHECK_INTERVAL)
-    timer.unref?.()
-    void checkPriceAlerts()
-  }
-  async function stop() {
-    stopped = true
-    if (timer !== undefined) clearInterval(timer)
-    timer = undefined
-    await running
-  }
-  return { checkPriceAlerts, start, stop }
+  const interval = createCoalescingInterval({ intervalMs: PRICE_CHECK_INTERVAL, run: check })
+  return { checkPriceAlerts: interval.trigger, start: interval.start, stop: interval.stop }
 }

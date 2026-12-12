@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { AiProviderError, validateHttpsAiBaseUrl, type AiTransport } from '../ai-reports/outbound-policy.js'
+import { AiProviderError, validateHttpsAiBaseUrl, type AiTransport } from '../infra/outbound-http.js'
 import {
   TranslationProviderError,
   type TranslationProvider,

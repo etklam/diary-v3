@@ -8,7 +8,7 @@ import {
   immutableAiRules,
   validateAiTemplate,
 } from '../ai-reports/prompt-renderer.js'
-import { runSyntheticTest, syntheticContext } from '../ai-reports/admin-routes.js'
+import { runSyntheticTest, syntheticContext } from '../ai-reports/admin-service.js'
 import { guruAnalysisSchema } from '@diary/contracts/guru-analysis'
 import {
   buildGuruAnalysisMessages,

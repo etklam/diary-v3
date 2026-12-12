@@ -26,16 +26,9 @@ import type {
   ResearchLatestCompletedSession,
   ResearchTransport,
 } from './research-studio/service.js'
-import {
-  createLatestCompletedUsEquitySessionResolver,
-  createResearchEvidenceProvider,
-  createTavilySearchProvider,
-  createVerifiedUsEquityCalendarProvider,
-} from './research-studio/sources.js'
 import { createOpenRouterResearchTransport } from './research-studio/transport.js'
-import { TAVILY_SEARCH_POLICY } from './research-studio/source-policy.js'
 import type { OfficialResearchSourceInput } from './research-studio/sources.js'
-import { createPostgresTavilySearchBudget } from './research-studio/search-budget.js'
+import { composeResearchStudio } from './research-studio/composition.js'
 import type { SmtpKeyring } from './account-email/secrets.js'
 import type { SmtpTransportFactory } from './account-email/smtp.js'
 import {
@@ -49,6 +42,7 @@ import { requestBodyLengthLimit, requestBodyLimit, RequestBodyLimitError } from 
 import { responseCompression } from './response-compression.js'
 import { createApiMetrics } from './metrics.js'
 import { WatchlistLimitError } from './watchlist.js'
+import { toApiError } from './infra/errors.js'
 // Route surfaces, in the order the composition root registers them.
 import type { SurfaceContext } from './surfaces/context.js'
 import { registerMarketSurface } from './surfaces/market-surface.js'
@@ -82,6 +76,8 @@ export interface AppDependencies {
   onAccountRevoked?: (userId: string) => void
   db: Database
   config: ApiConfig
+  /** Reuse the runtime's auth service instead of constructing another one. */
+  auth?: ReturnType<typeof createAuthSessionService>
   marketData?: ReturnType<typeof createMarketData>
   holidays?: HolidayProvider
   secFilings?: SecEdgarService
@@ -111,6 +107,7 @@ export function createApp({
   databasePool,
   poolStats,
   config,
+  auth: providedAuth,
   now = () => new Date(),
   randomUUID = nodeRandomUUID,
   logger = console,
@@ -199,7 +196,7 @@ export function createApp({
     return user
   }
 
-  const session = createAuthSessionService({ db, jwtSecret: config.jwtSecret, now, randomUUID, fail })
+  const session = providedAuth ?? createAuthSessionService({ db, jwtSecret: config.jwtSecret, now, randomUUID, fail })
 
   const authCookieOptions = {
     httpOnly: true,
@@ -449,36 +446,17 @@ export function createApp({
   // injectable for tests. Anything a single surface owns is composed there.
 
   const market = marketData ?? createMarketData({ upstream: createYahooUpstream(), now })
-  const researchCalendar = createVerifiedUsEquityCalendarProvider()
-  const researchSearchBudget = createPostgresTavilySearchBudget(db)
-  const evidenceProvider =
-    researchEvidenceProvider ??
-    createResearchEvidenceProvider({
-      market,
-      calendar: researchCalendar,
-      now,
-      officialSources: researchOfficialSources,
-      search: {
-        // A prepare makes one search call. Create its bounded adapter per call so
-        // the adapter-local maxCallsPerRun counter cannot leak across runs.
-        provider: {
-          search(query, signal) {
-            return createTavilySearchProvider({
-              apiKey: process.env.TAVILY_API_KEY,
-              policy: TAVILY_SEARCH_POLICY,
-              now,
-              budget: researchSearchBudget,
-            }).search(query, signal)
-          },
-        },
-        policy: TAVILY_SEARCH_POLICY,
-        query: instrument => `${instrument.symbol} ${instrument.name} recent official events and news`,
-      },
-    })
-  // Shared by the research and publishing surfaces: an article's figures are
-  // stated as of a completed session, not as of now.
-  const latestResearchSession =
-    researchLatestCompletedSession ?? createLatestCompletedUsEquitySessionResolver(researchCalendar)
+  // Composed outside the root so research wiring stays in its own module. The
+  // latest completed session is shared with publishing.
+  const research = composeResearchStudio({
+    db,
+    now,
+    market,
+    tavilyApiKey: config.tavilyApiKey ?? process.env.TAVILY_API_KEY,
+    officialSources: researchOfficialSources,
+    evidenceProvider: researchEvidenceProvider,
+    latestCompletedSession: researchLatestCompletedSession,
+  })
 
   const surface: SurfaceContext = {
     db,
@@ -499,7 +477,7 @@ export function createApp({
   registerDiarySurface(app, surface)
   registerAccountSurface(app, surface)
   registerPerformanceSurface(app, surface)
-  registerPublishingSurface(app, surface, { latestCompletedSession: latestResearchSession })
+  registerPublishingSurface(app, surface, { latestCompletedSession: research.latestCompletedSession })
   registerAdminSurface(app, surface, { onAccountRevoked })
   registerGuruSurface(app, surface)
   registerInstitutionalSurface(app, surface)
@@ -516,8 +494,8 @@ export function createApp({
   })
   registerResearchSurface(app, surface, {
     transport: researchTransport ?? createOpenRouterResearchTransport(aiTransport),
-    evidenceProvider,
-    latestCompletedSession: latestResearchSession,
+    evidenceProvider: research.evidenceProvider,
+    latestCompletedSession: research.latestCompletedSession,
     allowSyntheticEvidence,
     researchOfficialSources,
   })
@@ -563,9 +541,7 @@ export function createApp({
         ? new ApiError(413, 'SYS_VALIDATION_ERROR', error.message)
         : error instanceof WatchlistLimitError
           ? new ApiError(409, 'SYS_VALIDATION_ERROR', error.message)
-          : error instanceof ApiError
-            ? error
-            : new ApiError(500, 'SYS_INTERNAL_ERROR', 'Internal server error')
+          : toApiError(error)
     if (apiError.statusCode === 429 && apiError.code === 'AUTH_RATE_LIMITED') {
       c.header('Retry-After', String(c.get('rateLimitRetryAfterSeconds') ?? 60))
     }

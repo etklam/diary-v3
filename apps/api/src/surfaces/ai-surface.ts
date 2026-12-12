@@ -1,5 +1,5 @@
 import type { Hono } from 'hono'
-import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import type { AppEnv } from '../app-context.js'
 import { registerAiAdminRoutes } from '../ai-reports/admin-routes.js'
 import { AiReportService } from '../ai-reports/report-service.js'
 import { registerAiReportRoutes } from '../ai-reports/routes.js'
@@ -22,7 +22,7 @@ export function registerAiSurface(
   { aiTransport }: AiSurfaceDependencies,
 ) {
   const service = new AiReportService({ db, now })
-  registerAiReportRoutes(app, { db, now, service, fail, validationError, parseJson, consume })
-  registerAiAdminRoutes(app, { db, now, transport: aiTransport, fail, validationError, parseJson })
-  registerSharedPromptRoutes(app, { db, now, transport: aiTransport, fail, validationError, parseJson })
+  registerAiReportRoutes(app, { db, now, service, consume })
+  registerAiAdminRoutes(app, { db, now, transport: aiTransport })
+  registerSharedPromptRoutes(app, { db, now, transport: aiTransport })
 }

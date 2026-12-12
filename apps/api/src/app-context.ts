@@ -11,8 +11,15 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 import { MAX_SERIALIZED_ID, serializedIdSchema, type ErrorCode } from '@diary/contracts'
 import type { Context } from 'hono'
 import type { z } from 'zod'
-import type { SessionUser } from './auth-session.js'
 import { RequestBodyLimitError } from './request-body-limit.js'
+
+/** The authenticated principal carried on every request context. */
+export interface SessionUser {
+  id: string
+  email: string
+  role: 'USER' | 'ADMIN'
+  tokenVersion: number
+}
 
 export const CSRF_COOKIE = 'csrf-token'
 export const CSRF_HEADER = 'x-csrf-token'
@@ -40,6 +47,8 @@ export interface ApiConfig {
   secUserAgent?: string
   /** Ceiling on retained SEC metadata cache bytes; defaults to SEC_CACHE_DEFAULT_MAX_BYTES. */
   secCacheMaxBytes?: number
+  /** Research Studio web-search credential; tests may omit it and let the environment supply one. */
+  tavilyApiKey?: string
 }
 
 export type AuthTransport = 'cookie' | 'bearer' | 'api-key'

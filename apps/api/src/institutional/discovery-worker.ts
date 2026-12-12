@@ -19,6 +19,7 @@ import {
   runPendingGuruFollowNotificationsOnce,
   runPendingGuruStockNotificationsOnce,
 } from '../guru-notifications/worker.js'
+import { createLeaseHeartbeat, sleepAbortable } from '../infra/worker-runtime.js'
 
 const DEFAULT_LEASE_MS = 300_000
 const DEFAULT_RETRY_MS = 15 * 60_000
@@ -31,23 +32,6 @@ interface ClaimedManager {
 
 function safeErrorCode(error: unknown): string {
   return error instanceof SecProviderError ? error.code : 'SEC_13F_DISCOVERY_FAILED'
-}
-
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal?.aborted) return reject(signal.reason)
-    const timer = setTimeout(done, ms)
-    function done() {
-      signal?.removeEventListener('abort', abort)
-      resolve()
-    }
-    function abort() {
-      clearTimeout(timer)
-      signal?.removeEventListener('abort', abort)
-      reject(signal?.reason)
-    }
-    signal?.addEventListener('abort', abort, { once: true })
-  })
 }
 
 async function claimManager(
@@ -275,19 +259,13 @@ export async function runGuruFilingDiscoveryOnce(
     return { status: 'idle' }
   }
 
-  const leaseLost = new AbortController()
-  const signal = options.signal ? AbortSignal.any([options.signal, leaseLost.signal]) : leaseLost.signal
-  const timer = setInterval(
-    () => {
-      void heartbeat(options.db, claim, workerId, now(), leaseMs).then(
-        owned => {
-          if (!owned) leaseLost.abort(new Error('SEC discovery lease lost'))
-        },
-        () => leaseLost.abort(new Error('SEC discovery heartbeat failed')),
-      )
-    },
-    Math.max(5_000, Math.floor(leaseMs / 3)),
-  )
+  const leaseHeartbeat = createLeaseHeartbeat({
+    intervalMs: Math.max(5_000, Math.floor(leaseMs / 3)),
+    now,
+    heartbeat: at => heartbeat(options.db, claim, workerId, at, leaseMs),
+  })
+  leaseHeartbeat.start()
+  const signal = options.signal ? AbortSignal.any([options.signal, leaseHeartbeat.signal]) : leaseHeartbeat.signal
   let discovered = 0
   let processed = 0
   try {
@@ -335,7 +313,7 @@ export async function runGuruFilingDiscoveryOnce(
     await finish(options.db, claim, { now: now(), intervalMs, retryMs, errorCode, pending: false })
     return { status: 'failed', managerId: claim.managerId, discovered, processed, errorCode }
   } finally {
-    clearInterval(timer)
+    leaseHeartbeat.stop()
   }
 }
 
@@ -346,7 +324,7 @@ export async function runGuruFilingDiscoveryWorker(options: GuruFilingDiscoveryW
   while (!options.signal?.aborted) {
     try {
       const result = await runGuruFilingDiscoveryOnce(options)
-      if (result.status === 'idle') await sleep(pollMs, options.signal).catch(() => undefined)
+      if (result.status === 'idle') await sleepAbortable(pollMs, options.signal)
     } catch (error) {
       // A failed claim or mapping refresh leaves a manager lease to expire, so
       // the loop backs off and retries instead of ending the process.
@@ -354,7 +332,7 @@ export async function runGuruFilingDiscoveryWorker(options: GuruFilingDiscoveryW
         operation: 'guru_discovery_worker',
         errorName: error instanceof Error ? error.name : 'Error',
       })
-      await sleep(pollMs, options.signal).catch(() => undefined)
+      await sleepAbortable(pollMs, options.signal)
     }
   }
 }

@@ -1,5 +1,5 @@
 import type { Hono } from 'hono'
-import { fail, parseJson, validationError, type AppEnv } from '../app-context.js'
+import type { AppEnv } from '../app-context.js'
 import { registerArticleTranslationRoutes } from '../article-translations/routes.js'
 import { registerPostRoutes } from '../posts.js'
 import type { ResearchLatestCompletedSession } from '../research-studio/service.js'
@@ -24,11 +24,8 @@ export function registerPublishingSurface(
     now,
     latestCompletedSession,
     logger,
-    fail,
-    validationError,
-    parseJson,
     consume,
     clientIp,
   })
-  registerArticleTranslationRoutes(app, { db, now, latestCompletedSession, fail, validationError, parseJson, consume })
+  registerArticleTranslationRoutes(app, { db, now, latestCompletedSession, consume })
 }
