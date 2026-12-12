@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { researchRunListResponseSchema } from '@diary/contracts'
 import { type Failure } from '../api-error'
@@ -32,6 +32,11 @@ export default function AdminResearch() {
   const [reviewStatus, setReviewStatus] = useState('')
   const [page, setPage] = useState(1)
   const [submitted, setSubmitted] = useState({ symbol: '', executionStatus: '', quality: '', reviewStatus: '' })
+  // Copy is presentation-only: a locale change must not reload the run list.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,7 +47,7 @@ export default function AdminResearch() {
     if (submitted.executionStatus) params.set('executionStatus', submitted.executionStatus)
     if (submitted.quality) params.set('quality', submitted.quality)
     if (submitted.reviewStatus) params.set('reviewStatus', submitted.reviewStatus)
-    void researchRequest(`/api/admin/research/runs?${params}`, researchRunListResponseSchema, c.failed, {
+    void researchRequest(`/api/admin/research/runs?${params}`, researchRunListResponseSchema, copyRef.current.failed, {
       signal: controller.signal,
     })
       .then(result => {
@@ -52,10 +57,10 @@ export default function AdminResearch() {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure({ message: c.connection, fields: [] })
+        if (!controller.signal.aborted) setFailure({ message: copyRef.current.connection, fields: [] })
       })
     return () => controller.abort()
-  }, [attempt, c.connection, c.failed, page, submitted])
+  }, [attempt, page, submitted])
 
   function submitFilters(event: React.FormEvent) {
     event.preventDefault()

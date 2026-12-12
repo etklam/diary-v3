@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ARTICLE_TRANSLATION_BATCH_LIMIT,
   articleLocaleSchema,
@@ -165,6 +165,11 @@ export function TranslationBatch({ selected }: { selected: string[] }) {
   const [results, setResults] = useState<Results | null>(null)
   const [pending, setPending] = useState(false)
   const ids = selected.slice(0, ARTICLE_TRANSLATION_BATCH_LIMIT).join(',')
+  // Copy is presentation-only: a locale change must not refetch translation states.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     if (!ids) {
@@ -181,15 +186,15 @@ export function TranslationBatch({ selected }: { selected: string[] }) {
         if (response.ok && parsed.success) {
           setStates(parsed.data)
           setFailure(null)
-        } else setFailure(apiFailure(body, c.failure))
+        } else setFailure(apiFailure(body, copyRef.current.failure))
       })
       .catch(() => {
-        if (active) setFailure({ message: c.failure, fields: [] })
+        if (active) setFailure({ message: copyRef.current.failure, fields: [] })
       })
     return () => {
       active = false
     }
-  }, [ids, c.failure])
+  }, [ids])
 
   if (!selected.length) return null
   const available = articleLocaleSchema.options.filter(item =>

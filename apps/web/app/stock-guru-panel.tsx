@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { stockGuruResearchQuerySchema, stockGuruResearchResponseSchema } from '@diary/contracts'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
@@ -186,6 +186,11 @@ export function StockGuruPanel({ symbol, compact = true }: { symbol: string; com
   const [failure, setFailure] = useState<Failure | null>(null)
   const [pending, setPending] = useState(true)
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the panel.
+  const copyRef = useRef(text)
+  useEffect(() => {
+    copyRef.current = text
+  }, [text])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -198,17 +203,17 @@ export function StockGuruPanel({ symbol, compact = true }: { symbol: string; com
       .then(result => {
         const parsed = stockGuruResearchResponseSchema.safeParse(result.data)
         if (controller.signal.aborted) return
-        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, text.failed))
+        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, copyRef.current.failed))
         else setData(parsed.data.data)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, text.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
       .finally(() => {
         if (!controller.signal.aborted) setPending(false)
       })
     return () => controller.abort()
-  }, [attempt, period, symbol, text.failed])
+  }, [attempt, period, symbol])
 
   // A percentage is two decimals app-wide; anything else here is a ratio or a count.
   function value(value: string | null, suffix = '') {

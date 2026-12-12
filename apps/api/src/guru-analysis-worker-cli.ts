@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises'
 import { createDatabase } from '@diary/db'
 import { runPendingGuruAnalysisInvalidationOnce } from './guru-analysis/service.js'
 import { runGuruAnalysisOnce, runGuruAnalysisWorker } from './guru-analysis/worker.js'
@@ -15,6 +16,7 @@ const abortController = new AbortController()
 process.once('SIGINT', () => abortController.abort())
 process.once('SIGTERM', () => abortController.abort())
 
+let invalidationLoop: Promise<void> | undefined
 try {
   const options = { db: database.db, workerId, intervalMs, signal: abortController.signal, logger: console }
   if (process.argv.includes('--once')) {
@@ -33,7 +35,7 @@ try {
     )
   } else {
     console.log(JSON.stringify({ operation: 'guru_analysis_started', workerId, intervalMs }))
-    void (async () => {
+    invalidationLoop = (async () => {
       while (!abortController.signal.aborted) {
         try {
           while (await runPendingGuruAnalysisInvalidationOnce(database.db)) {
@@ -42,7 +44,12 @@ try {
         } catch {
           console.error(JSON.stringify({ operation: 'guru_analysis_invalidation', status: 'failed' }))
         }
-        await new Promise<void>(resolve => setTimeout(resolve, intervalMs))
+        try {
+          // The signal makes shutdown immediate instead of waiting a full poll.
+          await delay(intervalMs, undefined, { signal: abortController.signal })
+        } catch {
+          break
+        }
       }
     })()
     await runGuruAnalysisWorker(options)
@@ -53,5 +60,9 @@ try {
   )
   process.exitCode = 1
 } finally {
+  // Stop the background loop even on an unexpected worker exit, then drain it
+  // before the pool closes so no query runs against a closing database.
+  abortController.abort()
+  await invalidationLoop
   await database.pool.end()
 }

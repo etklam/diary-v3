@@ -1,7 +1,7 @@
 import { calendarDateInTimezone } from '@diary/domain'
-import type { MarketQuote, SpxSessionSummary } from '../../../../packages/contracts/src/market'
-import { MarketDataError } from './queue'
-import type { IntradayQuote } from './index'
+import type { MarketQuote, SpxSessionSummary } from '../../../../packages/contracts/src/market.js'
+import { MarketDataError } from './queue.js'
+import type { IntradayQuote } from './index.js'
 
 export interface MarketSessionInput {
   previousClose: number

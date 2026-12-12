@@ -21,7 +21,7 @@ import {
   type ErrorCode,
 } from '@diary/contracts'
 import type { Database } from '@diary/db'
-import type { AppEnv } from '../app.js'
+import type { AppEnv } from '../app-context.js'
 import { RATE_LIMIT_POLICIES } from '../rate-limit/policies.js'
 import type { RateLimitPolicy } from '../rate-limit/types.js'
 import {

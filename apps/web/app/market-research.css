@@ -195,14 +195,15 @@
 .market-error {
   color: var(--danger);
 }
-.market-capture {
+section.market-capture {
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--surface);
   padding: var(--space-6);
   margin-top: var(--space-5);
 }
-.market-heading {
+.market-research-page .market-heading,
+section.market-capture .market-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -295,7 +296,7 @@
   cursor: pointer;
 }
 .market-research-page button:focus-visible,
-.market-capture button:focus-visible {
+section.market-capture button:focus-visible {
   outline: 2px solid var(--action);
   outline-offset: 2px;
 }

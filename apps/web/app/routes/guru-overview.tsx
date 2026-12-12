@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { guruOverviewResponseSchema } from '@diary/contracts'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
@@ -17,6 +17,11 @@ export default function GuruOverviewPage() {
   const [data, setData] = useState<GuruOverview | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the profile.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -27,14 +32,14 @@ export default function GuruOverviewPage() {
       .then(response => {
         if (controller.signal.aborted) return
         const parsed = guruOverviewResponseSchema.safeParse(response.data)
-        if (!response.response.ok || !parsed.success) setFailure(apiFailure(response.error, c.failed))
+        if (!response.response.ok || !parsed.success) setFailure(apiFailure(response.error, copyRef.current.failed))
         else setData(parsed.data.data)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, c.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
     return () => controller.abort()
-  }, [slug, attempt, c.failed])
+  }, [slug, attempt])
 
   function updateFollow(following: boolean, followerCount: number) {
     setData(current => (current ? { ...current, followedByMe: following, followerCount } : current))

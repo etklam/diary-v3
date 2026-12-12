@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { secFilingDetailSchema, type SecFilingDetail } from '@diary/contracts/sec-filings'
 import { api, useUi } from '../ui'
@@ -100,6 +100,11 @@ export default function SecFilingDetailRoute() {
   const [pending, setPending] = useState(true)
   const [error, setError] = useState<Failure | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the filing.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
   useEffect(() => {
     const controller = new AbortController()
     setPending(true)
@@ -113,17 +118,17 @@ export default function SecFilingDetailRoute() {
       .then(result => {
         if (controller.signal.aborted) return
         const parsed = secFilingDetailSchema.safeParse(result.data?.data)
-        if (!result.response.ok || !parsed.success) setError(apiFailure(result.error, c.failed))
+        if (!result.response.ok || !parsed.success) setError(apiFailure(result.error, copyRef.current.failed))
         else setDetail(parsed.data)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setError({ message: c.failed, fields: [] })
+        if (!controller.signal.aborted) setError({ message: copyRef.current.failed, fields: [] })
       })
       .finally(() => {
         if (!controller.signal.aborted) setPending(false)
       })
     return () => controller.abort()
-  }, [c.failed, cik, accession, attempt])
+  }, [cik, accession, attempt])
 
   const packageHref = `/api/tools/sec-filings/companies/${encodeURIComponent(cik)}/filings/${encodeURIComponent(accession)}/package?include=all`
   return (

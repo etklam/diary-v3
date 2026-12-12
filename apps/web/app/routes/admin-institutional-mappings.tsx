@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   adminInstitutionalIdentityEventCreateRequestSchema,
@@ -459,6 +459,11 @@ function SecurityIdentityEvents({
   const [notice, setNotice] = useState('')
   const [formFailure, setFormFailure] = useState<Failure | null>(null)
   const [confirmed, setConfirmed] = useState(false)
+  // Copy is presentation-only: a locale change must not reload identity events.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -473,17 +478,17 @@ function SecurityIdentityEvents({
         if (controller.signal.aborted) return
         const parsed = adminInstitutionalIdentityEventListResponseSchema.safeParse(result.data)
         if (!result.response.ok || !parsed.success) {
-          setFailure(apiFailure(result.error, c.eventLoadFailed))
+          setFailure(apiFailure(result.error, copyRef.current.eventLoadFailed))
           return
         }
         setEvents(parsed.data)
         setFailure(null)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure({ message: c.eventLoadFailed, fields: [] })
+        if (!controller.signal.aborted) setFailure({ message: copyRef.current.eventLoadFailed, fields: [] })
       })
     return () => controller.abort()
-  }, [attempt, c.eventLoadFailed, security.id])
+  }, [attempt, security.id])
 
   async function searchRelated() {
     if (relatedSearchPending) return
@@ -1357,6 +1362,11 @@ export default function AdminInstitutionalMappings() {
   const [failure, setFailure] = useState<Failure | null>(null)
   const [notice, setNotice] = useState('')
   const limit = 20
+  // Copy is presentation-only: a locale change must not reload the mapping list.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 767px)')
@@ -1379,17 +1389,17 @@ export default function AdminInstitutionalMappings() {
         if (controller.signal.aborted) return
         const parsed = adminInstitutionalMappingListResponseSchema.safeParse(result.data)
         if (!result.response.ok || !parsed.success) {
-          setFailure(apiFailure(result.error, c.loadFailed))
+          setFailure(apiFailure(result.error, copyRef.current.loadFailed))
           return
         }
         setRows(parsed.data)
         setFailure(null)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure({ message: c.loadFailed, fields: [] })
+        if (!controller.signal.aborted) setFailure({ message: copyRef.current.loadFailed, fields: [] })
       })
     return () => controller.abort()
-  }, [attempt, c.loadFailed, filter, limit, offset, submittedSearch])
+  }, [attempt, filter, limit, offset, submittedSearch])
 
   function submitSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()

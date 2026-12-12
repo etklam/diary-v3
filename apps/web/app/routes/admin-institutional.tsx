@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   adminInstitutionalFilingListResponseSchema,
@@ -42,6 +42,11 @@ export default function AdminInstitutional() {
   const [period, setPeriod] = useState('')
   const [search, setSearch] = useState('')
   const [offset, setOffset] = useState(0)
+  // Copy is presentation-only: a locale change must not reload institutional data.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -52,14 +57,14 @@ export default function AdminInstitutional() {
       .then(result => {
         if (controller.signal.aborted) return
         const parsed = adminInstitutionalOverviewResponseSchema.safeParse(result.data)
-        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, c.failed))
+        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, copyRef.current.failed))
         else setOverview(parsed.data.data)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, c.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
     return () => controller.abort()
-  }, [attempt, c.failed])
+  }, [attempt])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -80,13 +85,13 @@ export default function AdminInstitutional() {
         if (result.response.ok && parsed.success) {
           setFilings(parsed.data)
           setFilingsLoaded(true)
-        } else setFailure(apiFailure(result.error, c.failed))
+        } else setFailure(apiFailure(result.error, copyRef.current.failed))
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, c.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
     return () => controller.abort()
-  }, [attempt, guruId, status, period, search, offset, c.failed])
+  }, [attempt, guruId, status, period, search, offset])
 
   const needsSignIn = failure?.code === 'AUTH_UNAUTHORIZED'
   return (

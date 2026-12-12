@@ -28,7 +28,7 @@ import type {
   ResearchQaGate,
   ResearchSourceRecord,
 } from '@diary/contracts'
-import type { ResearchEvidencePreparation, ResearchEvidenceProvider } from './service.js'
+import type { ResearchEvidencePreparation, ResearchEvidenceProvider } from './types.js'
 import {
   assertSourceOperation,
   createSourcePolicy,

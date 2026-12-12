@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   researchRunDetailSchema,
   type ResearchAttempt,
@@ -61,14 +61,24 @@ export function useResearchRun(id: string | undefined, attempt: number) {
   const [run, setRun] = useState<ResearchRunDetail | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [loading, setLoading] = useState(true)
+  // Copy is presentation-only: a locale change must not abort the run read.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
   useEffect(() => {
     if (!id) return
     const controller = new AbortController()
     setLoading(true)
     setFailure(null)
-    void researchRequest(`/api/admin/research/runs/${encodeURIComponent(id)}`, researchRunDetailSchema, c.failed, {
-      signal: controller.signal,
-    })
+    void researchRequest(
+      `/api/admin/research/runs/${encodeURIComponent(id)}`,
+      researchRunDetailSchema,
+      copyRef.current.failed,
+      {
+        signal: controller.signal,
+      },
+    )
       .then(result => {
         if (!controller.signal.aborted) {
           setRun(result.data)
@@ -76,13 +86,13 @@ export function useResearchRun(id: string | undefined, attempt: number) {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure({ message: c.connection, fields: [] })
+        if (!controller.signal.aborted) setFailure({ message: copyRef.current.connection, fields: [] })
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [attempt, c.connection, c.failed, id])
+  }, [attempt, id])
   return { run, failure, loading }
 }
 

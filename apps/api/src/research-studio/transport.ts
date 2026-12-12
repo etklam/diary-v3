@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { ErrorCode } from '@diary/contracts'
 import { aiHttpsTransport, AiProviderError, type AiTransport } from '../ai-reports/outbound-policy.js'
-import type { ResearchTransport, ResearchTransportRequest, ResearchTransportResponse } from './service.js'
+import type { ResearchTransport, ResearchTransportRequest, ResearchTransportResponse } from './types.js'
 
 export const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 

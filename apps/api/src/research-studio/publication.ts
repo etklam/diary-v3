@@ -12,7 +12,7 @@ import {
 } from '@diary/db'
 import { researchEvidenceManifestSchema, researchSourceRecordSchema, type ErrorCode } from '@diary/contracts'
 import { sourceRecordsAreVerifiedAllowed } from './source-policy.js'
-import type { ResearchLatestCompletedSession } from './service.js'
+import type { ResearchLatestCompletedSession } from './types.js'
 import { researchQaApprovalIssue } from './qa.js'
 
 export type ResearchTransaction = Parameters<Parameters<Database['transaction']>[0]>[0]

@@ -2,7 +2,7 @@
   max-width: 1200px;
 }
 
-.market-capture {
+.company-market .market-capture {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -10,7 +10,7 @@
   margin-bottom: var(--space-5);
 }
 
-.market-capture .muted {
+.company-market .market-capture .muted {
   margin: 0;
 }
 
@@ -43,7 +43,7 @@
   border-top: 1px solid var(--border);
 }
 
-.market-heading {
+.company-market .market-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -51,11 +51,11 @@
   margin-bottom: var(--space-6);
 }
 
-.market-heading h2 {
+.company-market .market-heading h2 {
   margin: 0;
 }
 
-.market-heading label {
+.company-market .market-heading label {
   min-width: 180px;
 }
 
@@ -152,12 +152,12 @@
     align-self: flex-start;
   }
 
-  .market-heading {
+  .company-market .market-heading {
     align-items: stretch;
     flex-direction: column;
   }
 
-  .market-heading label {
+  .company-market .market-heading label {
     min-width: 0;
   }
 

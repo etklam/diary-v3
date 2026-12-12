@@ -7,10 +7,10 @@ import {
   marketQuoteQuerySchema,
   marketSymbolSchema,
   spxSessionSummarySchema,
-} from '../../../packages/contracts/src/market'
-import type { AppEnv } from './app'
-import { MarketDataError, type createMarketData, type MarketRead } from './market-data'
-import { buildSpxSessionSummary } from './market-data/session'
+} from '../../../packages/contracts/src/market.js'
+import type { AppEnv } from './app-context.js'
+import { MarketDataError, type createMarketData, type MarketRead } from './market-data/index.js'
+import { buildSpxSessionSummary } from './market-data/session.js'
 import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
 import type { RateLimitPolicy } from './rate-limit/types.js'
 

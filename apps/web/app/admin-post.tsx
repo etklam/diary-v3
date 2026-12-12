@@ -399,6 +399,12 @@ export function AdminPostEditor({ id }: { id?: string }) {
   dirtyRef.current = dirty
   const draftKey = viewer ? `post-editor-draft:${viewer.id}:${id ?? 'new'}` : null
 
+  // Copy is presentation-only: a locale change must not reload the article.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
+
   useEffect(() => {
     if (!id) {
       setLoading(false)
@@ -424,19 +430,20 @@ export function AdminPostEditor({ id }: { id?: string }) {
           setDraft(next)
           setBaseline(next)
           setPublicSlug(parsed.data.slug)
-        } else setFailure(apiFailure(body, response.status === 403 ? c.forbidden : c.connection))
+        } else
+          setFailure(apiFailure(body, response.status === 403 ? copyRef.current.forbidden : copyRef.current.connection))
         setLoading(false)
       })
       .catch(() => {
         if (active) {
-          setFailure({ message: c.connection, fields: [] })
+          setFailure({ message: copyRef.current.connection, fields: [] })
           setLoading(false)
         }
       })
     return () => {
       active = false
     }
-  }, [id, c.connection, c.forbidden])
+  }, [id])
 
   useEffect(() => {
     if (loading || !draftKey || checkedKey.current === draftKey) return

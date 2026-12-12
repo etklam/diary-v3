@@ -13,7 +13,7 @@ import {
   sharedPromptSaveSchema,
   sharedPromptVersionSchema,
 } from '@diary/contracts/shared-prompts'
-import type { AppEnv } from '../app.js'
+import type { AppEnv } from '../app-context.js'
 import type { AiTransport } from '../ai-reports/outbound-policy.js'
 import {
   admitAdminAttempt,

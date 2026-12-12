@@ -70,6 +70,15 @@ describe('AI outbound boundary', () => {
     ]
     await expect(resolveAiEndpoint('https://api.deepseek.com', resolver)).rejects.toThrow('AI_UNSAFE_ENDPOINT')
   })
+  it.each([
+    ['192.0.0.1', false],
+    ['192.0.2.1', false],
+    ['192.168.1.1', false],
+    ['192.0.1.1', true],
+    ['192.2.0.1', true],
+  ])('classifies 192.0.0.0/16 neighbours: %s', (address, expected) => {
+    expect(isPublicAiAddress(address)).toBe(expected)
+  })
 })
 const config = {
   baseUrl: 'https://api.deepseek.com',

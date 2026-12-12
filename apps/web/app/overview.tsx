@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router'
 import { z } from 'zod'
 import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contracts/diary-summary'
@@ -60,6 +60,11 @@ function useResource<T>(
 ): [ResourceState<T>, () => void] {
   const [state, setState] = useState<ResourceState<T>>({ data: null, error: null, loading: true })
   const [retry, setRetry] = useState(0)
+  // Copy is presentation-only: a locale change must not abort or refetch data.
+  const failureCopyRef = useRef(failureCopy)
+  useEffect(() => {
+    failureCopyRef.current = failureCopy
+  }, [failureCopy])
   useEffect(() => {
     const controller = new AbortController()
     let active = true
@@ -69,16 +74,16 @@ function useResource<T>(
         if (!active) return
         const parsed = schema.safeParse(result.data)
         if (result.response.ok && parsed.success) setState({ data: parsed.data, error: null, loading: false })
-        else setState({ data: null, error: apiFailure(result.error, failureCopy), loading: false })
+        else setState({ data: null, error: apiFailure(result.error, failureCopyRef.current), loading: false })
       })
       .catch(() => {
-        if (active) setState({ data: null, error: apiFailure(null, failureCopy), loading: false })
+        if (active) setState({ data: null, error: apiFailure(null, failureCopyRef.current), loading: false })
       })
     return () => {
       active = false
       controller.abort()
     }
-  }, [name, schema, retry, revision, failureCopy])
+  }, [name, schema, retry, revision])
   return [state, () => setRetry(value => value + 1)]
 }
 

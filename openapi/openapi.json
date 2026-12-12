@@ -32503,6 +32503,7 @@
         ],
         "operationId": "authRegister",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -32602,6 +32603,7 @@
         ],
         "operationId": "authRegistrationRequest",
         "requestBody": {
+          "required": true,
           "description": "Request registration verification",
           "content": {
             "application/json": {
@@ -32672,6 +32674,7 @@
         ],
         "operationId": "authRegistrationComplete",
         "requestBody": {
+          "required": true,
           "description": "Complete email-verified registration",
           "content": {
             "application/json": {
@@ -32752,6 +32755,7 @@
         ],
         "operationId": "authPasswordResetRequest",
         "requestBody": {
+          "required": true,
           "description": "Request password reset",
           "content": {
             "application/json": {
@@ -32822,6 +32826,7 @@
         ],
         "operationId": "authPasswordResetComplete",
         "requestBody": {
+          "required": true,
           "description": "Complete password reset",
           "content": {
             "application/json": {
@@ -32956,6 +32961,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Save SMTP settings using the expected revision",
           "content": {
             "application/json": {
@@ -33044,6 +33050,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Test the saved SMTP revision with a fixed message",
           "content": {
             "application/json": {
@@ -33132,6 +33139,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Apply action at expected settings revision",
           "content": {
             "application/json": {
@@ -33220,6 +33228,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Apply action at expected settings revision",
           "content": {
             "application/json": {
@@ -33308,6 +33317,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Apply action at expected settings revision",
           "content": {
             "application/json": {
@@ -33388,6 +33398,7 @@
         ],
         "operationId": "authLogin",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -33624,6 +33635,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -33777,6 +33789,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -33904,6 +33917,7 @@
         ],
         "operationId": "nativeLogin",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -33973,6 +33987,7 @@
         ],
         "operationId": "nativeRefresh",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -34042,6 +34057,7 @@
         ],
         "operationId": "nativeLogout",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -34099,6 +34115,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -34502,6 +34519,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -34700,6 +34718,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -35086,6 +35105,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Create a named diary view",
           "content": {
             "application/json": {
@@ -35234,6 +35254,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Rename or update a saved diary view",
           "content": {
             "application/json": {
@@ -36472,6 +36493,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -36774,6 +36796,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Batch of BUY/SELL ledger trades grouped by calendar date",
           "content": {
             "application/json": {
@@ -36971,6 +36994,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -37148,6 +37172,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -37413,6 +37438,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -37563,6 +37589,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -37938,6 +37965,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -38119,6 +38147,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -38236,6 +38265,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -38441,6 +38471,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Move one owner item within its pinned group",
           "content": {
             "application/json": {
@@ -38551,6 +38582,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -39387,6 +39419,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -39508,6 +39541,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -40131,6 +40165,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -40445,6 +40480,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -45727,6 +45763,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Reminder wire body; message plus diaryId or diary_id is required. For paired keys snake_case wins when non-nullish; null falls back to camelCase when supplied. Omit trigger keys to use the request clock.",
           "content": {
             "application/json": {
@@ -46315,6 +46352,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "New UTC trigger timestamp",
           "content": {
             "application/json": {
@@ -46621,6 +46659,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Price alert",
           "content": {
             "application/json": {
@@ -46827,6 +46866,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Price alert changes",
           "content": {
             "application/json": {
@@ -47228,6 +47268,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Discipline input",
           "content": {
             "application/json": {
@@ -47448,6 +47489,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Discipline input",
           "content": {
             "application/json": {
@@ -47601,6 +47643,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Discipline input",
           "content": {
             "application/json": {
@@ -47909,6 +47952,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Personal achievement input",
           "content": {
             "application/json": {
@@ -48037,6 +48081,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Personal achievement input",
           "content": {
             "application/json": {
@@ -48353,6 +48398,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Personal goal input",
           "content": {
             "application/json": {
@@ -48510,6 +48556,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Personal goal input",
           "content": {
             "application/json": {
@@ -48933,6 +48980,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Share JSON and import strategy",
           "content": {
             "application/json": {
@@ -49288,6 +49336,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Partner input",
           "content": {
             "application/json": {
@@ -49702,6 +49751,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Partner input",
           "content": {
             "application/json": {
@@ -50523,6 +50573,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Key label and scope",
           "content": {
             "application/json": {
@@ -50796,6 +50847,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Diary creation; appendToToday must be false or omitted",
           "content": {
             "application/json": {
@@ -50996,6 +51048,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Agent research note",
           "content": {
             "application/json": {
@@ -51159,6 +51212,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Agent evidence batch",
           "content": {
             "application/json": {
@@ -51532,6 +51586,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "ETF input",
           "content": {
             "application/json": {
@@ -51928,6 +51983,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Guru editorial profile and positive CIK",
           "content": {
             "application/json": {
@@ -52246,6 +52302,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Replacement profile and manager CIK",
           "content": {
             "application/json": {
@@ -55714,6 +55771,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Quarter and generation mode",
           "content": {
             "application/json": {
@@ -55935,6 +55993,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Versioned prompt template",
           "content": {
             "application/json": {
@@ -56061,6 +56120,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Prompt lifecycle action",
           "content": {
             "application/json": {
@@ -56356,6 +56416,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Prompt preview or test",
           "content": {
             "application/json": {
@@ -56710,6 +56771,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Notification settings",
           "content": {
             "application/json": {
@@ -56912,6 +56974,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Notification identifiers, or an empty object for all",
           "content": {
             "application/json": {
@@ -57320,6 +57383,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Stock symbol and optional reported quarter",
           "content": {
             "application/json": {
@@ -57938,6 +58002,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Reported quarter end",
           "content": {
             "application/json": {
@@ -58219,6 +58284,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Security master record and dated identifiers",
           "content": {
             "application/json": {
@@ -58661,6 +58727,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Security identity and manually verified source",
           "content": {
             "application/json": {
@@ -59007,6 +59074,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Corporate-action event with manually verified issuer or SEC source",
           "content": {
             "application/json": {
@@ -59441,6 +59509,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "User role",
           "content": {
             "application/json": {
@@ -60364,6 +60433,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Catalog symbol",
           "content": {
             "application/json": {
@@ -62150,6 +62220,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Rotation scope",
           "content": {
             "application/json": {
@@ -64647,6 +64718,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Admin article",
           "content": {
             "application/json": {
@@ -65163,6 +65235,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Admin article",
           "content": {
             "application/json": {
@@ -65519,6 +65592,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Article IDs",
           "content": {
             "application/json": {
@@ -65597,6 +65671,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Article IDs",
           "content": {
             "application/json": {
@@ -65777,6 +65852,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Locales and explicit provider selection",
           "content": {
             "application/json": {
@@ -65900,6 +65976,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Manually edited translation draft",
           "content": {
             "application/json": {
@@ -66352,6 +66429,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Explicit provider selection",
           "content": {
             "application/json": {
@@ -66543,6 +66621,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Queue translation for several articles",
           "content": {
             "application/json": {
@@ -66687,6 +66766,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "OpenAI-compatible Chat Completions provider profile",
           "content": {
             "application/json": {
@@ -66787,6 +66867,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Update provider profile at the expected revision",
           "content": {
             "application/json": {
@@ -66885,6 +66966,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Set or clear the default provider used by new translation jobs",
           "content": {
             "application/json": {
@@ -67271,6 +67353,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Explicit current-recipient consent",
           "content": {
             "application/json": {
@@ -67569,6 +67652,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Local period preview",
           "content": {
             "application/json": {
@@ -67718,6 +67802,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Explicit generation request",
           "content": {
             "application/json": {
@@ -68336,6 +68421,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Explicit new revision",
           "content": {
             "application/json": {
@@ -68752,6 +68838,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Explicit generation switch",
           "content": {
             "application/json": {
@@ -68890,6 +68977,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Provider draft and write-only key action",
           "content": {
             "application/json": {
@@ -69028,6 +69116,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Publish tested revision",
           "content": {
             "application/json": {
@@ -69166,6 +69255,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Explicit synthetic paid test",
           "content": {
             "application/json": {
@@ -69659,6 +69749,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Prompt revision action",
           "content": {
             "application/json": {
@@ -69811,6 +69902,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Prompt revision action",
           "content": {
             "application/json": {
@@ -70293,6 +70385,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Prompt revision action",
           "content": {
             "application/json": {
@@ -70445,6 +70538,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Prompt revision action",
           "content": {
             "application/json": {
@@ -70754,6 +70848,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Grant or revoke and quota",
           "content": {
             "application/json": {
@@ -71608,6 +71703,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Prepare a research run",
           "content": {
             "application/json": {
@@ -71886,6 +71982,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Explicit one-shot generation request",
           "content": {
             "application/json": {
@@ -72159,6 +72256,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Create a CAS-checked revision",
           "content": {
             "application/json": {
@@ -72391,6 +72489,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Import current linked article edits for exact-content review",
           "content": {
             "application/json": {
@@ -72530,6 +72629,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Approve an exact revision",
           "content": {
             "application/json": {
@@ -72679,6 +72779,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Create or return the linked article draft",
           "content": {
             "application/json": {
@@ -72949,6 +73050,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Research feature and generation switches",
           "content": {
             "application/json": {
@@ -73083,6 +73185,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "description": "Research writer configuration",
           "content": {
             "application/json": {
@@ -73623,6 +73726,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -74068,6 +74172,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -74482,6 +74587,7 @@
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {

@@ -33,7 +33,7 @@ import {
 } from '@diary/contracts/admin-ai'
 import { aiAnalysisSchema, aiReportTypeSchema } from '@diary/contracts/ai-reports'
 import { serializedIdSchema, type ErrorCode } from '@diary/contracts'
-import type { AppEnv } from '../app.js'
+import type { AppEnv } from '../app-context.js'
 import { listAiModels, generateAiAnalysis } from './deepseek-provider.js'
 import { AiProviderError, type AiTransport } from './outbound-policy.js'
 import { buildAiMessages } from './prompt-renderer.js'
@@ -415,15 +415,22 @@ async function cancelOwnerJobsInTransaction(
 
 export async function currentProvider(db: Database) {
   const [runtime] = await db
-    .select({ id: aiRuntimeState.activeProviderConfigId })
+    .select({ activeProviderConfigId: aiRuntimeState.activeProviderConfigId })
     .from(aiRuntimeState)
     .where(eq(aiRuntimeState.singleton, 'default'))
     .limit(1)
-  if (!runtime?.id) return null
+  if (!runtime?.activeProviderConfigId) return null
+  // Match report generation: a draft revision selected in runtime state is not
+  // usable until it is published.
   const [row] = await db
     .select()
     .from(aiProviderConfigVersions)
-    .where(eq(aiProviderConfigVersions.id, runtime.id))
+    .where(
+      and(
+        eq(aiProviderConfigVersions.id, runtime.activeProviderConfigId),
+        eq(aiProviderConfigVersions.status, 'published'),
+      ),
+    )
     .limit(1)
   return row ?? null
 }

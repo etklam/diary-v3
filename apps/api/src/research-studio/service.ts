@@ -34,10 +34,8 @@ import {
   researchSearchAvailabilitySchema,
   researchSourceRecordSchema,
   type ErrorCode,
-  type ResearchBar,
   type ResearchDraft,
   type ResearchEvidence,
-  type ResearchEvidenceManifest,
   type ResearchGenerateRequest,
   type ResearchHandoffRequest,
   type ResearchInstrumentProfile,
@@ -86,54 +84,21 @@ const NO_OFFICIAL_SOURCE_POLICY: ResearchSourcePolicy = {
   checkedAt: '2026-09-25T00:00:00.000Z',
 }
 
-export type ResearchTransportRequest = {
-  baseUrl: string
-  model: 'openrouter/free'
-  apiKey: string
-  maxInputTokens: number
-  maxOutputTokens: number
-  timeoutMs: number
-  payload: string
-  signal?: AbortSignal
-}
-
-export type ResearchTransportResponse = {
-  content: string
-  model?: string | null
-  requestId?: string | null
-  inputTokens?: number | null
-  outputTokens?: number | null
-  reasoningTokens?: number | null
-  reportedCostUsd?: string | null
-}
-
-export interface ResearchTransport {
-  generate(request: ResearchTransportRequest): Promise<ResearchTransportResponse>
-}
-
-export type ResearchEvidencePreparation = {
-  manifest: ResearchEvidenceManifest
-  bars?: ResearchBar[]
-  sources?: z.infer<typeof researchSourceRecordSchema>[]
-  metrics?: Record<string, unknown>
-  candidates?: Record<string, unknown>
-  qa?: ResearchQaGate[]
-}
-
-export type ResearchEvidenceProvider = (input: {
-  method: ResearchMethodProfile
-  instrument: ResearchInstrumentProfile
-  asOf: Date
-  displayTimezone: string
-  synthetic: boolean
-}) => Promise<ResearchEvidencePreparation>
-
-export type ResearchLatestCompletedSession = (input: {
-  symbol: string
-  exchangeTimezone: 'America/New_York'
-  asOf: Date
-  referenceSession?: string | null
-}) => Promise<{ session: string; calendarVersion: string; verifiedSourceId: string } | null>
+import type {
+  ResearchEvidencePreparation,
+  ResearchEvidenceProvider,
+  ResearchLatestCompletedSession,
+  ResearchTransport,
+  ResearchTransportResponse,
+} from './types.js'
+export type {
+  ResearchEvidencePreparation,
+  ResearchEvidenceProvider,
+  ResearchLatestCompletedSession,
+  ResearchTransport,
+  ResearchTransportRequest,
+  ResearchTransportResponse,
+} from './types.js'
 
 export class ResearchServiceError extends Error {
   constructor(

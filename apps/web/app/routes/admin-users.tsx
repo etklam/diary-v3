@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   adminDiaryListResponseSchema,
@@ -182,6 +182,11 @@ export default function AdminUsers() {
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [failure, setFailure] = useState<Failure | null>(null)
+  // Copy is presentation-only: a locale change must not reload admin data.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
   // Deletion names its consequence in the project dialog; `window.confirm` is
   // not a confirmation this design system has.
 
@@ -197,14 +202,16 @@ export default function AdminUsers() {
         if (controller.signal.aborted) return
         const parsed = adminUserListResponseSchema.safeParse(result.data)
         if (!result.response.ok || !parsed.success) {
-          setFailure(apiFailure(result.error, result.response.status === 403 ? c.denied : c.failed))
+          setFailure(
+            apiFailure(result.error, result.response.status === 403 ? copyRef.current.denied : copyRef.current.failed),
+          )
           return
         }
         setRows(parsed.data)
         setRoleDrafts(current => Object.fromEntries(parsed.data.data.map(row => [row.id, current[row.id] ?? row.role])))
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure({ message: c.failed, fields: [] })
+        if (!controller.signal.aborted) setFailure({ message: copyRef.current.failed, fields: [] })
       })
     const loadStats = api
       .GET('/api/admin/stats', { signal: controller.signal })
@@ -212,10 +219,13 @@ export default function AdminUsers() {
         if (controller.signal.aborted) return
         const parsed = adminStatsResponseSchema.safeParse(result.data)
         if (result.response.ok && parsed.success) setStats(parsed.data.data)
-        else if (!failure) setFailure(apiFailure(result.error, result.response.status === 403 ? c.denied : c.failed))
+        else if (!failure)
+          setFailure(
+            apiFailure(result.error, result.response.status === 403 ? copyRef.current.denied : copyRef.current.failed),
+          )
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure({ message: c.failed, fields: [] })
+        if (!controller.signal.aborted) setFailure({ message: copyRef.current.failed, fields: [] })
       })
     const loadRecent = api
       .GET('/api/admin/diaries', { params: { query: { page: 1, limit: 5 } }, signal: controller.signal })
@@ -235,7 +245,7 @@ export default function AdminUsers() {
       .catch(() => undefined)
     void Promise.all([loadUsers, loadStats, loadRecent, loadCurrentUser])
     return () => controller.abort()
-  }, [attempt, page, submittedSearch, c.denied, c.failed])
+  }, [attempt, page, submittedSearch])
 
   async function updateRole(row: AdminUserListItem) {
     const role = roleDrafts[row.id] ?? row.role

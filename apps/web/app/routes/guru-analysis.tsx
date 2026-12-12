@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { guruAnalysisResponseSchema } from '@diary/contracts'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
@@ -79,6 +79,11 @@ export default function GuruAnalysisPage() {
   const [data, setData] = useState<AnalysisData | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the analysis.
+  const copyRef = useRef(copy)
+  useEffect(() => {
+    copyRef.current = copy
+  }, [copy])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -92,14 +97,14 @@ export default function GuruAnalysisPage() {
       .then(response => {
         if (controller.signal.aborted) return
         const parsed = guruAnalysisResponseSchema.safeParse(response.data)
-        if (!response.response.ok || !parsed.success) setFailure(apiFailure(response.error, copy.failed))
+        if (!response.response.ok || !parsed.success) setFailure(apiFailure(response.error, copyRef.current.failed))
         else setData(parsed.data.data)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, copy.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
     return () => controller.abort()
-  }, [slug, period, attempt, copy.failed])
+  }, [slug, period, attempt])
 
   if (failure)
     return (

@@ -1,4 +1,4 @@
-import type { YahooUpstream } from './index.js'
+import type { YahooUpstream } from './types.js'
 
 /** Deterministic provider used only by isolated deployment exercises. */
 export function createFixtureUpstream(): YahooUpstream {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { guruDirectoryResponseSchema, type GuruDirectoryItem, type GuruDirectoryQuery } from '@diary/contracts'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
@@ -37,6 +37,11 @@ export default function GurusDirectory() {
   const [failure, setFailure] = useState<Failure | null>(null)
   const [pending, setPending] = useState(true)
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the directory.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -61,17 +66,17 @@ export default function GurusDirectory() {
       .then(response => {
         if (controller.signal.aborted) return
         const parsed = guruDirectoryResponseSchema.safeParse(response.data)
-        if (!response.response.ok || !parsed.success) setFailure(apiFailure(response.error, c.failed))
+        if (!response.response.ok || !parsed.success) setFailure(apiFailure(response.error, copyRef.current.failed))
         else setResult(parsed.data)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, c.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
       .finally(() => {
         if (!controller.signal.aborted) setPending(false)
       })
     return () => controller.abort()
-  }, [filters, attempt, c.failed])
+  }, [filters, attempt])
 
   function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

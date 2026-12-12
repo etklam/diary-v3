@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { and, eq, isNotNull, lt, ne } from 'drizzle-orm'
 import {
   aiPromptVersions,
@@ -270,6 +271,11 @@ export async function runAiWorker(options: AiWorkerOptions & { intervalMs?: numb
       })
     }
     if (options.signal?.aborted) break
-    await new Promise<void>(resolve => setTimeout(resolve, intervalMs))
+    try {
+      // An abortable sleep lets SIGINT/SIGTERM exit without waiting intervalMs.
+      await delay(intervalMs, undefined, { signal: options.signal })
+    } catch {
+      break
+    }
   }
 }

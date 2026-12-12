@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, Link } from 'react-router'
 import { z } from 'zod'
 import {
@@ -50,6 +50,11 @@ export default function AdminResearchNew() {
   const activeMethods = methods?.filter(method => method.status !== 'RETIRED') ?? []
   const selectedMethod = activeMethods.find(method => method.id === methodProfileId) ?? null
   const selectedInstrument = instruments?.find(instrument => instrument.id === instrumentProfileId) ?? null
+  // Copy is presentation-only: a locale change must not reload profiles.
+  const copyRef = useRef({ c, configCopy })
+  useEffect(() => {
+    copyRef.current = { c, configCopy }
+  }, [c, configCopy])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -59,7 +64,7 @@ export default function AdminResearchNew() {
     void researchRequest(
       '/api/admin/research/methods',
       researchMethodProfileSchema.array(),
-      configCopy.profilesUnavailable,
+      copyRef.current.configCopy.profilesUnavailable,
       { signal: controller.signal },
     )
       .then(result => {
@@ -78,10 +83,10 @@ export default function AdminResearchNew() {
         )
       })
       .catch(() => {
-        if (!controller.signal.aborted) setProfileFailure({ message: c.connection, fields: [] })
+        if (!controller.signal.aborted) setProfileFailure({ message: copyRef.current.c.connection, fields: [] })
       })
     return () => controller.abort()
-  }, [configCopy.profilesUnavailable, c.connection, profileAttempt])
+  }, [profileAttempt])
 
   useEffect(() => {
     if (!methodProfileId) {
@@ -97,7 +102,7 @@ export default function AdminResearchNew() {
     void researchRequest(
       `/api/admin/research/instruments?${params}`,
       researchInstrumentProfileSchema.array(),
-      configCopy.profilesUnavailable,
+      copyRef.current.configCopy.profilesUnavailable,
       { signal: controller.signal },
     )
       .then(result => {
@@ -112,10 +117,10 @@ export default function AdminResearchNew() {
         )
       })
       .catch(() => {
-        if (!controller.signal.aborted) setProfileFailure({ message: c.connection, fields: [] })
+        if (!controller.signal.aborted) setProfileFailure({ message: copyRef.current.c.connection, fields: [] })
       })
     return () => controller.abort()
-  }, [methodProfileId, profileAttempt, configCopy.profilesUnavailable, c.connection])
+  }, [methodProfileId, profileAttempt])
 
   const input = useMemo(
     () =>

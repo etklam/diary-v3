@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   postAdminDetailSchema,
@@ -162,6 +162,11 @@ export default function AdminBlog() {
   // consequence in the project dialog; the row control had no confirmation at
   // all and the bulk one used window.confirm.
   const [publishFeedback, setPublishFeedback] = useState<PublishFeedback | null>(null)
+  // Copy is presentation-only: a locale change must not reload the article list.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
   useEffect(() => {
     let active = true
     const query = new URLSearchParams({ limit: '50' })
@@ -178,15 +183,16 @@ export default function AdminBlog() {
           setRows(parsed.data)
           setFailure(null)
           setSelected(current => new Set([...current].filter(id => parsed.data.data.some(row => row.id === id))))
-        } else setFailure(apiFailure(body, response.status === 403 ? c.forbidden : c.connection))
+        } else
+          setFailure(apiFailure(body, response.status === 403 ? copyRef.current.forbidden : copyRef.current.connection))
       })
       .catch(() => {
-        if (active) setFailure({ message: c.connection, fields: [] })
+        if (active) setFailure({ message: copyRef.current.connection, fields: [] })
       })
     return () => {
       active = false
     }
-  }, [submitted, search, status, c.connection, c.forbidden])
+  }, [submitted, search, status])
   const refresh = () => setSubmitted(value => value + 1)
   // Deleting one article and deleting a selection are different consequences,
   // so each names its own; the shared helper used to raise the bulk copy for

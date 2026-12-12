@@ -7,6 +7,7 @@
  */
 
 export * from './schema/account.js'
+export * from './schema/enums.js'
 export * from './schema/diary.js'
 export * from './schema/company.js'
 export * from './schema/portfolio.js'

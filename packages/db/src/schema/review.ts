@@ -23,8 +23,9 @@ import { sql } from 'drizzle-orm'
 import { users } from './account.js'
 import { stocks } from './company.js'
 import { diaries } from './diary.js'
+import { thesisReviewOutcome } from './enums.js'
 
-export const thesisReviewOutcome = pgEnum('thesis_review_outcome', ['INTACT', 'PARTIAL', 'INVALIDATED', 'UNCLEAR'])
+export { thesisReviewOutcome }
 export const investmentThesisStatus = pgEnum('investment_thesis_status', ['DRAFT', 'ACTIVE', 'ARCHIVED'])
 export const thesisPortfolioDecision = pgEnum('thesis_portfolio_decision', [
   'HOLD',

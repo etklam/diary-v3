@@ -177,6 +177,11 @@ function ExecutionComparison({
   locale: string
   t: Translate
 }) {
+  // Copy is presentation-only: a locale change must not abort execution reads.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
   const amount = (value: string | number | null | undefined) => formatAmount(locale, value)
   const quantity = (value: string | number | null | undefined) => formatQuantity(locale, value)
   // A baseline snapshot can predate a field, and "Unavailable" says something the
@@ -237,7 +242,7 @@ function ExecutionComparison({
         `/api/trade-plans/${encodeURIComponent(plan.id)}/execution`,
         tradePlanExecutionComparisonSchema,
         { signal },
-        c.executionLoadFailed,
+        copyRef.current.executionLoadFailed,
       )
       if (signal?.aborted) return
       if (result.data) {
@@ -261,7 +266,7 @@ function ExecutionComparison({
       } else if (result.failure) setError(result.failure)
       setLoading(false)
     },
-    [plan.id, plan.updatedAt, c.executionLoadFailed, acceptComparison],
+    [plan.id, plan.updatedAt, acceptComparison],
   )
 
   useEffect(() => {
@@ -280,7 +285,7 @@ function ExecutionComparison({
       `/api/trade-plans/${encodeURIComponent(plan.id)}/execution-baselines?page=${historyPage}&limit=20`,
       tradePlanExecutionBaselineHistoryResponseSchema,
       { signal: controller.signal },
-      c.executionLoadFailed,
+      copyRef.current.executionLoadFailed,
     ).then(result => {
       if (controller.signal.aborted) return
       if (result.data) {
@@ -290,7 +295,7 @@ function ExecutionComparison({
       if (!controller.signal.aborted) setHistoryLoading(false)
     })
     return () => controller.abort()
-  }, [historyOpen, historyPage, historyAttempt, plan.id, comparison?.baseline?.version, c.executionLoadFailed])
+  }, [historyOpen, historyPage, historyAttempt, plan.id, comparison?.baseline?.version])
 
   useEffect(() => {
     if (pickerOpen) {
@@ -300,7 +305,7 @@ function ExecutionComparison({
         `/api/trade-plans/${encodeURIComponent(plan.id)}/execution-candidates?page=${candidatePage}&limit=20`,
         tradePlanExecutionCandidatesResponseSchema,
         { signal: controller.signal },
-        c.executionLoadFailed,
+        copyRef.current.executionLoadFailed,
       ).then(result => {
         if (controller.signal.aborted) return
         if (result.data) {
@@ -312,7 +317,7 @@ function ExecutionComparison({
     }
     if (dialog.current?.open) dialog.current.close()
     trigger.current?.focus()
-  }, [pickerOpen, candidatePage, plan.id, c.executionLoadFailed])
+  }, [pickerOpen, candidatePage, plan.id])
 
   async function confirmBaseline() {
     setPending(true)

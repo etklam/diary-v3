@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   guruNotificationListResponseSchema,
@@ -60,6 +60,11 @@ export default function GuruNotificationsPage() {
   const [notice, setNotice] = useState('')
   const [pending, setPending] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the inbox.
+  const copyRef = useRef(copy)
+  useEffect(() => {
+    copyRef.current = copy
+  }, [copy])
 
   useEffect(() => {
     if (session.authenticated !== true) return
@@ -76,7 +81,7 @@ export default function GuruNotificationsPage() {
         const parsedPreferences = guruNotificationPreferencesResponseSchema.safeParse(preferences.data)
         const parsedInbox = guruNotificationListResponseSchema.safeParse(inbox.data)
         if (!preferences.response.ok || !parsedPreferences.success || !inbox.response.ok || !parsedInbox.success) {
-          setFailure(apiFailure(preferences.error ?? inbox.error, copy.failed))
+          setFailure(apiFailure(preferences.error ?? inbox.error, copyRef.current.failed))
           return
         }
         setData(parsedPreferences.data.data)
@@ -85,10 +90,10 @@ export default function GuruNotificationsPage() {
         setUnread(parsedInbox.data.unreadCount)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, copy.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
     return () => controller.abort()
-  }, [session.authenticated, session.revision, attempt, copy.failed])
+  }, [session.authenticated, session.revision, attempt])
 
   async function save() {
     if (!draft || pending) return

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { adminGuruResponseSchema, type AdminGuru } from '@diary/contracts/admin-gurus'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
@@ -37,11 +37,16 @@ export default function AdminGuruDetail() {
   const [pending, setPending] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [notice, setNotice] = useState('')
+  // Copy is presentation-only: a locale change must not reload the guru.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     if (!/^[1-9]\d*$/.test(id)) {
       setGuru(null)
-      setLoadFailure({ message: c.notFound, code: 'GURU_NOT_FOUND', fields: [] })
+      setLoadFailure({ message: copyRef.current.notFound, code: 'GURU_NOT_FOUND', fields: [] })
       return
     }
     const controller = new AbortController()
@@ -53,16 +58,16 @@ export default function AdminGuruDetail() {
         if (controller.signal.aborted) return
         const parsed = adminGuruResponseSchema.safeParse(result.data)
         if (!result.response.ok || !parsed.success) {
-          setLoadFailure(guruFailure(result.error, c.loadFailed))
+          setLoadFailure(guruFailure(result.error, copyRef.current.loadFailed))
           return
         }
         setGuru(parsed.data.data)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setLoadFailure({ message: c.loadFailed, fields: [] })
+        if (!controller.signal.aborted) setLoadFailure({ message: copyRef.current.loadFailed, fields: [] })
       })
     return () => controller.abort()
-  }, [attempt, c.loadFailed, c.notFound, id])
+  }, [attempt, id])
 
   async function saveGuru(value: { profile: AdminGuru['profile']; manager: { cik: string } }) {
     if (pending) return

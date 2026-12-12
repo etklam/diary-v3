@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { and, asc, eq, gt, isNull, lt } from 'drizzle-orm'
 import {
   aiProviderConfigVersions,
@@ -550,6 +551,11 @@ export async function runGuruAnalysisWorker(options: GuruAnalysisWorkerOptions &
       })
     }
     if (options.signal?.aborted) break
-    await new Promise<void>(resolve => setTimeout(resolve, intervalMs))
+    try {
+      // An abortable sleep lets SIGINT/SIGTERM exit without waiting intervalMs.
+      await delay(intervalMs, undefined, { signal: options.signal })
+    } catch {
+      break
+    }
   }
 }

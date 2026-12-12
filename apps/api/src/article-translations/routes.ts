@@ -44,7 +44,7 @@ import { enqueueArticleTranslationJob } from './store.js'
 import { currentPublishedTranslation } from './reader.js'
 import { assertMarkdownTranslationPreservesSource } from './markdown.js'
 import { TranslationProviderError } from './types.js'
-import type { AppEnv } from '../app.js'
+import type { AppEnv } from '../app-context.js'
 import { RATE_LIMIT_POLICIES } from '../rate-limit/policies.js'
 import type { RateLimitPolicy } from '../rate-limit/types.js'
 

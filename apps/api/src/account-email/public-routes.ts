@@ -10,7 +10,7 @@ import {
 import { mailSettings } from '@diary/db'
 import { eq } from 'drizzle-orm'
 import type { Database } from '@diary/db'
-import type { AppEnv } from '../app.js'
+import type { AppEnv } from '../app-context.js'
 import { createAccountEmailLifecycle, type EmailFail } from './lifecycle.js'
 import { environmentSmtpKeyring, type SmtpKeyring } from './secrets.js'
 

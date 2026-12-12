@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { z } from 'zod'
 import {
@@ -67,6 +67,11 @@ export default function AdminResearchDetail() {
   const { id } = useParams()
   const [attempt, setAttempt] = useState(0)
   const { run, failure: loadFailure, loading } = useResearchRun(id, attempt)
+  // Copy is presentation-only: a locale change must not reload the linked draft.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
   const [tab, setTab] = useState<Tab>('preview')
   const [actionPending, setActionPending] = useState<string | null>(null)
   const [failure, setFailure] = useState<Failure | null>(null)
@@ -131,7 +136,7 @@ export default function AdminResearchDetail() {
     void researchRequest(
       `/api/blog/admin/${encodeURIComponent(run.linkedPostId)}`,
       postAdminDetailSchema,
-      c.actionFailed,
+      copyRef.current.actionFailed,
       { signal: controller.signal },
     )
       .then(result => {
@@ -139,7 +144,7 @@ export default function AdminResearchDetail() {
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [run?.linkedPostId, attempt, c.actionFailed])
+  }, [run?.linkedPostId, attempt])
 
   async function importLinkedDraftForReview() {
     if (!run?.linkedPostId || !linkedDraftNeedsReview || actionPending) return

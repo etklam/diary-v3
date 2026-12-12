@@ -9904,7 +9904,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["RegisterRequest"];
             };
@@ -9994,7 +9994,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Request registration verification */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AccountEmailRequest"];
             };
@@ -10055,7 +10055,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Complete email-verified registration */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["RegistrationCompleteRequest"];
             };
@@ -10125,7 +10125,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Request password reset */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AccountEmailRequest"];
             };
@@ -10186,7 +10186,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Complete password reset */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["PasswordResetCompleteRequest"];
             };
@@ -10294,7 +10294,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Save SMTP settings using the expected revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminEmailSettingsUpdate"];
             };
@@ -10364,7 +10364,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Test the saved SMTP revision with a fixed message */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminEmailTestRequest"];
             };
@@ -10434,7 +10434,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Apply action at expected settings revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminEmailRevisionRequest"];
             };
@@ -10504,7 +10504,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Apply action at expected settings revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminEmailRevisionRequest"];
             };
@@ -10574,7 +10574,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Apply action at expected settings revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AdminEmailRevisionRequest"];
             };
@@ -10643,7 +10643,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["LoginRequest"];
             };
@@ -10835,7 +10835,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ChangePasswordRequest"];
             };
@@ -10960,7 +10960,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateUserSettings"];
             };
@@ -11067,7 +11067,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["NativeLoginRequest"];
             };
@@ -11127,7 +11127,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["NativeRefreshRequest"];
             };
@@ -11187,7 +11187,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["NativeRefreshRequest"];
             };
@@ -11286,7 +11286,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateDiaryRequest"];
             };
@@ -11464,7 +11464,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateDiaryRequest"];
             };
@@ -11611,7 +11611,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateDiaryV2Request"];
             };
@@ -11837,7 +11837,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Create a named diary view */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     name: string;
@@ -11971,7 +11971,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Rename or update a saved diary view */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     name?: string;
@@ -12668,7 +12668,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["StructuredReviewInput"];
             };
@@ -12886,7 +12886,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Batch of BUY/SELL ledger trades grouped by calendar date */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["TradeImportRequest"];
             };
@@ -12999,7 +12999,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["TradePlanInput"];
             };
@@ -13128,7 +13128,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["TradePlanUpdate"];
             };
@@ -13324,7 +13324,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     transactionIds: string[];
@@ -13410,7 +13410,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** Format: date-time */
@@ -13653,7 +13653,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     symbols: string[];
@@ -13777,7 +13777,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     symbol: string;
@@ -13915,7 +13915,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** @enum {string} */
@@ -13990,7 +13990,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Move one owner item within its pinned group */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     id: string;
@@ -14056,7 +14056,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     summary: string;
@@ -14372,7 +14372,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     title: string;
@@ -14440,7 +14440,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     title?: string;
@@ -14698,7 +14698,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     summary?: string | null;
@@ -14804,7 +14804,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** Format: date-time */
@@ -16181,7 +16181,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Reminder wire body; message plus diaryId or diary_id is required. For paired keys snake_case wins when non-nullish; null falls back to camelCase when supplied. Omit trigger keys to use the request clock. */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": ({
                     message: string;
@@ -16406,7 +16406,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description New UTC trigger timestamp */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** Format: date-time */
@@ -16551,7 +16551,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Price alert */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     symbol: string;
@@ -16638,7 +16638,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Price alert changes */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     threshold?: string | number;
@@ -16873,7 +16873,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Discipline input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     content: string;
@@ -17019,7 +17019,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Discipline input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     id: string;
@@ -17100,7 +17100,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Discipline input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     content: string;
@@ -17294,7 +17294,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Personal achievement input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     date: string;
@@ -17359,7 +17359,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Personal achievement input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     date: string;
@@ -17541,7 +17541,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Personal goal input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     content: string;
@@ -17611,7 +17611,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Personal goal input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     content: string;
@@ -17829,7 +17829,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Share JSON and import strategy */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     json: string;
@@ -18029,7 +18029,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Partner input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     partnerEmail: string;
@@ -18234,7 +18234,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Partner input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     shareDiaries?: boolean;
@@ -18599,7 +18599,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Key label and scope */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     label: string;
@@ -18761,7 +18761,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Diary creation; appendToToday must be false or omitted */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateDiaryRequest"];
             };
@@ -18880,7 +18880,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Agent research note */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     title: string;
@@ -18961,7 +18961,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Agent evidence batch */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     records: {
@@ -19150,7 +19150,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description ETF input */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     symbol: string;
@@ -19380,7 +19380,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Guru editorial profile and positive CIK */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     profile: {
@@ -19556,7 +19556,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Replacement profile and manager CIK */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     profile: {
@@ -20883,7 +20883,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Quarter and generation mode */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     periodEnd: string;
@@ -21042,7 +21042,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Versioned prompt template */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedRevision: number;
@@ -21118,7 +21118,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Prompt lifecycle action */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** @enum {string} */
@@ -21275,7 +21275,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Prompt preview or test */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     versionId?: string;
@@ -21539,7 +21539,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Notification settings */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     newFiling: boolean;
@@ -21653,7 +21653,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Notification identifiers, or an empty object for all */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     ids?: string[];
@@ -21941,7 +21941,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Stock symbol and optional reported quarter */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     symbol: string;
@@ -22354,7 +22354,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Reported quarter end */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     periodEnd: string;
@@ -22551,7 +22551,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Security master record and dated identifiers */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     issuer: string;
@@ -22788,7 +22788,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Security identity and manually verified source */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     securityId: string;
@@ -23013,7 +23013,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Corporate-action event with manually verified issuer or SEC source */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     effectiveOn: string;
@@ -23162,7 +23162,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description User role */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** @enum {string} */
@@ -23790,7 +23790,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Catalog symbol */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     symbol: string;
@@ -24331,7 +24331,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Rotation scope */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /**
@@ -25379,7 +25379,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Admin article */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["PostWriteRequest"];
             };
@@ -25675,7 +25675,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Admin article */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["PostWriteRequest"];
             };
@@ -25946,7 +25946,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Article IDs */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["PostBulkRequest"];
             };
@@ -26007,7 +26007,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Article IDs */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["PostBulkRequest"];
             };
@@ -26137,7 +26137,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Locales and explicit provider selection */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ArticleTranslationJobRequest"];
             };
@@ -26219,7 +26219,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Manually edited translation draft */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ArticleTranslationEditRequest"];
             };
@@ -26523,7 +26523,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Explicit provider selection */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** @enum {string} */
@@ -26663,7 +26663,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Queue translation for several articles */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ArticleTranslationBatchRequest"];
             };
@@ -26780,7 +26780,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description OpenAI-compatible Chat Completions provider profile */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ArticleTranslationAiProviderSave"];
             };
@@ -26852,7 +26852,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Update provider profile at the expected revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ArticleTranslationAiProviderUpdate"];
             };
@@ -26931,7 +26931,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Set or clear the default provider used by new translation jobs */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["ArticleTranslationAiDefaultUpdate"];
             };
@@ -27237,7 +27237,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Explicit current-recipient consent */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiConsentUpdate"];
             };
@@ -27469,7 +27469,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Local period preview */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiReportPreviewRequest"];
             };
@@ -27700,7 +27700,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Explicit generation request */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiReportGenerateRequest"];
             };
@@ -28055,7 +28055,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Explicit new revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiReportGenerateRequest"];
             };
@@ -28401,7 +28401,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Explicit generation switch */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiAdminRuntimeUpdate"];
             };
@@ -28516,7 +28516,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Provider draft and write-only key action */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiProviderDraft"];
             };
@@ -28631,7 +28631,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Publish tested revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiProviderPublish"];
             };
@@ -28746,7 +28746,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Explicit synthetic paid test */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiProviderTest"];
             };
@@ -29101,7 +29101,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Prompt revision action */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiPromptDraft"];
             };
@@ -29218,7 +29218,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Prompt revision action */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiProviderPublish"];
             };
@@ -29387,7 +29387,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Prompt revision action */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiProviderPublish"];
             };
@@ -29504,7 +29504,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Prompt revision action */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiProviderPublish"];
             };
@@ -29735,7 +29735,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Grant or revoke and quota */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": components["schemas"]["AiAccessUpdate"];
             };
@@ -30360,7 +30360,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Prepare a research run */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     instrumentProfileId?: string;
@@ -30562,7 +30562,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Explicit one-shot generation request */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedVersion: number;
@@ -30767,7 +30767,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Create a CAS-checked revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedVersion: number;
@@ -30886,7 +30886,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Import current linked article edits for exact-content review */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedVersion: number;
@@ -30987,7 +30987,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Approve an exact revision */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedVersion: number;
@@ -31090,7 +31090,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Create or return the linked article draft */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedVersion: number;
@@ -31292,7 +31292,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Research feature and generation switches */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedRevision: number;
@@ -31393,7 +31393,7 @@ export interface operations {
             cookie?: never;
         };
         /** @description Research writer configuration */
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     expectedRevision: number;
@@ -31601,7 +31601,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     review: {
@@ -31732,7 +31732,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** Format: date-time */
@@ -31858,7 +31858,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
                 "application/json": {
                     /** Format: date-time */

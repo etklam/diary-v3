@@ -553,6 +553,14 @@ const json = (schema: z.ZodType, description: string) => ({
   content: { 'application/json': { schema } },
 })
 
+// Request bodies are required unless a handler explicitly accepts no body;
+// omitting `required` makes every generated client body optional.
+const jsonBody = (schema: z.ZodType, description: string) => ({
+  required: true,
+  description,
+  content: { 'application/json': { schema } },
+})
+
 const errors = (statuses: number[]) =>
   Object.fromEntries(statuses.map(status => [status, json(ApiErrorResponse, `HTTP ${status} error`)]))
 
@@ -561,7 +569,7 @@ registry.registerPath({
   path: '/api/auth/register',
   tags: ['Auth'],
   operationId: 'authRegister',
-  request: { body: { content: { 'application/json': { schema: RegisterRequest } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: RegisterRequest } } } },
   responses: { 200: json(RegisterResponse, 'Account created'), ...errors([400, 409, 429, 500]) },
 })
 registry.registerPath({
@@ -579,7 +587,7 @@ registry.registerPath({
   path: '/api/auth/registration/request',
   tags: ['Auth'],
   operationId: 'authRegistrationRequest',
-  request: { body: json(AccountEmailRequest, 'Request registration verification') },
+  request: { body: jsonBody(AccountEmailRequest, 'Request registration verification') },
   responses: {
     200: json(AccountEmailMutationResponse, 'Generic registration email request accepted'),
     ...errors([400, 401, 429, 500]),
@@ -590,7 +598,7 @@ registry.registerPath({
   path: '/api/auth/registration/complete',
   tags: ['Auth'],
   operationId: 'authRegistrationComplete',
-  request: { body: json(RegistrationCompleteRequest, 'Complete email-verified registration') },
+  request: { body: jsonBody(RegistrationCompleteRequest, 'Complete email-verified registration') },
   responses: { 200: json(AccountEmailMutationResponse, 'Account created'), ...errors([400, 401, 409, 429, 500]) },
 })
 registry.registerPath({
@@ -598,7 +606,7 @@ registry.registerPath({
   path: '/api/auth/password-reset/request',
   tags: ['Auth'],
   operationId: 'authPasswordResetRequest',
-  request: { body: json(AccountEmailRequest, 'Request password reset') },
+  request: { body: jsonBody(AccountEmailRequest, 'Request password reset') },
   responses: {
     200: json(AccountEmailMutationResponse, 'Generic password reset email request accepted'),
     ...errors([400, 401, 429, 500]),
@@ -609,7 +617,7 @@ registry.registerPath({
   path: '/api/auth/password-reset/complete',
   tags: ['Auth'],
   operationId: 'authPasswordResetComplete',
-  request: { body: json(PasswordResetCompleteRequest, 'Complete password reset') },
+  request: { body: jsonBody(PasswordResetCompleteRequest, 'Complete password reset') },
   responses: {
     200: json(AccountEmailMutationResponse, 'Password changed and sessions ended'),
     ...errors([400, 401, 409, 500]),
@@ -632,7 +640,7 @@ registry.registerPath({
   tags: ['Admin mail'],
   operationId: 'adminEmailSettingsUpdate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(AdminEmailSettingsUpdate, 'Save SMTP settings using the expected revision') },
+  request: { body: jsonBody(AdminEmailSettingsUpdate, 'Save SMTP settings using the expected revision') },
   responses: { 200: json(AdminEmailSettingsResponse, 'Saved SMTP settings'), ...errors([400, 401, 403, 409, 500]) },
 })
 registry.registerPath({
@@ -641,7 +649,7 @@ registry.registerPath({
   tags: ['Admin mail'],
   operationId: 'adminEmailSettingsTest',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(AdminEmailTestRequest, 'Test the saved SMTP revision with a fixed message') },
+  request: { body: jsonBody(AdminEmailTestRequest, 'Test the saved SMTP revision with a fixed message') },
   responses: { 200: json(AdminEmailTestResponse, 'SMTP test outcome'), ...errors([400, 401, 403, 409, 500]) },
 })
 for (const action of ['enable', 'disable', 'clear'] as const)
@@ -651,7 +659,7 @@ for (const action of ['enable', 'disable', 'clear'] as const)
     tags: ['Admin mail'],
     operationId: `adminEmailSettings${action[0]!.toUpperCase()}${action.slice(1)}`,
     security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-    request: { body: json(AdminEmailRevisionRequest, 'Apply action at expected settings revision') },
+    request: { body: jsonBody(AdminEmailRevisionRequest, 'Apply action at expected settings revision') },
     responses: {
       200: json(AdminEmailSettingsResponse, `SMTP settings ${action}d`),
       ...errors([400, 401, 403, 409, 500]),
@@ -662,7 +670,7 @@ registry.registerPath({
   path: '/api/auth/login',
   tags: ['Auth'],
   operationId: 'authLogin',
-  request: { body: { content: { 'application/json': { schema: LoginRequest } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: LoginRequest } } } },
   responses: { 200: json(AuthUserResponse, 'Browser session created'), ...errors([400, 401, 429, 500]) },
 })
 registry.registerPath({
@@ -695,7 +703,7 @@ registry.registerPath({
   tags: ['Auth'],
   operationId: 'userChangePassword',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: { content: { 'application/json': { schema: ChangePasswordRequest } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: ChangePasswordRequest } } } },
   responses: {
     200: json(ChangePasswordResponse, 'Password changed and sessions ended'),
     ...errors([400, 401, 403, 404, 429, 500]),
@@ -715,7 +723,7 @@ registry.registerPath({
   tags: ['Users'],
   operationId: 'userSettingsUpdate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: { content: { 'application/json': { schema: UpdateUserSettings } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: UpdateUserSettings } } } },
   responses: { 200: json(UserSettingsResponse, 'User settings updated'), ...errors([400, 401, 403, 404, 500]) },
 })
 registry.registerPath({
@@ -731,7 +739,7 @@ registry.registerPath({
   path: '/api/auth/native/login',
   tags: ['Auth'],
   operationId: 'nativeLogin',
-  request: { body: { content: { 'application/json': { schema: NativeLoginRequest } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: NativeLoginRequest } } } },
   responses: { 200: json(NativeAuthResponse, 'Native session created'), ...errors([400, 401, 429, 500]) },
 })
 registry.registerPath({
@@ -739,7 +747,7 @@ registry.registerPath({
   path: '/api/auth/native/refresh',
   tags: ['Auth'],
   operationId: 'nativeRefresh',
-  request: { body: { content: { 'application/json': { schema: NativeRefreshRequest } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: NativeRefreshRequest } } } },
   responses: { 200: json(NativeAuthResponse, 'Native session refreshed'), ...errors([400, 401, 429, 500]) },
 })
 registry.registerPath({
@@ -747,7 +755,7 @@ registry.registerPath({
   path: '/api/auth/native/logout',
   tags: ['Auth'],
   operationId: 'nativeLogout',
-  request: { body: { content: { 'application/json': { schema: NativeRefreshRequest } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: NativeRefreshRequest } } } },
   responses: { 200: json(AuthMutationResponse, 'Native session revoked'), ...errors([400, 500]) },
 })
 registry.registerPath({
@@ -756,7 +764,7 @@ registry.registerPath({
   tags: ['Diaries'],
   operationId: 'diariesCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: { content: { 'application/json': { schema: CreateDiaryRequest } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: CreateDiaryRequest } } } },
   responses: { 201: json(DiaryResponse, 'Diary created or appended'), ...errors([400, 401, 403, 409, 500]) },
 })
 registry.registerPath({
@@ -787,7 +795,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: UpdateDiaryRequest } } },
+    body: { required: true, content: { 'application/json': { schema: UpdateDiaryRequest } } },
   },
   responses: {
     200: json(DiaryResponse, 'Diary updated. Revision is optional for compatibility; when present it is checked.'),
@@ -804,7 +812,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: UpdateDiaryV2Request } } },
+    body: { required: true, content: { 'application/json': { schema: UpdateDiaryV2Request } } },
   },
   responses: {
     200: json(DiaryResponse, 'Diary updated with optimistic concurrency'),
@@ -878,7 +886,7 @@ registry.registerPath({
   tags: ['Diaries'],
   operationId: 'diarySavedViewCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(diarySavedViewCreateRequestSchema.clone(), 'Create a named diary view') },
+  request: { body: jsonBody(diarySavedViewCreateRequestSchema.clone(), 'Create a named diary view') },
   responses: { 201: json(DiarySavedView, 'Created owner saved diary view'), ...errors([400, 401, 409, 500]) },
 })
 registry.registerPath({
@@ -889,7 +897,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: json(diarySavedViewUpdateRequestSchema.clone(), 'Rename or update a saved diary view'),
+    body: jsonBody(diarySavedViewUpdateRequestSchema.clone(), 'Rename or update a saved diary view'),
   },
   responses: { 200: json(DiarySavedView, 'Updated owner saved diary view'), ...errors([400, 401, 404, 409, 500]) },
 })
@@ -1104,7 +1112,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: StructuredReviewInput } } },
+    body: { required: true, content: { 'application/json': { schema: StructuredReviewInput } } },
   },
   responses: {
     200: json(DiaryReviewResponse, 'Structured review saved using server time'),
@@ -1163,7 +1171,7 @@ registry.registerPath({
   tags: ['Stocks'],
   operationId: 'importTradesPost',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(TradeImportRequest, 'Batch of BUY/SELL ledger trades grouped by calendar date') },
+  request: { body: jsonBody(TradeImportRequest, 'Batch of BUY/SELL ledger trades grouped by calendar date') },
   responses: {
     201: json(TradeImportResponse, 'Imported trade counts and affected diaries'),
     ...errors([400, 401, 403, 500]),
@@ -1202,7 +1210,7 @@ registry.registerPath({
   tags: ['Trade Plans'],
   operationId: 'tradePlanCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: { content: { 'application/json': { schema: TradePlanInput } } } },
+  request: { body: { required: true, content: { 'application/json': { schema: TradePlanInput } } } },
   responses: { 200: json(TradePlanResponse, 'Trade plan created'), ...errors([400, 401, 403, 404, 500]) },
 })
 registry.registerPath({
@@ -1222,7 +1230,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: TradePlanUpdate } } },
+    body: { required: true, content: { 'application/json': { schema: TradePlanUpdate } } },
   },
   responses: { 200: json(TradePlanResponse, 'Trade plan updated'), ...errors([400, 401, 403, 404, 500]) },
 })
@@ -1255,7 +1263,10 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: tradePlanExecutionBaselineCreateSchema.clone() } } },
+    body: {
+      required: true,
+      content: { 'application/json': { schema: tradePlanExecutionBaselineCreateSchema.clone() } },
+    },
   },
   responses: {
     200: json(TradePlanExecutionComparison, 'Confirmed owner plan execution baseline'),
@@ -1270,7 +1281,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: tradePlanExecutionUpdateSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: tradePlanExecutionUpdateSchema.clone() } } },
   },
   responses: {
     200: json(TradePlanExecutionComparison, 'Updated owner plan execution selection'),
@@ -1327,6 +1338,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     body: {
+      required: true,
       content: {
         'application/json': { schema: z.object({ symbols: z.array(z.string().max(32)).min(1).max(25) }).strict() },
       },
@@ -1364,7 +1376,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     headers: WatchlistManagementHeaders,
-    body: { content: { 'application/json': { schema: stockWatchlistCreateRequestSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: stockWatchlistCreateRequestSchema.clone() } } },
   },
   responses: { 200: json(WatchlistMutation, 'Created or restored owner item'), ...errors([400, 401, 403, 500]) },
 })
@@ -1377,7 +1389,7 @@ registry.registerPath({
   request: {
     headers: WatchlistManagementHeaders,
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: stockWatchlistUpdateRequestSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: stockWatchlistUpdateRequestSchema.clone() } } },
   },
   responses: { 200: json(WatchlistMutation, 'Updated owner item'), ...errors([400, 401, 403, 404, 500]) },
 })
@@ -1387,7 +1399,9 @@ registry.registerPath({
   tags: ['Stocks'],
   operationId: 'stockWatchlistReorder',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(stockWatchlistReorderRequestSchema.clone(), 'Move one owner item within its pinned group') },
+  request: {
+    body: jsonBody(stockWatchlistReorderRequestSchema.clone(), 'Move one owner item within its pinned group'),
+  },
   responses: { 200: json(WatchlistReorderResponse, 'Updated owner watchlist order'), ...errors([400, 401, 404, 500]) },
 })
 registry.registerPath({
@@ -1411,7 +1425,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ symbol: stockSymbolSchema }),
-    body: { content: { 'application/json': { schema: webEvidenceRequestSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: webEvidenceRequestSchema.clone() } } },
   },
   responses: { 200: json(EvidenceRecord, 'Created or existing immutable evidence'), ...errors([400, 401, 403, 500]) },
 })
@@ -1460,7 +1474,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ symbol: stockSymbolSchema }),
-    body: { content: { 'application/json': { schema: stockNoteCreateRequestSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: stockNoteCreateRequestSchema.clone() } } },
   },
   responses: { 200: json(StockNoteResponse, 'Created owner note'), ...errors([400, 401, 403, 500]) },
 })
@@ -1472,7 +1486,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ symbol: stockSymbolSchema, id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: stockNoteUpdateRequestSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: stockNoteUpdateRequestSchema.clone() } } },
   },
   responses: { 200: json(StockNoteResponse, 'Updated user-created note'), ...errors([400, 401, 403, 404, 500]) },
 })
@@ -1508,7 +1522,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ symbol: stockSymbolSchema }),
-    body: { content: { 'application/json': { schema: saveInvestmentThesisRequestSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: saveInvestmentThesisRequestSchema.clone() } } },
   },
   responses: {
     200: json(investmentThesisMutationResponseSchema.clone(), 'Full replacement of current owner thesis'),
@@ -1523,7 +1537,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ symbol: stockSymbolSchema }),
-    body: { content: { 'application/json': { schema: completeThesisReviewRequestSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: completeThesisReviewRequestSchema.clone() } } },
   },
   responses: {
     200: json(thesisReviewResponseSchema.clone(), 'Review with atomically captured thesis snapshot'),
@@ -1658,7 +1672,7 @@ registry.registerPath({
   operationId: 'alertsCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
-    body: json(
+    body: jsonBody(
       alertCreateRequestWireOpenApiSchema,
       'Reminder wire body; message plus diaryId or diary_id is required. For paired keys snake_case wins when non-nullish; null falls back to camelCase when supplied. Omit trigger keys to use the request clock.',
     ),
@@ -1685,7 +1699,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(alertSnoozeRequestSchema.clone(), 'New UTC trigger timestamp'),
+    body: jsonBody(alertSnoozeRequestSchema.clone(), 'New UTC trigger timestamp'),
   },
   responses: { 200: json(alertResponseSchema.clone(), 'Snoozed reminder'), ...errors([400, 401, 403, 404, 500]) },
 })
@@ -1704,7 +1718,7 @@ registry.registerPath({
   tags: ['PriceAlerts'],
   operationId: 'priceAlertsCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(createPriceAlertRequestSchema.clone(), 'Price alert') },
+  request: { body: jsonBody(createPriceAlertRequestSchema.clone(), 'Price alert') },
   responses: { 200: json(priceAlertResponseSchema.clone(), 'Created price alert'), ...errors([400, 401, 403, 500]) },
 })
 registry.registerPath({
@@ -1715,7 +1729,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(updatePriceAlertRequestSchema.clone(), 'Price alert changes'),
+    body: jsonBody(updatePriceAlertRequestSchema.clone(), 'Price alert changes'),
   },
   responses: {
     200: json(priceAlertResponseSchema.clone(), 'Updated price alert'),
@@ -1759,7 +1773,7 @@ registry.registerPath({
   tags: ['Discipline'],
   operationId: 'disciplineCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(writeDisciplineSchema.clone(), 'Discipline input') },
+  request: { body: jsonBody(writeDisciplineSchema.clone(), 'Discipline input') },
   responses: { 200: json(disciplineResponseSchema.clone(), 'Discipline result'), ...errors([400, 401, 403, 404, 500]) },
 })
 
@@ -1769,7 +1783,7 @@ registry.registerPath({
   tags: ['Discipline'],
   operationId: 'disciplineReorder',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(reorderDisciplinesSchema.clone(), 'Discipline input') },
+  request: { body: jsonBody(reorderDisciplinesSchema.clone(), 'Discipline input') },
   responses: { 200: json(disciplineListSchema.clone(), 'Discipline result'), ...errors([400, 401, 403, 404, 500]) },
 })
 
@@ -1781,7 +1795,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(writeDisciplineSchema.clone(), 'Discipline input'),
+    body: jsonBody(writeDisciplineSchema.clone(), 'Discipline input'),
   },
   responses: { 200: json(disciplineResponseSchema.clone(), 'Discipline result'), ...errors([400, 401, 403, 404, 500]) },
 })
@@ -1816,7 +1830,7 @@ registry.registerPath({
   tags: ['Achievements'],
   operationId: 'achievementsCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(writeAchievementSchema.clone(), 'Personal achievement input') },
+  request: { body: jsonBody(writeAchievementSchema.clone(), 'Personal achievement input') },
   responses: {
     200: json(achievementResponseSchema.clone(), 'Personal achievement created'),
     ...errors([400, 401, 500]),
@@ -1830,7 +1844,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(writeAchievementSchema.clone(), 'Personal achievement input'),
+    body: jsonBody(writeAchievementSchema.clone(), 'Personal achievement input'),
   },
   responses: {
     200: json(achievementResponseSchema.clone(), 'Personal achievement updated'),
@@ -1867,7 +1881,7 @@ registry.registerPath({
   tags: ['Achievements'],
   operationId: 'goalsCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(writeGoalSchema.clone(), 'Personal goal input') },
+  request: { body: jsonBody(writeGoalSchema.clone(), 'Personal goal input') },
   responses: { 200: json(goalResponseSchema.clone(), 'Personal goal created'), ...errors([400, 401, 500]) },
 })
 registry.registerPath({
@@ -1878,7 +1892,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(writeGoalSchema.clone(), 'Personal goal input'),
+    body: jsonBody(writeGoalSchema.clone(), 'Personal goal input'),
   },
   responses: { 200: json(goalResponseSchema.clone(), 'Personal goal updated'), ...errors([400, 401, 404, 500]) },
 })
@@ -1910,7 +1924,7 @@ registry.registerPath({
   tags: ['Discipline'],
   operationId: 'disciplineImport',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(importDisciplineRequestSchema.clone(), 'Share JSON and import strategy') },
+  request: { body: jsonBody(importDisciplineRequestSchema.clone(), 'Share JSON and import strategy') },
   responses: {
     200: json(importDisciplineResponseSchema.clone(), 'Imported disciplines'),
     ...errors([400, 401, 403, 500]),
@@ -1952,7 +1966,7 @@ registry.registerPath({
   tags: ['Partners'],
   operationId: 'partnerInvite',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(invitePartnerSchema.clone(), 'Partner input') },
+  request: { body: jsonBody(invitePartnerSchema.clone(), 'Partner input') },
   responses: {
     200: json(partnerMutationResponseSchema.clone(), 'Partner result'),
     ...errors([400, 401, 403, 404, 409, 500]),
@@ -1980,7 +1994,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(updatePartnerSharingSchema.clone(), 'Partner input'),
+    body: jsonBody(updatePartnerSharingSchema.clone(), 'Partner input'),
   },
   responses: {
     200: json(partnerMutationResponseSchema.clone(), 'Partner result'),
@@ -2028,7 +2042,7 @@ registry.registerPath({
   tags: ['API Keys'],
   operationId: 'apiKeyCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(createApiKeySchema, 'Key label and scope') },
+  request: { body: jsonBody(createApiKeySchema, 'Key label and scope') },
   responses: { 200: json(apiKeyCreateResponseSchema, 'Secret returned once'), ...errors([400, 401, 403, 429, 500]) },
 })
 registry.registerPath({
@@ -2059,7 +2073,7 @@ registry.registerPath({
   description:
     'Requires DIARY_CREATE or AGENT_WRITE. Creates for the key owner, labels the source, and rejects appendToToday=true.',
   security: [{ apiKeyHeader: [] }, { apiKeyBearer: [] }],
-  request: { body: json(CreateDiaryRequest, 'Diary creation; appendToToday must be false or omitted') },
+  request: { body: jsonBody(CreateDiaryRequest, 'Diary creation; appendToToday must be false or omitted') },
   responses: { 201: json(DiaryResponse, 'Diary created by key owner'), ...errors([400, 401, 409, 500]) },
 })
 
@@ -2079,7 +2093,7 @@ registry.registerPath({
   security: [{ apiKeyHeader: [] }, { apiKeyBearer: [] }],
   request: {
     params: z.object({ symbol: stockSymbolSchema }),
-    body: json(stockNoteCreateRequestSchema, 'Agent research note'),
+    body: jsonBody(stockNoteCreateRequestSchema, 'Agent research note'),
   },
   responses: { 200: json(stockNoteResponseSchema, 'Agent note created'), ...errors([400, 401, 403, 500]) },
 })
@@ -2092,7 +2106,7 @@ registry.registerPath({
   description:
     'AGENT_WRITE only. Validates up to 100 records before writing. Existing owner/stock/idempotency keys are skipped without modifying immutable evidence.',
   security: [{ apiKeyHeader: [] }, { apiKeyBearer: [] }],
-  request: { body: json(agentTimelineBatchRequestSchema, 'Agent evidence batch') },
+  request: { body: jsonBody(agentTimelineBatchRequestSchema, 'Agent evidence batch') },
   responses: {
     200: json(agentTimelineBatchResponseSchema, 'Created IDs and skipped records'),
     ...errors([400, 401, 403, 500]),
@@ -2150,7 +2164,7 @@ registry.registerPath({
   description:
     'Admin session required. Creates an editorial profile and a unique SEC manager identity atomically; CIK is stored as ten digits.',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(adminGuruCreateRequestSchema.clone(), 'Guru editorial profile and positive CIK') },
+  request: { body: jsonBody(adminGuruCreateRequestSchema.clone(), 'Guru editorial profile and positive CIK') },
   responses: { 201: json(AdminGuruResponse, 'Created Guru profile'), ...errors([400, 401, 403, 409, 500]) },
 })
 registry.registerPath({
@@ -2162,7 +2176,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(adminGuruUpdateRequestSchema.clone(), 'Replacement profile and manager CIK'),
+    body: jsonBody(adminGuruUpdateRequestSchema.clone(), 'Replacement profile and manager CIK'),
   },
   responses: { 200: json(AdminGuruResponse, 'Updated Guru profile'), ...errors([400, 401, 403, 404, 409, 500]) },
 })
@@ -2386,7 +2400,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(adminGuruAnalysisRequestSchema.clone(), 'Quarter and generation mode'),
+    body: jsonBody(adminGuruAnalysisRequestSchema.clone(), 'Quarter and generation mode'),
   },
   responses: {
     200: json(AdminGuruAnalysisResponse, 'Reused existing analysis'),
@@ -2416,7 +2430,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ key: sharedPromptKeySchema.clone() }),
-    body: json(sharedPromptSaveSchema.clone(), 'Versioned prompt template'),
+    body: jsonBody(sharedPromptSaveSchema.clone(), 'Versioned prompt template'),
   },
   responses: { 200: json(SharedPromptVersionResponse, 'Saved prompt version'), ...errors([400, 401, 403, 409, 500]) },
 })
@@ -2430,7 +2444,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ key: sharedPromptKeySchema.clone() }),
-    body: json(sharedPromptActionSchema.clone(), 'Prompt lifecycle action'),
+    body: jsonBody(sharedPromptActionSchema.clone(), 'Prompt lifecycle action'),
   },
   responses: {
     200: json(sharedPromptVersionSchema.nullable(), 'Updated active version or empty override state'),
@@ -2460,7 +2474,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ key: sharedPromptKeySchema.clone() }),
-    body: json(sharedPromptPlaygroundSchema.clone(), 'Prompt preview or test'),
+    body: jsonBody(sharedPromptPlaygroundSchema.clone(), 'Prompt preview or test'),
   },
   responses: {
     200: json(SharedPromptPlaygroundResponse, 'Rendered prompts and validation/test output'),
@@ -2516,7 +2530,7 @@ registry.registerPath({
   description:
     'Signed-in member. Each event type can be enabled or disabled, and meaningful-change thresholds accept a portfolio weight and/or a reported quantity-change percentage.',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(guruNotificationPreferencesUpdateSchema.clone(), 'Notification settings') },
+  request: { body: jsonBody(guruNotificationPreferencesUpdateSchema.clone(), 'Notification settings') },
   responses: {
     200: json(GuruNotificationPreferencesResponse, 'Updated notification settings'),
     ...errors([400, 401, 500]),
@@ -2544,7 +2558,7 @@ registry.registerPath({
   description: 'Signed-in member. Marks the listed notifications, or every unread notification, as read.',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
-    body: json(guruNotificationReadRequestSchema.clone(), 'Notification identifiers, or an empty object for all'),
+    body: jsonBody(guruNotificationReadRequestSchema.clone(), 'Notification identifiers, or an empty object for all'),
   },
   responses: {
     200: json(GuruNotificationReadResponse, 'Updated and remaining unread counts'),
@@ -2605,7 +2619,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(diaryGuruSnapshotCreateRequestSchema.clone(), 'Stock symbol and optional reported quarter'),
+    body: jsonBody(diaryGuruSnapshotCreateRequestSchema.clone(), 'Stock symbol and optional reported quarter'),
   },
   responses: {
     200: json(DiaryGuruSnapshotResponse, 'Existing snapshot for this stock and quarter'),
@@ -2694,7 +2708,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(adminInstitutionalRebuildRequestSchema.clone(), 'Reported quarter end'),
+    body: jsonBody(adminInstitutionalRebuildRequestSchema.clone(), 'Reported quarter end'),
   },
   responses: {
     200: json(AdminInstitutionalJobResponse, 'Rebuild already pending'),
@@ -2747,7 +2761,10 @@ registry.registerPath({
     'Admin-only. Creates an independent security identity with a manually verified primary-source URL and exact dated CUSIP/FIGI/ticker identifiers, then starts a resumable mapping refresh job for matching historical filings.',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
-    body: json(adminInstitutionalSecurityCreateRequestSchema.clone(), 'Security master record and dated identifiers'),
+    body: jsonBody(
+      adminInstitutionalSecurityCreateRequestSchema.clone(),
+      'Security master record and dated identifiers',
+    ),
   },
   responses: {
     201: json(AdminInstitutionalSecurityCreateResponse, 'Created security and mapping refresh job state'),
@@ -2781,7 +2798,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ holdingId: serializedIdSchema.clone() }),
-    body: json(
+    body: jsonBody(
       adminInstitutionalMappingOverrideRequestSchema.clone(),
       'Security identity and manually verified source',
     ),
@@ -2832,7 +2849,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(
+    body: jsonBody(
       adminInstitutionalIdentityEventCreateRequestSchema.clone(),
       'Corporate-action event with manually verified issuer or SEC source',
     ),
@@ -2851,7 +2868,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema.clone() }),
-    body: json(adminUserRoleUpdateRequestSchema.clone(), 'User role'),
+    body: jsonBody(adminUserRoleUpdateRequestSchema.clone(), 'User role'),
   },
   responses: { 200: json(AdminUserRoleResponse, 'Updated user role'), ...errors([400, 401, 403, 404, 500]) },
 })
@@ -2893,7 +2910,7 @@ registry.registerPath({
   operationId: 'adminEtfCreate',
   description: 'Admin session required.',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(adminEtfCreateSchema, 'ETF input') },
+  request: { body: jsonBody(adminEtfCreateSchema, 'ETF input') },
   responses: { 200: json(adminEtfCreatedSchema, 'ETF result'), ...errors([400, 401, 403, 404, 409, 429, 500, 502]) },
 })
 
@@ -2944,7 +2961,7 @@ registry.registerPath({
   tags: ['ETF'],
   operationId: 'etfWatchlistAdd',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(etfWatchlistCreateSchema, 'Catalog symbol') },
+  request: { body: jsonBody(etfWatchlistCreateSchema, 'Catalog symbol') },
   responses: { 200: json(etfWatchlistItemSchema, 'ETF watchlist result'), ...errors([400, 401, 403, 404, 409, 500]) },
 })
 
@@ -3004,7 +3021,7 @@ registry.registerPath({
   tags: ['Admin'],
   operationId: 'rotationBatch',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(rotationBatchRequestSchema, 'Rotation scope') },
+  request: { body: jsonBody(rotationBatchRequestSchema, 'Rotation scope') },
   responses: {
     200: json(rotationBatchResponseSchema, 'Completed rotation scope results'),
     ...errors([400, 401, 403, 409, 500, 503]),
@@ -3263,7 +3280,7 @@ registry.registerPath({
   tags: ['Blog'],
   operationId: 'blogCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(PostWriteRequest, 'Admin article') },
+  request: { body: jsonBody(PostWriteRequest, 'Admin article') },
   responses: { 200: json(PostAdminDetail, 'Created article'), ...errors([400, 401, 403, 500]) },
 })
 registry.registerPath({
@@ -3272,7 +3289,7 @@ registry.registerPath({
   tags: ['Blog'],
   operationId: 'blogUpdate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { params: z.object({ id: serializedIdSchema }), body: json(PostWriteRequest, 'Admin article') },
+  request: { params: z.object({ id: serializedIdSchema }), body: jsonBody(PostWriteRequest, 'Admin article') },
   responses: { 200: json(PostAdminDetail, 'Updated article'), ...errors([400, 401, 403, 404, 500]) },
 })
 registry.registerPath({
@@ -3308,7 +3325,7 @@ registry.registerPath({
   tags: ['Blog'],
   operationId: 'blogBulkPublish',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(PostBulkRequest, 'Article IDs') },
+  request: { body: jsonBody(PostBulkRequest, 'Article IDs') },
   responses: { 200: json(PostBulkResponse, 'Published article count'), ...errors([400, 401, 403, 500]) },
 })
 registry.registerPath({
@@ -3317,7 +3334,7 @@ registry.registerPath({
   tags: ['Blog'],
   operationId: 'blogBulkDelete',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(PostBulkRequest, 'Article IDs') },
+  request: { body: jsonBody(PostBulkRequest, 'Article IDs') },
   responses: { 200: json(PostBulkResponse, 'Deleted article count'), ...errors([400, 401, 403, 500]) },
 })
 registry.registerPath({
@@ -3340,7 +3357,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: json(ArticleTranslationJobRequest, 'Locales and explicit provider selection'),
+    body: jsonBody(ArticleTranslationJobRequest, 'Locales and explicit provider selection'),
   },
   responses: {
     200: json(ArticleTranslationJobResponse, 'Persistent translation job IDs'),
@@ -3355,7 +3372,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema, locale: z.enum(['zh-TW', 'zh-CN', 'en']) }),
-    body: json(ArticleTranslationEditRequest, 'Manually edited translation draft'),
+    body: jsonBody(ArticleTranslationEditRequest, 'Manually edited translation draft'),
   },
   responses: {
     200: json(ArticleTranslationActionResponse, 'Saved translation draft'),
@@ -3384,7 +3401,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema, locale: z.enum(['zh-TW', 'zh-CN', 'en']) }),
-    body: json(articleTranslationJobRequestSchema.pick({ provider: true }).clone(), 'Explicit provider selection'),
+    body: jsonBody(articleTranslationJobRequestSchema.pick({ provider: true }).clone(), 'Explicit provider selection'),
   },
   responses: {
     200: json(ArticleTranslationJobResponse, 'Persistent translation job ID'),
@@ -3421,7 +3438,7 @@ registry.registerPath({
   tags: ['Articles'],
   operationId: 'articleTranslationBatchJobsPost',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(ArticleTranslationBatchRequest, 'Queue translation for several articles') },
+  request: { body: jsonBody(ArticleTranslationBatchRequest, 'Queue translation for several articles') },
   responses: {
     200: json(ArticleTranslationBatchResponse, 'Per article and locale outcome'),
     ...errors([400, 401, 403, 429, 500]),
@@ -3447,7 +3464,7 @@ registry.registerPath({
   tags: ['Blog translations'],
   operationId: 'articleTranslationAiProviderCreate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
-  request: { body: json(ArticleTranslationAiProviderSave, 'OpenAI-compatible Chat Completions provider profile') },
+  request: { body: jsonBody(ArticleTranslationAiProviderSave, 'OpenAI-compatible Chat Completions provider profile') },
   responses: {
     200: json(ArticleTranslationAiProvider, 'Created provider profile without API key'),
     ...errors([400, 401, 403, 409, 500]),
@@ -3461,7 +3478,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: json(ArticleTranslationAiProviderUpdate, 'Update provider profile at the expected revision'),
+    body: jsonBody(ArticleTranslationAiProviderUpdate, 'Update provider profile at the expected revision'),
   },
   responses: {
     200: json(ArticleTranslationAiProvider, 'Updated provider profile without API key'),
@@ -3475,7 +3492,7 @@ registry.registerPath({
   operationId: 'articleTranslationAiProviderDefaultUpdate',
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
-    body: json(ArticleTranslationAiDefaultUpdate, 'Set or clear the default provider used by new translation jobs'),
+    body: jsonBody(ArticleTranslationAiDefaultUpdate, 'Set or clear the default provider used by new translation jobs'),
   },
   responses: {
     200: json(ArticleTranslationAiProvidersResponse, 'Selected default provider'),
@@ -3506,7 +3523,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: diaryReviewWorkflowInputSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: diaryReviewWorkflowInputSchema.clone() } } },
   },
   responses: {
     200: json(diaryReviewWorkflowResponseSchema.clone(), 'Confirmed review and new revision'),
@@ -3521,7 +3538,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ id: serializedIdSchema }),
-    body: { content: { 'application/json': { schema: diaryReviewScheduleInputSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: diaryReviewScheduleInputSchema.clone() } } },
   },
   responses: {
     200: json(diaryReviewWorkflowResponseSchema.clone(), 'Schedule-only update'),
@@ -3536,7 +3553,7 @@ registry.registerPath({
   security: [{ accessTokenCookie: [] }, { bearerAuth: [] }],
   request: {
     params: z.object({ symbol: stockSymbolSchema }),
-    body: { content: { 'application/json': { schema: thesisScheduleInputSchema.clone() } } },
+    body: { required: true, content: { 'application/json': { schema: thesisScheduleInputSchema.clone() } } },
   },
   responses: {
     200: json(investmentThesisMutationResponseSchema.clone(), 'Schedule-only update'),

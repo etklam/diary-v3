@@ -13,28 +13,15 @@ import {
   type MarketOhlcv,
   type MarketOhlcvBar,
   type MarketRange,
-} from '../../../../packages/contracts/src/market'
-import { createYahooQueue, MarketDataError } from './queue'
-import { getMarketDataCacheTtlSeconds } from './ttl'
+} from '../../../../packages/contracts/src/market.js'
+import { createYahooQueue, MarketDataError } from './queue.js'
+import { getMarketDataCacheTtlSeconds } from './ttl.js'
+import type { YahooUpstream } from './types.js'
 import { calendarDateInTimezone } from '@diary/domain'
-export { MarketDataError } from './queue'
-export { getMarketDataCacheTtlSeconds } from './ttl'
+export { MarketDataError } from './queue.js'
+export { getMarketDataCacheTtlSeconds } from './ttl.js'
+export type { YahooUpstream } from './types.js'
 
-export type YahooUpstream = {
-  summary?(symbol: string, signal: AbortSignal): Promise<unknown>
-  quote(symbol: string, signal: AbortSignal): Promise<unknown>
-  chart(
-    symbol: string,
-    options: {
-      period1: Date
-      period2: Date
-      interval: '1d' | '1wk' | '5m' | '1mo'
-      return: 'array'
-      includePrePost?: boolean
-    },
-    signal: AbortSignal,
-  ): Promise<unknown>
-}
 export type MonthlyQuote = {
   timestamp: number
   open: number
@@ -593,5 +580,5 @@ export function createMarketData(options: {
   }
 }
 
-export { createYahooUpstream } from './yahoo'
+export { createYahooUpstream } from './yahoo.js'
 export { createFixtureUpstream } from './fixture.js'

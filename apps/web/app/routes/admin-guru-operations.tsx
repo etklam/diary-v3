@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   adminInstitutionalFilingListResponseSchema,
@@ -30,6 +30,11 @@ export function AdminGuruOperations({ id }: { id: string }) {
   const [notice, setNotice] = useState('')
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload filings.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -47,17 +52,17 @@ export function AdminGuruOperations({ id }: { id: string }) {
         const parsedOverview = adminInstitutionalOverviewResponseSchema.safeParse(overview.data)
         const parsedList = adminInstitutionalFilingListResponseSchema.safeParse(list.data)
         if (!overview.response.ok || !parsedOverview.success || !list.response.ok || !parsedList.success) {
-          setFailure(c.failed)
+          setFailure(copyRef.current.failed)
           return
         }
         setManager(parsedOverview.data.data.managers.find(row => row.guruId === id) ?? null)
         setFilings(parsedList.data.data)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure(c.failed)
+        if (!controller.signal.aborted) setFailure(copyRef.current.failed)
       })
     return () => controller.abort()
-  }, [id, attempt, c.failed])
+  }, [id, attempt])
 
   async function run(operation: 'sync' | 'rebuild', periodEnd?: string) {
     if (pending) return

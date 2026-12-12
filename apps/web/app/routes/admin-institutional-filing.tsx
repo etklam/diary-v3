@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { adminInstitutionalFilingDetailResponseSchema, adminInstitutionalJobResponseSchema } from '@diary/contracts'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
@@ -32,10 +32,15 @@ export default function AdminInstitutionalFiling() {
   const [notice, setNotice] = useState('')
   const [actionFailure, setActionFailure] = useState('')
   const pending = pendingOperation !== null
+  // Copy is presentation-only: a locale change must not reload the filing.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     if (!/^[1-9]\d*$/.test(id)) {
-      setFailure({ message: c.notFound, code: 'SEC_FILING_NOT_FOUND', fields: [] })
+      setFailure({ message: copyRef.current.notFound, code: 'SEC_FILING_NOT_FOUND', fields: [] })
       return
     }
     const controller = new AbortController()
@@ -46,14 +51,14 @@ export default function AdminInstitutionalFiling() {
       .then(result => {
         if (controller.signal.aborted) return
         const parsed = adminInstitutionalFilingDetailResponseSchema.safeParse(result.data)
-        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, c.failed))
+        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, copyRef.current.failed))
         else setDetail(parsed.data.data)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, c.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
     return () => controller.abort()
-  }, [id, attempt, c.failed, c.notFound])
+  }, [id, attempt])
 
   async function requestOperation(operation: Operation) {
     if (pendingOperation || !detail) return

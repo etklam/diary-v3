@@ -50,6 +50,11 @@ export default function AdminGurus() {
   const [createFailure, setCreateFailure] = useState<Failure | null>(null)
   const [creating, setCreating] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Copy is presentation-only: a locale change must not reload the guru list.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -79,16 +84,16 @@ export default function AdminGurus() {
         if (controller.signal.aborted) return
         const parsed = adminGuruListResponseSchema.safeParse(result.data)
         if (!result.response.ok || !parsed.success) {
-          setLoadFailure(guruFailure(result.error, c.failed))
+          setLoadFailure(guruFailure(result.error, copyRef.current.failed))
           return
         }
         setRows(parsed.data)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setLoadFailure({ message: c.failed, fields: [] })
+        if (!controller.signal.aborted) setLoadFailure({ message: copyRef.current.failed, fields: [] })
       })
     return () => controller.abort()
-  }, [active, attempt, c.failed, featured, page, submittedSearch])
+  }, [active, attempt, featured, page, submittedSearch])
 
   async function createGuru(value: { profile: AdminGuru['profile']; manager: { cik: string } }) {
     if (saving) return

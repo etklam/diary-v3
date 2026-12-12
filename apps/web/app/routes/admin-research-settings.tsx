@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import {
   researchProviderSettingsSchema,
@@ -49,6 +49,11 @@ export default function AdminResearchSettings() {
   const [pending, setPending] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload settings.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   function sourceStatusLabel(value: string) {
     if (value === 'READY') return sourceCopy.sourceReadyLabel
@@ -84,9 +89,14 @@ export default function AdminResearchSettings() {
     const controller = new AbortController()
     setSettings(null)
     setFailure(null)
-    void researchRequest('/api/admin/research/settings', researchSettingsResponseSchema, c.settingsUnavailable, {
-      signal: controller.signal,
-    })
+    void researchRequest(
+      '/api/admin/research/settings',
+      researchSettingsResponseSchema,
+      copyRef.current.settingsUnavailable,
+      {
+        signal: controller.signal,
+      },
+    )
       .then(result => {
         if (!controller.signal.aborted) {
           setSettings(result.data)
@@ -95,10 +105,10 @@ export default function AdminResearchSettings() {
         }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure({ message: c.connection, fields: [] })
+        if (!controller.signal.aborted) setFailure({ message: copyRef.current.connection, fields: [] })
       })
     return () => controller.abort()
-  }, [attempt, c.connection, c.settingsUnavailable])
+  }, [attempt])
 
   async function saveRuntime(patch: { featureEnabled?: boolean; generationEnabled?: boolean }) {
     if (!settings || pending) return

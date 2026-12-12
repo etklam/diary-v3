@@ -1,5 +1,5 @@
 import YahooFinance from 'yahoo-finance2'
-import type { YahooUpstream } from './index'
+import type { YahooUpstream } from './types.js'
 
 /** SDK owns Yahoo's cookie/crumb protocol; our provider owns queue, cache and retries. */
 export function createYahooUpstream(fetch?: typeof globalThis.fetch): YahooUpstream {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { adminGuruAnalysisListResponseSchema, adminGuruAnalysisResponseSchema } from '@diary/contracts'
 import { apiFailure } from '../api-error'
 import { api, useUi } from '../ui'
@@ -22,6 +22,11 @@ export function AdminGuruAnalysis({ id }: { id: string }) {
   const [notice, setNotice] = useState('')
   const [failure, setFailure] = useState('')
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the analysis list.
+  const copyRef = useRef(c)
+  useEffect(() => {
+    copyRef.current = c
+  }, [c])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -34,13 +39,13 @@ export function AdminGuruAnalysis({ id }: { id: string }) {
         if (result.response.ok && parsed.success) {
           setRuns(parsed.data.data)
           setPeriod(current => current || parsed.data.data[0]?.periodEnd || '')
-        } else setFailure(c.failed)
+        } else setFailure(copyRef.current.failed)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFailure(c.failed)
+        if (!controller.signal.aborted) setFailure(copyRef.current.failed)
       })
     return () => controller.abort()
-  }, [id, attempt, c.failed])
+  }, [id, attempt])
 
   async function request(mode: 'generate' | 'regenerate') {
     if (pending) return

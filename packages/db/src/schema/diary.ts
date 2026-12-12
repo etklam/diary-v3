@@ -24,7 +24,7 @@ import { sql } from 'drizzle-orm'
 import { users } from './account.js'
 import { guruConsensusSnapshots } from './guruConsensus.js'
 import { institutionalSecurities } from './institutionalSecurities.js'
-import { thesisReviewOutcome } from './review.js'
+import { thesisReviewOutcome } from './enums.js'
 
 export const diaryCreatedVia = pgEnum('diary_created_via', ['WEB', 'API_KEY', 'TELEGRAM_BOT'])
 export const diaryReviewStatus = pgEnum('diary_review_status', ['none', 'pending', 'reviewed'])

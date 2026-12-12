@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   guruComparisonQuerySchema,
@@ -220,6 +220,11 @@ export default function GuruComparisonPage() {
   const [pending, setPending] = useState(false)
   const [directoryPending, setDirectoryPending] = useState(false)
   const [attempt, setAttempt] = useState(0)
+  // Copy is presentation-only: a locale change must not reload the comparison.
+  const copyRef = useRef(text)
+  useEffect(() => {
+    copyRef.current = text
+  }, [text])
 
   useEffect(() => {
     const query = term.trim()
@@ -268,17 +273,17 @@ export default function GuruComparisonPage() {
       .then(result => {
         const parsed = guruComparisonResponseSchema.safeParse(result.data)
         if (controller.signal.aborted) return
-        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, text.failed))
+        if (!result.response.ok || !parsed.success) setFailure(apiFailure(result.error, copyRef.current.failed))
         else setData(parsed.data.data)
       })
       .catch(error => {
-        if (!controller.signal.aborted) setFailure(apiFailure(error, text.failed))
+        if (!controller.signal.aborted) setFailure(apiFailure(error, copyRef.current.failed))
       })
       .finally(() => {
         if (!controller.signal.aborted) setPending(false)
       })
     return () => controller.abort()
-  }, [attempt, selected.join(','), period, text.failed])
+  }, [attempt, selected.join(','), period])
 
   function update(nextSelected: string[], nextPeriod = period) {
     const params = new URLSearchParams(searchParams)

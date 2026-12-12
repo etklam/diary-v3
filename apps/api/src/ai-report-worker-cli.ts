@@ -7,6 +7,8 @@ if (!databaseUrl) throw new Error('DATABASE_URL is required')
 const database = createDatabase(databaseUrl)
 const workerId = process.env.AI_WORKER_ID ?? `ai-worker-${process.pid}`
 const intervalMs = Number(process.env.AI_WORKER_INTERVAL_MS ?? 1_000)
+if (!Number.isInteger(intervalMs) || intervalMs < 250 || intervalMs > 60_000)
+  throw new Error('AI_WORKER_INTERVAL_MS must be an integer between 250 and 60000')
 const abortController = new AbortController()
 const stop = () => abortController.abort()
 process.once('SIGINT', stop)

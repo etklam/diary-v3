@@ -27,6 +27,13 @@ const json = (schema: z.ZodType, description: string) => ({
   content: { 'application/json': { schema } },
 })
 
+// Request bodies are required unless a handler explicitly accepts no body.
+const jsonBody = (schema: z.ZodType, description: string) => ({
+  required: true,
+  description,
+  content: { 'application/json': { schema } },
+})
+
 export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: z.ZodType) {
   const security: Array<Record<string, string[]>> = [{ accessTokenCookie: [] }, { bearerAuth: [] }]
   const failures = Object.fromEntries(
@@ -76,7 +83,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     tags: ['Research Studio'],
     operationId: 'researchPrepare',
     security,
-    request: { body: json(researchPrepareRequestSchema.clone(), 'Prepare a research run') },
+    request: { body: jsonBody(researchPrepareRequestSchema.clone(), 'Prepare a research run') },
     responses: { 200: json(RunDetail, 'Prepared research run'), ...failures },
   })
   registry.registerPath({
@@ -94,7 +101,10 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     tags: ['Research Studio'],
     operationId: 'researchGenerate',
     security,
-    request: { params: id, body: json(researchGenerateRequestSchema.clone(), 'Explicit one-shot generation request') },
+    request: {
+      params: id,
+      body: jsonBody(researchGenerateRequestSchema.clone(), 'Explicit one-shot generation request'),
+    },
     responses: {
       202: json(GenerateResponse, 'Generation admitted'),
       200: json(GenerateResponse, 'Existing idempotent generation'),
@@ -116,7 +126,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     tags: ['Research Studio'],
     operationId: 'researchRevision',
     security,
-    request: { params: id, body: json(researchRevisionRequestSchema.clone(), 'Create a CAS-checked revision') },
+    request: { params: id, body: jsonBody(researchRevisionRequestSchema.clone(), 'Create a CAS-checked revision') },
     responses: { 200: json(Revision, 'Saved revision'), ...failures },
   })
   registry.registerPath({
@@ -127,7 +137,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     security,
     request: {
       params: id,
-      body: json(
+      body: jsonBody(
         researchImportArticleRevisionRequestSchema.clone(),
         'Import current linked article edits for exact-content review',
       ),
@@ -140,7 +150,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     tags: ['Research Studio'],
     operationId: 'researchApprove',
     security,
-    request: { params: id, body: json(researchApproveRequestSchema.clone(), 'Approve an exact revision') },
+    request: { params: id, body: jsonBody(researchApproveRequestSchema.clone(), 'Approve an exact revision') },
     responses: { 200: json(RunDetail, 'Approved research revision'), ...failures },
   })
   registry.registerPath({
@@ -151,7 +161,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     security,
     request: {
       params: id,
-      body: json(researchHandoffRequestSchema.clone(), 'Create or return the linked article draft'),
+      body: jsonBody(researchHandoffRequestSchema.clone(), 'Create or return the linked article draft'),
     },
     responses: { 200: json(HandoffResponse, 'Article draft handoff'), ...failures },
   })
@@ -169,7 +179,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     tags: ['Research Studio'],
     operationId: 'researchRuntime',
     security,
-    request: { body: json(researchRuntimeUpdateSchema.clone(), 'Research feature and generation switches') },
+    request: { body: jsonBody(researchRuntimeUpdateSchema.clone(), 'Research feature and generation switches') },
     responses: { 200: json(Runtime, 'Research runtime state'), ...failures },
   })
   registry.registerPath({
@@ -178,7 +188,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     tags: ['Research Studio'],
     operationId: 'researchProvider',
     security,
-    request: { body: json(researchProviderUpdateSchema.clone(), 'Research writer configuration') },
+    request: { body: jsonBody(researchProviderUpdateSchema.clone(), 'Research writer configuration') },
     responses: { 200: json(Provider, 'Saved provider settings'), ...failures },
   })
 }

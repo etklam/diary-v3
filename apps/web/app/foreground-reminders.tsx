@@ -132,6 +132,26 @@ export function ForegroundReminders() {
     const refresh = () => {
       void restore()
     }
+    // `socket.connect()` emits `connect` asynchronously. Refreshing at the same
+    // time aborts the first REST read when the event lands, so pair them: when
+    // we start a connection, let it own one refresh and skip that event.
+    let skipNextConnectRefresh = false
+    const connectAndRefresh = () => {
+      if (socket.connected) {
+        refresh()
+        return
+      }
+      skipNextConnectRefresh = true
+      socket.connect()
+      refresh()
+    }
+    const connected = () => {
+      if (skipNextConnectRefresh) {
+        skipNextConnectRefresh = false
+        return
+      }
+      refresh()
+    }
     const disconnected = (reason: string) => {
       if (reason === 'io server disconnect') refresh()
     }
@@ -140,12 +160,9 @@ export function ForegroundReminders() {
         socket.disconnect()
         request?.abort()
         if (timer) clearTimeout(timer)
-      } else {
-        socket.connect()
-        refresh()
-      }
+      } else connectAndRefresh()
     }
-    socket.on('connect', refresh)
+    socket.on('connect', connected)
     socket.on('alert:triggered', refresh)
     socket.on('alert:dismissed', refresh)
     socket.on('price-alert:triggered', refresh)
@@ -153,10 +170,7 @@ export function ForegroundReminders() {
     document.addEventListener('visibilitychange', visibility)
     window.addEventListener('diary-reminders-changed', refresh)
     window.addEventListener('diary-price-alerts-changed', refresh)
-    if (document.visibilityState !== 'hidden') {
-      socket.connect()
-      refresh()
-    }
+    if (document.visibilityState !== 'hidden') connectAndRefresh()
     return () => {
       active = false
       request?.abort()
@@ -167,7 +181,10 @@ export function ForegroundReminders() {
       window.removeEventListener('diary-reminders-changed', refresh)
       window.removeEventListener('diary-price-alerts-changed', refresh)
     }
-  }, [session.authenticated, session.revision])
+    // `revision` advances on every session event (including token refresh), but
+    // the socket only needs rebuilding when the signed-in identity changes.
+    // `authenticated` covers first hydration, expiry and explicit sign-out.
+  }, [session.authenticated, session.identity])
 
   async function handleDismiss(id: string) {
     if (pendingAction) return

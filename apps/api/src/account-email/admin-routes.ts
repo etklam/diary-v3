@@ -9,7 +9,7 @@ import {
 } from '@diary/contracts/account-email'
 import type { ErrorCode } from '@diary/contracts'
 import type { z } from 'zod'
-import type { AppEnv } from '../app.js'
+import type { AppEnv } from '../app-context.js'
 import type { SmtpKeyring } from './secrets.js'
 import type { SmtpTransportFactory } from './smtp.js'
 import type { MailDispatchPool } from './dispatch-fence.js'
