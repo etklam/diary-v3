@@ -1,5 +1,5 @@
 import { calendarDateInTimezone } from '@diary/domain'
-import type { MarketQuote, SpxSessionSummary } from '../../../../packages/contracts/src/market.js'
+import type { MarketQuote, SpxSessionSummary } from '@diary/contracts/market'
 import { MarketDataError } from './queue.js'
 import type { IntradayQuote } from './index.js'
 

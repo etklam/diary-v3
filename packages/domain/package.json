@@ -35,6 +35,7 @@
     "./market-rotation/summary": "./src/market-rotation/summary.ts",
     "./market-rotation/trend-series": "./src/market-rotation/trend-series.ts",
     "./market-rotation/view": "./src/market-rotation/view.ts",
+    "./market-rotation/comparison-enrichment": "./src/market-rotation/comparison-enrichment.ts",
     "./relative-value": "./src/relative-value.ts",
     "./seasonality": "./src/seasonality.ts",
     "./market-state/breadth": "./src/market-state/breadth.ts",

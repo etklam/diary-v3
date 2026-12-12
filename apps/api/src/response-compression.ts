@@ -120,7 +120,7 @@ export function responseCompression(threshold = COMPRESSION_THRESHOLD_BYTES): Mi
       peekedBytes += value.byteLength
     }
 
-    const replayed = new ReadableStream<BufferSource>({
+    const replayed = new ReadableStream<NodeJS.BufferSource>({
       start(controller) {
         for (const chunk of peeked) controller.enqueue(chunk)
       },

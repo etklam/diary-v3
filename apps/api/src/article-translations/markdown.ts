@@ -3,7 +3,6 @@ import { unified } from 'unified'
 import remarkGfm from 'remark-gfm'
 import remarkParse from 'remark-parse'
 import remarkStringify from 'remark-stringify'
-import type { Root } from 'mdast'
 import {
   TranslationProviderError,
   type ArticleTranslationLocale,
@@ -60,7 +59,7 @@ interface MdNode {
   children?: MdNode[]
   [key: string]: unknown
 }
-type MdRoot = Root & MdNode
+type MdRoot = ReturnType<typeof markdownProcessor.parse> & MdNode
 
 const MAX_MARKDOWN_BYTES = 1_000_000
 const MAX_MARKDOWN_UNITS = 1_000

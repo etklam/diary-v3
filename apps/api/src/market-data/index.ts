@@ -13,7 +13,7 @@ import {
   type MarketOhlcv,
   type MarketOhlcvBar,
   type MarketRange,
-} from '../../../../packages/contracts/src/market.js'
+} from '@diary/contracts/market'
 import { createYahooQueue, MarketDataError } from './queue.js'
 import { getMarketDataCacheTtlSeconds } from './ttl.js'
 import type { YahooUpstream } from './types.js'

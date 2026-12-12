@@ -1,5 +1,5 @@
 import createClient from 'openapi-fetch'
-import type { paths } from './generated'
+import type { paths } from './generated.js'
 
 export type ClientOptions = {
   baseUrl?: string
@@ -29,11 +29,11 @@ export function createApiClient(options: ClientOptions = {}) {
   return client
 }
 
-export type { paths } from './generated'
+export type { paths } from './generated.js'
 
-export { createNativeSession } from './native-session'
-export { NativeSessionError } from './native-session'
-export type { NativeSessionErrorDetail, NativeSessionOptions, NativeSessionStorage } from './native-session'
+export { createNativeSession } from './native-session.js'
+export { NativeSessionError } from './native-session.js'
+export type { NativeSessionErrorDetail, NativeSessionOptions, NativeSessionStorage } from './native-session.js'
 
-export { createWebSession, NO_AUTOMATIC_SESSION_RETRY_HEADER } from './web-session'
-export type { WebSessionOptions } from './web-session'
+export { createWebSession, NO_AUTOMATIC_SESSION_RETRY_HEADER } from './web-session.js'
+export type { WebSessionOptions } from './web-session.js'

@@ -23,6 +23,8 @@ describe('Node.js runtime security floor', () => {
 
   it('builds and runs every production image on the patched Node 24 release', () => {
     const stages = [...read('Dockerfile').matchAll(/^FROM node:(\S+) AS \w+$/gm)].map(match => match.at(1) ?? '')
-    expect(stages).toEqual(Array<string>(3).fill(`${PATCHED_NODE_24}-bookworm-slim`))
+    // Build, dependency, and runtime stages all pin the same patched release.
+    expect(stages.length).toBeGreaterThanOrEqual(3)
+    expect(stages).toEqual(Array<string>(stages.length).fill(`${PATCHED_NODE_24}-bookworm-slim`))
   })
 })

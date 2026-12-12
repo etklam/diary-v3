@@ -3,7 +3,7 @@ import type { MarketRotationMonitorRow } from '@diary/domain/market-rotation/mon
 import { getUniverseForScope } from '@diary/domain/market-rotation/universe'
 import type { RankScope } from '@diary/domain/market-rotation/types'
 import type { SnapshotDateCoverage, QualifiedDateWindow } from '@diary/domain/market-rotation/qualified-date'
-import type { EnrichedSnapshotInput } from '../../../packages/domain/src/market-rotation/comparison-enrichment.js'
+import type { EnrichedSnapshotInput } from '@diary/domain/market-rotation/comparison-enrichment'
 import { and, eq, inArray } from 'drizzle-orm'
 import { readRotationWindow } from './rotation-queries.js'
 

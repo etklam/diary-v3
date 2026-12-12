@@ -1,6 +1,6 @@
-import { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers'
+import { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers.js'
 
-export { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers'
+export { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers.js'
 
 export type WebSessionOptions = {
   /** Trusted API origin, supplied by the browser boundary rather than read here. */

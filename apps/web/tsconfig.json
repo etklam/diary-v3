@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["node", "vite/client"]
+  },
+  "include": ["app/**/*.ts", "app/**/*.tsx", "react-router.config.ts", "proxy.ts", "vite.config.ts"],
+  "exclude": ["node_modules", "build", ".react-router"]
+}

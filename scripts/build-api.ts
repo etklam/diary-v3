@@ -1,14 +1,36 @@
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
-const manifest = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-// Bundle our workspaces so the production server does not resolve TypeScript source files.
+interface WorkspaceManifest {
+  dependencies?: Record<string, string>
+}
+
+async function readManifest(path: string): Promise<WorkspaceManifest> {
+  return JSON.parse(await readFile(new URL(path, import.meta.url), 'utf8')) as WorkspaceManifest
+}
+
+const workspaceManifests = await Promise.all(
+  [
+    '../apps/api/package.json',
+    '../packages/db/package.json',
+    '../packages/contracts/package.json',
+    '../packages/domain/package.json',
+  ].map(readManifest),
+)
+// Third-party packages stay external so the production image resolves them from
+// node_modules; @diary/* workspaces are bundled because the image ships compiled
+// output only and never their TypeScript sources.
+const external = [...new Set(workspaceManifests.flatMap(manifest => Object.keys(manifest.dependencies ?? {})))]
+  .filter(name => !name.startsWith('@diary/'))
+  .sort()
+
 const buildOptions = {
   bundle: true,
   platform: 'node' as const,
   target: 'node24',
   format: 'esm' as const,
-  external: Object.keys(manifest.dependencies),
+  external,
+  splitting: true,
   sourcemap: true,
 }
 await build({
@@ -23,7 +45,7 @@ await build({
     'research-retention': 'scripts/research-retention.ts',
     rotation: 'apps/api/src/rotation-cli.ts',
     'market-state': 'apps/api/src/market-state-cli.ts',
-    migrate: 'packages/db/src/migrate.ts',
+    migrate: 'scripts/migrate.ts',
     'seed-system': 'scripts/seed-system.ts',
   },
   outdir: 'dist/api',

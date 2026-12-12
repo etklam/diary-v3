@@ -1,4 +1,4 @@
-import { createDatabase, migrateDatabase } from './index.js'
+import { createDatabase, migrateDatabase } from '@diary/db'
 import { diaryExcerpt } from '@diary/domain'
 
 const url = process.env.DATABASE_URL

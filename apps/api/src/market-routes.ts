@@ -7,7 +7,7 @@ import {
   marketQuoteQuerySchema,
   marketSymbolSchema,
   spxSessionSummarySchema,
-} from '../../../packages/contracts/src/market.js'
+} from '@diary/contracts/market'
 import type { AppEnv } from './app-context.js'
 import { MarketDataError, type createMarketData, type MarketRead } from './market-data/index.js'
 import { buildSpxSessionSummary } from './market-data/session.js'

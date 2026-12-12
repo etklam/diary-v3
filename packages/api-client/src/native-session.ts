@@ -5,7 +5,7 @@ import {
   type LoginRequest,
   type NativeSession,
 } from '@diary/contracts'
-import { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers'
+import { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers.js'
 
 export type NativeSessionErrorDetail = {
   field?: string
