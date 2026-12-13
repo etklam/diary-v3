@@ -9,6 +9,7 @@ import {
 } from '@diary/contracts/discipline-share'
 import { api, Disclosure, DisclosureSummary, useConfirm, useUi } from './ui'
 import { FailureNotice, apiFailure, type Failure } from './api-error'
+import './discipline.css'
 const copy = {
   en: {
     heading: 'Import and share',

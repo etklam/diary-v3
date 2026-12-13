@@ -4,6 +4,7 @@ import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contra
 import { apiFailure, FailureNotice, type Failure } from './api-error'
 import { defineCopy } from './locale-copy'
 import { api, useUi } from './ui'
+import './workspace-forms.css'
 
 export type PickerDiary = Pick<DiarySummary, 'id' | 'title' | 'date' | 'stockSymbols'>
 

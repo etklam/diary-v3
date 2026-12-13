@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { subscribeAppEvent } from './app-events'
+import { dispatchAppEvent } from './app-events'
 import { Link } from 'react-router'
 import { io } from 'socket.io-client'
 import { priceAlertListResponseSchema, type PriceAlertResponse } from '@diary/contracts/price-alerts'
@@ -168,8 +170,8 @@ export function ForegroundReminders() {
     socket.on('price-alert:triggered', refresh)
     socket.on('disconnect', disconnected)
     document.addEventListener('visibilitychange', visibility)
-    window.addEventListener('diary-reminders-changed', refresh)
-    window.addEventListener('diary-price-alerts-changed', refresh)
+    const stopReminders = subscribeAppEvent('diary-reminders-changed', refresh)
+    const stopPriceAlerts = subscribeAppEvent('diary-price-alerts-changed', refresh)
     if (document.visibilityState !== 'hidden') connectAndRefresh()
     return () => {
       active = false
@@ -178,8 +180,8 @@ export function ForegroundReminders() {
       socket.removeAllListeners()
       socket.disconnect()
       document.removeEventListener('visibilitychange', visibility)
-      window.removeEventListener('diary-reminders-changed', refresh)
-      window.removeEventListener('diary-price-alerts-changed', refresh)
+      stopReminders()
+      stopPriceAlerts()
     }
     // `revision` advances on every session event (including token refresh), but
     // the socket only needs rebuilding when the signed-in identity changes.
@@ -195,7 +197,7 @@ export function ForegroundReminders() {
       if (result.response.ok) {
         setDueAlerts(current => current.filter(row => row.id !== id))
         setCount(current => Math.max(0, current - 1))
-        window.dispatchEvent(new Event('diary-reminders-changed'))
+        dispatchAppEvent('diary-reminders-changed')
       } else {
         setActionError(apiFailure(result.error, c.actionFailed).message)
       }
@@ -216,7 +218,7 @@ export function ForegroundReminders() {
       if (result.response.ok) {
         setDueAlerts(current => current.filter(row => row.id !== id))
         setCount(current => Math.max(0, current - 1))
-        window.dispatchEvent(new Event('diary-reminders-changed'))
+        dispatchAppEvent('diary-reminders-changed')
       } else {
         setActionError(apiFailure(result.error, c.actionFailed).message)
       }

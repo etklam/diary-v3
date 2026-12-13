@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
-
-type Locale = 'zh-TW' | 'zh-CN' | 'en'
+import type { Locale } from './locale-copy'
 
 /**
  * The one wording for the one constraint.

@@ -24,10 +24,10 @@ import { ToolShell, toolByHref } from '../tool-shell'
 import '../market-research.css'
 import { publicPageMeta } from '../route-meta'
 import { formatAmount, formatDay as sharedFormatDay, formatInstantUtc, formatQuantity } from '../market-display'
+import type { Locale } from '../locale-copy'
 
 export const meta = publicPageMeta('/tools/relative-value')
 
-type Locale = 'en' | 'zh-TW' | 'zh-CN'
 type Side = 'primary' | 'comparison'
 type QuoteState = {
   data: MarketQuote | null

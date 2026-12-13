@@ -4,7 +4,7 @@ import { invitePartnerSchema, partnerListResponseSchema, type PartnerLinkRespons
 import { ActionButton, api, useConfirm, useUi } from '../ui'
 import { signInPath } from '../session'
 import { FailureNotice, apiFailure, type Failure } from '../api-error'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 const copy = {
   en: {
     compare: 'Compare diaries',

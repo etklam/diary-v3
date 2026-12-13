@@ -6,8 +6,8 @@ import { useConfirm, useUi } from './ui'
 import { Icon } from './icons'
 import { quickCopy } from './quick-copy'
 import { captureContextFromPathname, type CaptureContext } from './capture-context'
+import type { Locale } from './locale-copy'
 
-type Locale = 'zh-TW' | 'zh-CN' | 'en'
 const captureCopy: Record<Locale, { write: string }> = {
   'zh-TW': { write: '寫完整日記' },
   'zh-CN': { write: '写完整日记' },

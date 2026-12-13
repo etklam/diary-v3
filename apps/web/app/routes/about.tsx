@@ -1,6 +1,5 @@
 import { Link, type MetaFunction } from 'react-router'
 import { useUi } from '../ui'
-import '../public.css'
 
 export const meta: MetaFunction = () => [
   { title: 'About Trade basic' },

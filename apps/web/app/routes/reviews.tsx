@@ -12,8 +12,9 @@ import { api, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { thesisCopy } from '../thesis-copy'
 import { signInPath, useSessionState } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { defineCopy } from '../locale-copy'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import '../review-queue.css'
 
 const queueFilterCopy = defineCopy(
@@ -309,6 +310,8 @@ export default function Reviews() {
         completed: parsed.data.completedPage ?? parsed.data.page,
       }
     : { overdue: 1, today: 1, upcoming: 1, unscheduled: 1, completed: 1 }
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setError(null)
@@ -337,25 +340,44 @@ export default function Reviews() {
       setLoading(false)
       return
     }
-    Promise.all([
-      api.GET('/api/reviews', { params: { query: parsed.data }, signal: controller.signal }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
-      .then(([result, user]) => {
+    if (viewerContext && !contextViewer) {
+      if (viewerContext.viewerError) setError(apiFailure(null, translate.current('failed')))
+      setLoading(false)
+      return
+    }
+    const reviewsRequest = api.GET('/api/reviews', { params: { query: parsed.data }, signal: controller.signal })
+    const accountRequest =
+      viewerContext && contextViewer
+        ? Promise.resolve({
+            ok: true,
+            id: contextViewer.id,
+            timezone: contextViewer.timezone,
+            status: 200,
+            error: undefined as unknown,
+          })
+        : api.GET('/api/auth/me', { signal: controller.signal }).then(user => ({
+            ok: user.response.ok && Boolean(user.data),
+            id: user.data?.data.id ?? '',
+            timezone: user.data?.data.timezone ?? 'UTC',
+            status: user.response.status,
+            error: user.error as unknown,
+          }))
+    Promise.all([reviewsRequest, accountRequest])
+      .then(([result, account]) => {
         if (controller.signal.aborted) return
         const value = reviewGroupsResponseSchema.safeParse(result.data)
-        if (!value.success || !user.response.ok || !user.data) {
-          if ([401, 403].includes(result.response.status) || [401, 403].includes(user.response.status)) {
+        if (!value.success || !account.ok) {
+          if ([401, 403].includes(result.response.status) || [401, 403].includes(account.status)) {
             setData(null)
             setOwner('')
           }
-          setError(apiFailure(result.error ?? user.error, translate.current('failed')))
+          setError(apiFailure(result.error ?? account.error, translate.current('failed')))
           setLoading(false)
           return
         }
-        setOwner(user.data.data.id)
+        setOwner(account.id)
         setData(value.data)
-        setTimezone(user.data.data.timezone)
+        setTimezone(account.timezone)
         setLoadedQuery(query)
         setLoading(false)
         const rawPages = {
@@ -393,7 +415,15 @@ export default function Reviews() {
         }
       })
     return () => controller.abort()
-  }, [query, attempt, session.revision, session.authenticated])
+  }, [
+    query,
+    attempt,
+    session.revision,
+    session.authenticated,
+    viewerContext,
+    contextViewer?.id,
+    contextViewer?.timezone,
+  ])
   useEffect(() => {
     if (!data || loading || loadedQuery !== query) return
     if (focusBucket.current) {

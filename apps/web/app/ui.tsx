@@ -14,6 +14,7 @@ import {
 import { useSessionState } from './session'
 import { api } from './api-client'
 import { Icon } from './icons'
+import type { Locale } from './locale-copy'
 
 const copy = {
   'zh-TW': {
@@ -67,15 +68,10 @@ const copy = {
     original: '原始判斷',
     reflection: '事後複盤',
     evidence: '後續證據',
-    sampleTitle: '回檔之後，還要等什麼數據？',
-    sampleBody: '原本預期需求會回溫；這週數據還看不出來，先留現金觀望。',
-    sampleReflection: '股價反彈不等於基本面轉強。下次進場前，先寫好能驗證看法的條件。',
-    sampleEvidence: '合成觀察：本週需求數據仍未見回溫。',
     due: '待複盤',
     quote: '行情尚未取得',
     noQuote: '缺少報價時保留研究內容，不以 0 代替。',
     private: '只供自己的決策記錄',
-    emptyPreview: '顯示空狀態',
     empty: '目前沒有待處理複盤。',
     table: '合成證據比較',
     observation: '觀察',
@@ -83,7 +79,6 @@ const copy = {
     assessment: '評估',
     quick: '快速記錄',
     close: '關閉',
-    previewQuick: '開啟快速記錄',
     notFound: '無法讀取這篇日記。可能不存在，或你沒有存取權限。',
     preferences: '偏好設定',
     marketColor: '漲跌顏色',
@@ -145,15 +140,10 @@ const copy = {
     original: '原始判断',
     reflection: '事后复盘',
     evidence: '后续证据',
-    sampleTitle: '回调之后，还要等什么数据？',
-    sampleBody: '原本预期需求会回暖；本周数据还看不出来，先留现金观望。',
-    sampleReflection: '股价反弹不等于基本面转强。下次进场前，先写好能验证看法的条件。',
-    sampleEvidence: '合成观察：本周需求数据仍未见回暖。',
     due: '待复盘',
     quote: '行情尚未取得',
     noQuote: '缺少报价时保留研究内容，不以 0 代替。',
     private: '只供自己的决策记录',
-    emptyPreview: '显示空状态',
     empty: '目前没有待处理复盘。',
     table: '合成证据比较',
     observation: '观察',
@@ -161,7 +151,6 @@ const copy = {
     assessment: '评估',
     quick: '快速记录',
     close: '关闭',
-    previewQuick: '打开快速记录',
     notFound: '无法读取这篇日记。可能不存在，或你没有访问权限。',
     preferences: '偏好设置',
     marketColor: '涨跌颜色',
@@ -223,15 +212,10 @@ const copy = {
     original: 'Original reasoning',
     reflection: 'Later reflection',
     evidence: 'Later evidence',
-    sampleTitle: 'What data am I waiting for after the pullback?',
-    sampleBody: 'Entered expecting demand to turn. This week’s numbers are still mixed, so I am holding cash.',
-    sampleReflection: 'A price bounce does not prove the thesis. Next time, write down the data needed to confirm it.',
-    sampleEvidence: 'Synthetic observation: weekly demand numbers have not turned yet.',
     due: 'Review due',
     quote: 'Quote unavailable',
     noQuote: 'Research stays readable when quotes are missing. Missing prices are never shown as zero.',
     private: 'Your personal decision record',
-    emptyPreview: 'Show empty state',
     empty: 'No reviews need attention right now.',
     table: 'Synthetic evidence comparison',
     observation: 'Observation',
@@ -239,7 +223,6 @@ const copy = {
     assessment: 'Assessment',
     quick: 'Quick diary',
     close: 'Close',
-    previewQuick: 'Open quick diary',
     notFound: 'Unable to read this diary. It may not exist, or you may not have access.',
     preferences: 'Preferences',
     marketColor: 'Market colors',
@@ -251,7 +234,6 @@ const copy = {
     discard: 'Discard changes',
   },
 }
-type Locale = keyof typeof copy
 type Theme = 'light' | 'dark' | 'system'
 type MarketColor = 'standard' | 'cn' | 'cb'
 type Key = keyof typeof copy.en

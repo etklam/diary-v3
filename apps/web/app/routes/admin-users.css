@@ -137,10 +137,6 @@
   min-width: 680px;
 }
 
-.muted {
-  color: var(--muted);
-}
-
 @media (max-width: 767px) {
   .admin-users-header {
     display: block;

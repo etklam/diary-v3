@@ -1,0 +1,62 @@
+/* Decision-time Guru snapshot attached to a diary entry. */
+.diary-guru-snapshots {
+  margin-top: var(--space-6);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--rule);
+}
+
+.diary-guru-snapshots h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.diary-guru-snapshot-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+}
+
+.diary-guru-snapshot-form label {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.diary-guru-snapshot-list {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.diary-guru-snapshot-list > li {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.diary-guru-snapshot-list dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-2) 0 0;
+}
+
+.diary-guru-snapshot-list dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.diary-guru-snapshot-list dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.diary-guru-snapshot-source {
+  margin-top: var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}

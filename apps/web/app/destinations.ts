@@ -1,5 +1,8 @@
 import type { IconName } from './icons'
 import { TOOLS } from './tool-shell'
+import type { Locale } from './locale-copy'
+
+export type { Locale }
 
 /** One label per destination, shared by the sidebar and the command palette. */
 export const workspaceCopy = {
@@ -89,7 +92,6 @@ export const workspaceCopy = {
   },
 } as const
 
-export type Locale = keyof typeof workspaceCopy
 export type Destination = { path: string; label: string; icon: IconName; admin?: true }
 
 export const extraCopy = {

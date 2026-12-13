@@ -4,7 +4,7 @@ import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { AccountDataTools } from '../account-data-tools'
 import { onFormSubmitShortcut } from '../authoring-controls'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
-import { defineCopy } from '../locale-copy'
+import { defineCopy, type Locale } from '../locale-copy'
 import { signInPath, useSessionState } from '../session'
 import type { ShellOutletContext } from '../root'
 import './settings.css'
@@ -128,7 +128,7 @@ const copy = {
 }
 type FormValues = {
   name: string
-  locale: 'zh-TW' | 'zh-CN' | 'en'
+  locale: Locale
   defaultWorkspacePage: 'diaries' | 'timeline' | 'calendar'
   timezone: string
   expectedMonthlyTrades: string
@@ -139,21 +139,11 @@ type FormValues = {
 
 export default function Settings() {
   const { locale, t, applyLocale, theme, setTheme, marketColor, setMarketColor } = useUi()
-  const { refreshViewer } = useOutletContext<ShellOutletContext>()
+  const { viewer, refreshViewer } = useOutletContext<ShellOutletContext>()
   const text = copy[locale]
   const confirm = useConfirm()
   const session = useSessionState()
-  const [isAdmin, setIsAdmin] = useState(false)
-  useEffect(() => {
-    const controller = new AbortController()
-    api
-      .GET('/api/auth/me', { signal: controller.signal })
-      .then(result => {
-        if (!controller.signal.aborted) setIsAdmin(result.data?.data.role === 'ADMIN')
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [])
+  const isAdmin = viewer?.role === 'ADMIN'
   const [form, setForm] = useState<FormValues | null>(null)
   const [baseline, setBaseline] = useState<FormValues | null>(null)
   const [auth, setAuth] = useState<'loading' | 'ready' | 'unauthorized' | 'error'>('loading')

@@ -8,7 +8,7 @@ import {
 import { percent } from './guru-format'
 import { guruNotificationsCopy } from './guru-notifications-copy'
 import { api, useUi } from './ui'
-import './routes/guru-notifications.css'
+import './diary-guru-snapshot.css'
 import { formatDay } from './market-display'
 
 /**

@@ -10,7 +10,7 @@ import type { z } from 'zod'
 import { ActionButton, api, useConfirm, useUi } from '../ui'
 import { signInPath, useSessionState } from '../session'
 import { FailureNotice, apiFailure, type Failure } from '../api-error'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 const copy = {
   en: {
     title: 'API keys',

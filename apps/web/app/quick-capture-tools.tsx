@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { subscribeAppEvent } from './app-events'
 import { Disclosure, DisclosureSummary, useUi } from './ui'
 import { formatInstantLocal } from './market-display'
 type Recognition = {
@@ -155,10 +156,10 @@ export function CaptureReminder({ accountId }: { accountId: string }) {
       setTime(null)
       setDue(false)
     }
-    window.addEventListener('diary-quick-saved', clear)
+    const stop = subscribeAppEvent('diary-quick-saved', clear)
     return () => {
       clearInterval(timer)
-      window.removeEventListener('diary-quick-saved', clear)
+      stop()
     }
   }, [time, key])
   function preset(days: number, month = false) {

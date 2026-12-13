@@ -2,7 +2,7 @@ import { data, Link, useLoaderData, type LoaderFunctionArgs, type MetaFunction, 
 import { decodeDisciplineShare, parseDisciplineShare } from '@diary/contracts/discipline-share'
 import { canonicalOrigin } from '../site-origin'
 import { useUi } from '../ui'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 export function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url),
     encoded = url.searchParams.get('import')

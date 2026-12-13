@@ -7,7 +7,7 @@ import { signInPath } from '../session'
 import { FailureNotice, apiFailure, type Failure } from '../api-error'
 import { Markdown } from '../markdown'
 import { TimelineModeSwitch } from '../timeline-mode-switch'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import '../timeline.css'
 import '../partner-compare.css'
 const copy = {

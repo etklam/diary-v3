@@ -31,7 +31,8 @@ import {
 import { canonicalOrigin } from '../site-origin'
 import { apiUrl, articleRequestInit } from '../server-api'
 import { useUi } from '../ui'
-import '../trade-plan.css'
+import '../workspace-forms.css'
+import '../article-access.css'
 import type { ShellOutletContext } from '../root'
 
 const ARTICLE_NO_STORE = { 'Cache-Control': 'private, no-store' }

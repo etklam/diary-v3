@@ -16,6 +16,7 @@ import { Icon, type IconName } from './icons'
 import { destinationLabel, destinations, matchScore, symbolCandidate } from './destinations'
 import { defineCopy } from './locale-copy'
 import { readRecentVisits, type RecentVisit } from './recent-visits'
+import { subscribeAppEvent } from './app-events'
 import { OPEN_SHORTCUTS_EVENT } from './shortcuts-dialog'
 import './command-palette.css'
 
@@ -279,19 +280,21 @@ export function CommandPalette({ role }: { role: 'USER' | 'ADMIN' | null }) {
   useEffect(() => {
     if (session.authenticated !== true) return
     const invalidate = () => invalidatePaletteCache()
-    window.addEventListener('diary-quick-saved', invalidate)
-    window.addEventListener('diary-saved', invalidate)
+    const unsubscribe = (
+      [
+        'diary-quick-saved',
+        'diary-saved',
+        'diary-reminders-changed',
+        'diary-price-alerts-changed',
+        'diary-watchlist-changed',
+      ] as const
+    ).map(name => subscribeAppEvent(name, invalidate))
+    // Trade-plan saves predate the shared diary event vocabulary and keep their
+    // own name.
     window.addEventListener('trade-plan-saved', invalidate)
-    window.addEventListener('diary-reminders-changed', invalidate)
-    window.addEventListener('diary-price-alerts-changed', invalidate)
-    window.addEventListener('diary-watchlist-changed', invalidate)
     return () => {
-      window.removeEventListener('diary-quick-saved', invalidate)
-      window.removeEventListener('diary-saved', invalidate)
+      for (const stop of unsubscribe) stop()
       window.removeEventListener('trade-plan-saved', invalidate)
-      window.removeEventListener('diary-reminders-changed', invalidate)
-      window.removeEventListener('diary-price-alerts-changed', invalidate)
-      window.removeEventListener('diary-watchlist-changed', invalidate)
     }
   }, [session.authenticated])
 

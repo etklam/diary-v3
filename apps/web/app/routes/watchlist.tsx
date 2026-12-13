@@ -16,7 +16,7 @@ import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { getSessionRevision, signInPath, useSessionState } from '../session'
 import { watchlistCopy, type WatchlistCopy } from '../watchlist-copy'
 import { formatAmount, formatDay, formatSignedPercent, marketClass } from '../market-display'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import '../watchlist.css'
 
 type SortMode = 'order' | 'research' | 'symbol' | 'change'

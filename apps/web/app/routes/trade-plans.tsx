@@ -8,7 +8,7 @@ import { signInPath, useSessionState } from '../session'
 import { defineCopy } from '../locale-copy'
 import { planCopy } from '../trade-plan-copy'
 import { formatAmount } from '../market-display'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 
 const filterExtraCopy = defineCopy(
   {

@@ -702,6 +702,28 @@ kbd {
   clip-path: inset(50%);
 }
 
+/* Shared save-state line for the diary editor and the review surface. */
+.save-status {
+  font-size: 0.875rem;
+}
+
+.save-status:empty {
+  visibility: hidden;
+}
+
+.save-status.is-dirty {
+  color: var(--tint-warn-text);
+}
+
+.save-status.is-saving {
+  color: var(--muted);
+}
+
+.save-status.is-failed {
+  color: var(--negative);
+  font-weight: 600;
+}
+
 /* ---------------------------------------------------------------------------
    Loading
    A placeholder sized like the content it stands in for, so layout never

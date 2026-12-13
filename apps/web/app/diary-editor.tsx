@@ -1,4 +1,5 @@
 import { AlertFields, reminderCopy, reminderDrafts, reminderInputs, type ReminderDraft } from './alert-fields'
+import { dispatchAppEvent } from './app-events'
 import { alertDraftSchema, type AlertResponse } from '@diary/contracts/alerts'
 import { CompanyContextInput, companyContextCopy, parseCompanyContext } from './company-context-input'
 import { ReviewScheduling, reviewScheduleCopy } from './review-scheduling'
@@ -1129,7 +1130,7 @@ export function DiaryEditor({
         setBaseline(confirmed)
         setAppendUncertain(false)
         clearDraft()
-        window.dispatchEvent(new Event('diary-reminders-changed'))
+        dispatchAppEvent('diary-reminders-changed')
         navigate(`/diaries/${result.data.id}`, { state: { saved: true, captureContext: captureRef.current } })
         return
       }
@@ -1289,7 +1290,7 @@ export function DiaryEditor({
       setBaseline(confirmed)
       if (liveWrite(writeRevision)) rememberTags(body.tags ?? [])
       clearDraft()
-      window.dispatchEvent(new Event('diary-reminders-changed'))
+      dispatchAppEvent('diary-reminders-changed')
       navigate(returnTo ?? `/diaries/${diary.id}`, { state: { saved: true, captureContext: captureRef.current } })
     }
     try {

@@ -13,7 +13,8 @@ import { ActionButton, api, useConfirm, useUi } from './ui'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
 import { evidenceCopy } from './evidence-copy'
 import { useSessionState, signInPath } from './session'
-import './trade-plan.css'
+import { useOptionalViewer } from './shell-context'
+import './workspace-forms.css'
 import './evidence.css'
 import { formatInstantIn } from './market-display'
 import { accountLocalTime, accountTimeInstant } from './review-time'
@@ -121,11 +122,38 @@ export function Evidence({
     wasOpen.current = open
   }, [collapsed, open])
 
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setRecords(null)
     setReadError(null)
     if (!fixedSymbol || session.authenticated !== true) return
+    if (viewerContext) {
+      // The shell owns this read; waiting for it is still a pending state, and
+      // its failure is the same failure this capture would have reported.
+      if (!contextViewer) {
+        if (viewerContext.viewerError) setReadError(apiFailure(null, translate.current('failed')))
+        return
+      }
+      setTimezone(contextViewer.timezone)
+      setTimezoneResolved(true)
+      api
+        .GET('/api/stocks/{symbol}/timeline', {
+          params: { path: { symbol: fixedSymbol }, query: { limit: 200 } },
+          signal: controller.signal,
+        })
+        .then(result => {
+          if (controller.signal.aborted) return
+          const parsed = stockSymbolTimelineResponseSchema.safeParse(result.data)
+          if (parsed.success) setRecords(parsed.data.records)
+          else setReadError(apiFailure(result.error, translate.current('failed')))
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setReadError(apiFailure(null, translate.current('connection')))
+        })
+      return () => controller.abort()
+    }
     Promise.all([
       api.GET('/api/stocks/{symbol}/timeline', {
         params: { path: { symbol: fixedSymbol }, query: { limit: 200 } },
@@ -149,12 +177,19 @@ export function Evidence({
         if (!controller.signal.aborted) setReadError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
-  }, [fixedSymbol, attempt, session.authenticated])
+  }, [fixedSymbol, attempt, session.authenticated, viewerContext, contextViewer?.timezone])
 
   // A diary-attached capture loads no symbol timeline, but its timestamp is
   // still shown in the account timezone, so the account is read either way.
   useEffect(() => {
     if (fixedSymbol || timezoneResolved || session.authenticated !== true) return
+    if (viewerContext) {
+      if (contextViewer) {
+        setTimezone(contextViewer.timezone)
+        setTimezoneResolved(true)
+      }
+      return
+    }
     const controller = new AbortController()
     api
       .GET('/api/auth/me', { signal: controller.signal })
@@ -165,7 +200,7 @@ export function Evidence({
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [fixedSymbol, timezoneResolved, session.authenticated])
+  }, [fixedSymbol, timezoneResolved, session.authenticated, viewerContext, contextViewer?.timezone])
 
   async function capture() {
     if (request.current) return

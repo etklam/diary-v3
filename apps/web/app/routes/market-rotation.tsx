@@ -32,6 +32,7 @@ import {
 import { ToolShell, toolByHref } from '../tool-shell'
 import './market-rotation.css'
 import { publicPageMeta } from '../route-meta'
+import type { Locale } from '../locale-copy'
 
 export const meta = publicPageMeta('/tools/market-rotation')
 
@@ -321,7 +322,6 @@ const copy = {
 type Scope = 'sectors' | 'indexes' | 'core'
 type RotationCopy = Record<keyof typeof copy.en, string>
 const scopes: Scope[] = ['sectors', 'indexes', 'core']
-type Locale = keyof typeof copy
 const filterLabels: Record<RotationFilterKey, keyof typeof copy.en> = {
   all: 'all',
   turning_strong: 'turningStrong',

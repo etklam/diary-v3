@@ -9,10 +9,11 @@ import { partnerListResponseSchema, type PartnerLinkResponse } from '@diary/cont
 import type { z } from 'zod'
 import { ActionButton, api, useConfirm, useUi } from './ui'
 import { useSessionState } from './session'
+import { useOptionalViewer } from './shell-context'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
 import { noteCopy } from './stock-notes-copy'
 import { Markdown } from './markdown'
-import './trade-plan.css'
+import './workspace-forms.css'
 import './evidence.css'
 import { formatInstantIn } from './market-display'
 import { accountLocalTime, accountTimeInstant } from './review-time'
@@ -65,21 +66,41 @@ export function StockNotes({ symbol }: { symbol: string }) {
       window.removeEventListener('beforeunload', unload)
     }
   }, [])
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setData(null)
     setError(null)
     if (session.authenticated !== true) return
-    Promise.all([
-      api.GET('/api/stocks/{symbol}/notes', {
-        params: {
-          path: { symbol },
-          query: { page, limit: 20, ...(partnerId ? { partnerId } : {}), ...(origin ? { createdVia: origin } : {}) },
-        },
-        signal: controller.signal,
-      }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
+    const notesRequest = api.GET('/api/stocks/{symbol}/notes', {
+      params: {
+        path: { symbol },
+        query: { page, limit: 20, ...(partnerId ? { partnerId } : {}), ...(origin ? { createdVia: origin } : {}) },
+      },
+      signal: controller.signal,
+    })
+    if (viewerContext) {
+      if (!contextViewer) {
+        if (viewerContext.viewerError) setError(apiFailure(null, translate.current('failed')))
+        return () => controller.abort()
+      }
+      setTimezone(contextViewer.timezone)
+      notesRequest
+        .then(result => {
+          if (controller.signal.aborted) return
+          const parsed = stockNoteListResponseSchema.safeParse(result.data)
+          if (!parsed.success) setError(apiFailure(result.error, translate.current('failed')))
+          else if (page > Math.max(1, parsed.data.pagination.totalPages))
+            setPage(Math.max(1, parsed.data.pagination.totalPages))
+          else setData(parsed.data)
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
+        })
+      return () => controller.abort()
+    }
+    Promise.all([notesRequest, api.GET('/api/auth/me', { signal: controller.signal })])
       .then(([result, user]) => {
         if (controller.signal.aborted) return
         if (!user.response.ok || !user.data) {
@@ -97,7 +118,7 @@ export function StockNotes({ symbol }: { symbol: string }) {
         if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
-  }, [symbol, page, origin, partnerId, attempt, session.authenticated])
+  }, [symbol, page, origin, partnerId, attempt, session.authenticated, viewerContext, contextViewer?.timezone])
   useEffect(() => {
     const controller = new AbortController()
     setPartnerError(null)

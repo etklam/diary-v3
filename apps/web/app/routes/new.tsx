@@ -1,5 +1,6 @@
 import { calendarDateInTimezone } from '@diary/domain'
 import { signInPath } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { useEffect, useState } from 'react'
 import { diaryCopy } from '../diary-copy'
 import { Link, useLocation } from 'react-router'
@@ -13,8 +14,22 @@ export default function NewDiary({ quick = false }: { quick?: boolean } = {}) {
   const [auth, setAuth] = useState<'loading' | 'ready' | 'unauthorized' | 'error'>('loading')
   const [date, setDate] = useState('')
   const [accountId, setAccountId] = useState('')
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   async function check() {
     setAuth('loading')
+    if (viewerContext) {
+      if (viewerContext.authenticated === false) {
+        setAuth('unauthorized')
+        return
+      }
+      if (contextViewer) {
+        setAuth('ready')
+        setDate(calendarDateInTimezone(new Date(), contextViewer.timezone))
+        setAccountId(contextViewer.id)
+      } else setAuth(viewerContext.viewerError ? 'error' : 'loading')
+      return
+    }
     try {
       const result = await api.GET('/api/auth/me')
       setAuth(result.response.ok ? 'ready' : result.response.status === 401 ? 'unauthorized' : 'error')
@@ -28,7 +43,7 @@ export default function NewDiary({ quick = false }: { quick?: boolean } = {}) {
   }
   useEffect(() => {
     void check()
-  }, [])
+  }, [viewerContext, contextViewer?.id, contextViewer?.timezone])
   return (
     <section className={quick ? 'editor' : 'editor authoring-two-column'}>
       {location.state?.deleted && <p role="status">{diaryCopy[locale].deleted}</p>}

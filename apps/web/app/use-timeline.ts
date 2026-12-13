@@ -7,9 +7,10 @@ import {
 } from '@diary/contracts/activity-timeline'
 import { mergeActivityEvents } from '@diary/domain'
 import { api, useUi } from './ui'
+import { subscribeAppEvent, type AppEventName } from './app-events'
 import { apiFailure, type Failure } from './api-error'
 const PAGE_SIZE = 20
-const REFRESH_EVENTS = ['diary-quick-saved', 'diary-reminders-changed'] as const
+const REFRESH_EVENTS: readonly AppEventName[] = ['diary-quick-saved', 'diary-reminders-changed']
 type State = {
   events: ActivityEvent[]
   page: number
@@ -222,12 +223,12 @@ export function useTimeline(queryString: string) {
       void fetchPage(1, epoch)
     }
     void bootstrap()
-    for (const name of REFRESH_EVENTS) window.addEventListener(name, refresh)
+    const stops = REFRESH_EVENTS.map(name => subscribeAppEvent(name, refresh))
     return () => {
       generation.current++
       flight.current?.abort()
       if (anchor) clearInterval(anchor)
-      for (const name of REFRESH_EVENTS) window.removeEventListener(name, refresh)
+      for (const stop of stops) stop()
     }
   }, [fetchPage])
   function loadMore() {

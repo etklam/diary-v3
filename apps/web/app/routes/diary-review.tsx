@@ -1,4 +1,5 @@
 import { ReviewPlanExecution } from '../review-plan-execution'
+import { dispatchAppEvent } from '../app-events'
 import { useReviewContinuation, ReviewProgress } from '../review-continuation'
 import { ReviewReschedule } from '../review-reschedule'
 import { workflowCopy } from '../review-workflow-copy'
@@ -13,6 +14,7 @@ import type { z } from 'zod'
 import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { Markdown } from '../markdown'
 import { diaryCopy } from '../diary-copy'
 import { reviewCopy } from '../review-copy'
@@ -195,17 +197,39 @@ export default function DiaryReviewPage() {
     window.addEventListener('beforeunload', unload)
     return () => window.removeEventListener('beforeunload', unload)
   }, [])
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     active.current = true
     const controller = new AbortController()
     setLoading(true)
     setReview(null)
     setLoadError(null)
-    Promise.all([
-      api.GET('/api/diaries/{id}/review-workflow', { params: { path: { id } }, signal: controller.signal }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
-      .then(([result, user]) => {
+    if (viewerContext && !contextViewer) {
+      if (viewerContext.viewerError) setLoadError(apiFailure(null, t('connection')))
+      setLoading(false)
+      return () => {
+        active.current = false
+        controller.abort()
+      }
+    }
+    const reviewRequest = api.GET('/api/diaries/{id}/review-workflow', {
+      params: { path: { id } },
+      signal: controller.signal,
+    })
+    const accountRequest =
+      viewerContext && contextViewer
+        ? Promise.resolve({ id: contextViewer.id, timezone: contextViewer.timezone, failure: null })
+        : api.GET('/api/auth/me', { signal: controller.signal }).then(user => ({
+            id: user.data?.data.id ?? '',
+            timezone: user.data?.data.timezone ?? 'UTC',
+            failure:
+              user.response.ok && user.data
+                ? null
+                : { failure: apiFailure(user.error, t('connection')), status: user.response.status },
+          }))
+    Promise.all([reviewRequest, accountRequest])
+      .then(([result, account]) => {
         if (!active.current || controller.signal.aborted) return
         if (!result.response.ok) {
           setLoadError(
@@ -216,8 +240,8 @@ export default function DiaryReviewPage() {
           )
           return
         }
-        if (!user.response.ok || !user.data) {
-          setLoadError(apiFailure(user.error, t('connection')))
+        if (account.failure) {
+          setLoadError(account.failure.failure)
           return
         }
         const envelope = diaryReviewWorkflowResponseSchema.parse(result.data)
@@ -227,13 +251,13 @@ export default function DiaryReviewPage() {
         setReview(data)
         setForm(formFrom(data))
         setBaseline(confirmed)
-        setTimezone(user.data.data.timezone)
+        setTimezone(account.timezone)
         setEditing(false)
         setSaveState('idle')
         setError(null)
         setSaved(false)
-        setAccountId(user.data.data.id)
-        setRestorable(restorableDraft(readReviewDraft(`review-draft:${user.data.data.id}:${id}`), confirmed, data))
+        setAccountId(account.id)
+        setRestorable(restorableDraft(readReviewDraft(`review-draft:${account.id}:${id}`), confirmed, data))
       })
       .catch(() => {
         if (active.current && !controller.signal.aborted) setLoadError(apiFailure(null, t('connection')))
@@ -245,7 +269,7 @@ export default function DiaryReviewPage() {
       active.current = false
       controller.abort()
     }
-  }, [id, attempt])
+  }, [id, attempt, viewerContext, contextViewer?.id, contextViewer?.timezone])
   useEffect(() => {
     if (saved && !editing) completedHeading.current?.focus()
   }, [saved, editing])
@@ -312,7 +336,7 @@ export default function DiaryReviewPage() {
         setSaveState('idle')
         clearDraft()
         setRestorable(null)
-        window.dispatchEvent(new Event('diary-reminders-changed'))
+        dispatchAppEvent('diary-reminders-changed')
         if (flow.value) await flow.advance('completed')
       } else {
         setSaveState('failed')

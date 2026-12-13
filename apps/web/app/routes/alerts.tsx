@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { dispatchAppEvent } from '../app-events'
 import { Link, useBlocker } from 'react-router'
 import { alertCreateRequestSchema, alertListResponseSchema, type AlertResponse } from '@diary/contracts/alerts'
 import { diarySummaryListResponseSchema, type DiarySummary } from '@diary/contracts/diary-summary'
@@ -6,10 +7,11 @@ import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { defineCopy } from '../locale-copy'
 import { signInPath, useSessionState } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { reminderCopy, type ReminderDraft } from '../alert-fields'
 import { DiaryPicker, type PickerDiary } from '../diary-picker'
 import { changeInstantLocalValue, localTradeChoices, localTradeValue, resolveLocalTradeInstant } from '../trade-time'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import '../alerts.css'
 import { deviceTimeZone, formatInstantIn } from '../market-display'
 
@@ -175,14 +177,36 @@ export default function Alerts() {
   const mutation = useRef<AbortController | null>(null),
     diaryTrigger = useRef<HTMLButtonElement>(null)
   useEffect(() => () => mutation.current?.abort(), [])
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setRows(null)
     setError(null)
-    Promise.all([
-      api.GET('/api/alerts', { signal: controller.signal }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
+    const alertsRequest = api.GET('/api/alerts', { signal: controller.signal })
+    if (viewerContext) {
+      if (!contextViewer) {
+        if (viewerContext.viewerError) setError(apiFailure(null, translate.current('failed')))
+        return () => controller.abort()
+      }
+      alertsRequest
+        .then(result => {
+          if (controller.signal.aborted) return
+          const parsed = alertListResponseSchema.safeParse(result.data)
+          if (!result.response.ok || !parsed.success) {
+            setError(apiFailure(result.error, translate.current('failed')))
+            return
+          }
+          setRows(parsed.data)
+          setTimezone(contextViewer.timezone)
+          setAsOf(Date.now())
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
+        })
+      return () => controller.abort()
+    }
+    Promise.all([alertsRequest, api.GET('/api/auth/me', { signal: controller.signal })])
       .then(([result, user]) => {
         if (controller.signal.aborted) return
         const parsed = alertListResponseSchema.safeParse(result.data)
@@ -198,7 +222,7 @@ export default function Alerts() {
         if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, viewerContext, contextViewer?.timezone])
   // The create form needs a diary to attach to, which the reminder list does
   // not carry; the summary projection keeps diary bodies out of this page.
   useEffect(() => {
@@ -249,7 +273,7 @@ export default function Alerts() {
         setWriteError(apiFailure(result.error, t('failed')))
         return
       }
-      window.dispatchEvent(new Event('diary-reminders-changed'))
+      dispatchAppEvent('diary-reminders-changed')
       setDone(true)
       retry(value => value + 1)
     } catch {
@@ -279,7 +303,7 @@ export default function Alerts() {
         setWriteError(apiFailure(result.error, t('failed')))
         return
       }
-      window.dispatchEvent(new Event('diary-reminders-changed'))
+      dispatchAppEvent('diary-reminders-changed')
       setSnoozed(true)
       retry(value => value + 1)
     } catch {
@@ -331,7 +355,7 @@ export default function Alerts() {
       }
       setDraftTouched(false)
       setDraft(current => ({ ...current, message: '', time: '', instant: '', mode: '' }))
-      window.dispatchEvent(new Event('diary-reminders-changed'))
+      dispatchAppEvent('diary-reminders-changed')
       setCreated(true)
       retry(value => value + 1)
     } catch {

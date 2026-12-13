@@ -1,23 +1,8 @@
-export type PolicyLocale = 'en' | 'zh-TW' | 'zh-CN'
+import { defineCopy, type Locale } from './locale-copy'
+export type PolicyLocale = Locale
 
-const labels: Record<PolicyLocale, { states: Record<string, string>; modes: Record<string, string> }> = {
-  en: {
-    states: {
-      risk_on: 'Risk-on',
-      neutral: 'Neutral',
-      defensive: 'Defensive',
-      risk_off: 'Risk-off',
-      unknown: 'Unknown',
-    },
-    modes: {
-      aggressive: 'Aggressive',
-      balanced: 'Balanced',
-      defensive: 'Defensive',
-      capital_preservation: 'Capital preservation',
-      unknown: 'Unknown',
-    },
-  },
-  'zh-TW': {
+const labels = defineCopy(
+  {
     states: { risk_on: '風險偏好', neutral: '中性', defensive: '防禦', risk_off: '風險規避', unknown: '未知' },
     modes: {
       aggressive: '積極',
@@ -27,17 +12,35 @@ const labels: Record<PolicyLocale, { states: Record<string, string>; modes: Reco
       unknown: '未知',
     },
   },
-  'zh-CN': {
-    states: { risk_on: '风险偏好', neutral: '中性', defensive: '防御', risk_off: '风险规避', unknown: '未知' },
-    modes: {
-      aggressive: '积极',
-      balanced: '平衡',
-      defensive: '防御',
-      capital_preservation: '资本保全',
-      unknown: '未知',
+  {
+    'zh-CN': {
+      states: { risk_on: '风险偏好', neutral: '中性', defensive: '防御', risk_off: '风险规避', unknown: '未知' },
+      modes: {
+        aggressive: '积极',
+        balanced: '平衡',
+        defensive: '防御',
+        capital_preservation: '资本保全',
+        unknown: '未知',
+      },
+    },
+    en: {
+      states: {
+        risk_on: 'Risk-on',
+        neutral: 'Neutral',
+        defensive: 'Defensive',
+        risk_off: 'Risk-off',
+        unknown: 'Unknown',
+      },
+      modes: {
+        aggressive: 'Aggressive',
+        balanced: 'Balanced',
+        defensive: 'Defensive',
+        capital_preservation: 'Capital preservation',
+        unknown: 'Unknown',
+      },
     },
   },
-}
+)
 
 const explanationCopy: Record<string, Record<'zh-TW' | 'zh-CN', string>> = {
   'Market is risk-on with confirming breadth. Suggested posture is aggressive: maintain high beta exposure, but avoid chasing extended names.':
@@ -129,11 +132,15 @@ const explanationCopy: Record<string, Record<'zh-TW' | 'zh-CN', string>> = {
 }
 
 export function localizeMarketState(value: string, locale: PolicyLocale): string {
-  return labels[locale].states[value] ?? value
+  // `defineCopy` keeps the literal state keys checked across locales; a lookup
+  // still receives arbitrary server values, so widen only at this boundary.
+  const states: Record<string, string> = labels[locale].states
+  return states[value] ?? value
 }
 
 export function localizeAllocationMode(value: string, locale: PolicyLocale): string {
-  return labels[locale].modes[value] ?? value
+  const modes: Record<string, string> = labels[locale].modes
+  return modes[value] ?? value
 }
 
 export function localizePolicyExplanation(value: string, locale: PolicyLocale): string {

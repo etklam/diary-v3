@@ -8,14 +8,15 @@ import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-er
 import { useSessionState } from '../session'
 import { formatMarketValue, formatNeutralValue, marketClass } from '../market-display'
 import { ToolShell, toolByHref } from '../tool-shell'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import '../etf.css'
 import { publicPageMeta } from '../route-meta'
+import type { Locale } from '../locale-copy'
 
 export const meta = publicPageMeta('/tools/etf')
 
 type MetricGuide = { definition: string; interpretation: string; limitations: string }
-const guideNotes: Record<'en' | 'zh-TW' | 'zh-CN', MetricGuide[]> = {
+const guideNotes: Record<Locale, MetricGuide[]> = {
   en: [
     {
       definition:

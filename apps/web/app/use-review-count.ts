@@ -1,54 +1,19 @@
 import { useEffect, useState } from 'react'
-import { reviewGroupsResponseSchema } from '@diary/contracts/review-queue'
-import { api } from './ui'
-import { DECORATIVE_READ_HEADER, useSessionState } from './session'
+import { useSessionState } from './session'
+import { subscribeAppEvent, type AppEventName } from './app-events'
+import { invalidateReviewQueue, readReviewQueue } from './reviews-resource'
 
 /**
  * How many reviews need attention now — overdue plus due today. Upcoming and
  * unscheduled items are deliberately excluded: a navigation badge is a count of
  * work waiting, not a backlog total.
  *
- * The queue endpoint computes every bucket in one snapshot, so this asks for the
- * smallest possible page and keeps the counts. One shared in-flight request and
- * a short cache keep a count that appears on every route from turning into a
- * request per navigation.
+ * The queue endpoint computes every bucket in one snapshot, so the shared
+ * resource asks for the overview's first page once and both surfaces keep what
+ * they need from it. A short cache keeps a count that appears on every route
+ * from turning into a request per navigation.
  */
-const TTL_MS = 60_000
-const REFRESH_EVENTS = ['diary-quick-saved', 'diary-reminders-changed'] as const
-let cache: { revision: number; expires: number; count: number } | undefined
-let pending: { revision: number; promise: Promise<number> } | undefined
-
-function invalidateReviewCount() {
-  cache = undefined
-  pending = undefined
-}
-
-async function fetchCount(revision: number): Promise<number> {
-  if (cache?.revision === revision && cache.expires > Date.now()) return cache.count
-  if (!pending || pending.revision !== revision) {
-    const work = {
-      revision,
-      // Decorative: a failure here leaves the badge off, and never signs anyone out.
-      promise: api
-        .GET('/api/reviews', {
-          params: { query: { limit: 1 } },
-          headers: { [DECORATIVE_READ_HEADER]: '1' },
-        })
-        .then(result => {
-          if (!result.response.ok || !result.data) throw new Error('Review count unavailable')
-          const { counts } = reviewGroupsResponseSchema.parse(result.data)
-          const count = counts.overdue + counts.today
-          cache = { revision, expires: Date.now() + TTL_MS, count }
-          return count
-        })
-        .finally(() => {
-          if (pending?.revision === revision) pending = undefined
-        }),
-    }
-    pending = work
-  }
-  return pending.promise
-}
+const REFRESH_EVENTS: readonly AppEventName[] = ['diary-quick-saved', 'diary-reminders-changed']
 
 /** Null until known, and null whenever the count cannot be read — a badge never
  * guesses, and a failed read leaves the navigation item unannotated. */
@@ -63,25 +28,25 @@ export function useReviewCount(): number | null {
     }
     let active = true
     const load = () => {
-      fetchCount(session.revision)
-        .then(value => {
-          if (active) setCount(value)
+      readReviewQueue(session.revision)
+        .then(result => {
+          if (active) setCount(result.ok ? result.data.counts.overdue + result.data.counts.today : null)
         })
         .catch(() => {
           if (active) setCount(null)
         })
     }
     const refresh = () => {
-      invalidateReviewCount()
+      invalidateReviewQueue()
       load()
     }
     load()
     // A quick capture can schedule a review, and completing or rescheduling one
     // changes what is still waiting.
-    for (const event of REFRESH_EVENTS) window.addEventListener(event, refresh)
+    const stops = REFRESH_EVENTS.map(event => subscribeAppEvent(event, refresh))
     return () => {
       active = false
-      for (const event of REFRESH_EVENTS) window.removeEventListener(event, refresh)
+      for (const stop of stops) stop()
     }
   }, [session.authenticated, session.revision])
 

@@ -9,12 +9,13 @@ import {
   type PortfolioOverviewResponse,
   type PortfolioOverviewSection,
 } from '@diary/contracts/portfolio-overview'
-import { reviewGroupsResponseSchema, type ReviewGroups } from '@diary/contracts/review-queue'
+import type { ReviewGroups } from '@diary/contracts/review-queue'
 import { tradePlanListResponseSchema } from '@diary/contracts/trade-plan'
 import { stockWatchlistResponseSchema } from '@diary/contracts/watchlist'
 import { ActionButton, api, LoadingBlock, useUi } from './ui'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
 import { useSessionState } from './session'
+import { invalidateReviewQueue, readReviewQueue } from './reviews-resource'
 import type { ShellOutletContext } from './root'
 import { formatAmount, formatInstantIn, formatPercent as sharedFormatPercent } from './market-display'
 import { Icon } from './icons'
@@ -33,7 +34,7 @@ import './overview.css'
 type OverviewLocale = Locale
 type OverviewCopy = OverviewCopyShape
 
-type ResourceName = 'portfolioOverview' | 'reviews' | 'recent' | 'plans' | 'watchlist'
+type ResourceName = 'portfolioOverview' | 'recent' | 'plans' | 'watchlist'
 type ResourceResult = { response: Response; data?: unknown; error?: unknown }
 type ResourceState<T> = { data: T | null; error: Failure | null; loading: boolean }
 
@@ -41,8 +42,6 @@ async function requestResource(name: ResourceName, signal: AbortSignal): Promise
   switch (name) {
     case 'portfolioOverview':
       return api.GET('/api/portfolio/overview', { signal })
-    case 'reviews':
-      return api.GET('/api/reviews', { params: { query: { page: 1, limit: 20 } }, signal })
     case 'recent':
       return api.GET('/api/diaries/summary', { params: { query: { page: 1, limit: 3, sortBy: 'date-desc' } }, signal })
     case 'plans':
@@ -85,6 +84,43 @@ function useResource<T>(
     }
   }, [name, schema, retry, revision])
   return [state, () => setRetry(value => value + 1)]
+}
+
+/**
+ * The review queue is the one resource the navigation badge also reads. Sharing
+ * the request keeps the overview's first render from issuing a second identical
+ * call; retrying here invalidates the shared value first.
+ */
+function useReviewQueueResource(revision: number, failureCopy: string): [ResourceState<ReviewGroups>, () => void] {
+  const [state, setState] = useState<ResourceState<ReviewGroups>>({ data: null, error: null, loading: true })
+  const [retry, setRetry] = useState(0)
+  const failureCopyRef = useRef(failureCopy)
+  useEffect(() => {
+    failureCopyRef.current = failureCopy
+  }, [failureCopy])
+  useEffect(() => {
+    let active = true
+    setState({ data: null, error: null, loading: true })
+    readReviewQueue(revision)
+      .then(result => {
+        if (!active) return
+        if (result.ok) setState({ data: result.data, error: null, loading: false })
+        else setState({ data: null, error: apiFailure(result.error, failureCopyRef.current), loading: false })
+      })
+      .catch(() => {
+        if (active) setState({ data: null, error: apiFailure(null, failureCopyRef.current), loading: false })
+      })
+    return () => {
+      active = false
+    }
+  }, [revision, retry])
+  return [
+    state,
+    () => {
+      invalidateReviewQueue()
+      setRetry(value => value + 1)
+    },
+  ]
 }
 
 function formatInstant(value: string, locale: string, timezone: string | null, unavailable = 'Unknown') {
@@ -651,7 +687,7 @@ export default function Overview() {
   const valuation = portfolioSectionState(portfolioOverview, portfolioOverview.data?.valuation, c.failed)
   const retryAttention = retryPortfolioOverview
   const retryValuation = retryPortfolioOverview
-  const [reviews, retryReviews] = useResource('reviews', reviewGroupsResponseSchema, session.revision, c.failed)
+  const [reviews, retryReviews] = useReviewQueueResource(session.revision, c.failed)
   const [recent, retryRecent] = useResource('recent', diarySummaryListResponseSchema, session.revision, c.failed)
   const [plans, retryPlans] = useResource('plans', tradePlanListResponseSchema, session.revision, c.failed)
   const [watchlist, retryWatchlist] = useResource('watchlist', stockWatchlistResponseSchema, session.revision, c.failed)

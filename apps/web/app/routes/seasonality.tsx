@@ -17,6 +17,7 @@ import {
 } from '@diary/domain/seasonality'
 import { api, useUi } from '../ui'
 import { useSessionState } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { MarketResearchCapture } from '../market-research-capture'
 import { formatMarketValue, marketClass } from '../market-display'
 import { ToolShell, toolByHref } from '../tool-shell'
@@ -171,8 +172,14 @@ export default function Seasonality() {
   useEffect(() => {
     setTimeZone(fallbackTimezone())
   }, [])
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     if (session.authenticated !== true) return
+    if (viewerContext) {
+      if (contextViewer) setTimeZone(contextViewer.timezone)
+      return
+    }
     let active = true
     api
       .GET('/api/auth/me')
@@ -185,7 +192,7 @@ export default function Seasonality() {
     return () => {
       active = false
     }
-  }, [session.authenticated, session.revision])
+  }, [session.authenticated, session.revision, viewerContext, contextViewer?.timezone])
 
   const zone = timeZone || 'UTC'
   const now = new Date()

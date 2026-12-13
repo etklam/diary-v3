@@ -14,6 +14,7 @@ import {
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { formatSignedDecimal, formatSignedPercent, number, percent } from '../guru-format'
 import { api, useUi } from '../ui'
+import type { Locale } from '../locale-copy'
 import { guruCopy } from './gurus-copy'
 import { guruIntelligenceCopy } from '../guru-intelligence-copy'
 import './guru-intelligence.css'
@@ -496,7 +497,7 @@ function StockTable({
 }: {
   rows: NonNullable<ConsensusData | StocksData>['items']
   readyManagerCount: number
-  locale: 'en' | 'zh-TW' | 'zh-CN'
+  locale: Locale
   text: ReturnType<typeof guruIntelligenceCopy>
 }) {
   return (
@@ -616,7 +617,7 @@ function SectorTable({
   text,
 }: {
   rows: SectorsData['items']
-  locale: 'en' | 'zh-TW' | 'zh-CN'
+  locale: Locale
   text: ReturnType<typeof guruIntelligenceCopy>
 }) {
   return (

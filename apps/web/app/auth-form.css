@@ -1,0 +1,20 @@
+/* Shared authentication request-flow styles used by the sign-in/registration
+   form and the password-recovery routes. */
+.auth-request-complete {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.auth-request-complete p {
+  margin-bottom: 0;
+}
+
+.auth-request-complete button {
+  justify-self: start;
+}
+
+@media (max-width: 767px) {
+  .auth-request-complete button {
+    width: 100%;
+  }
+}

@@ -97,9 +97,21 @@ function keyPaths(node, prefix = '') {
  * legitimate design this script must not call a defect.
  */
 function alreadyTypeChecked(node) {
+  // A type annotation normally proves the locale keys are checked, but a broad
+  // annotation can also hide a copy object from this script. An object that
+  // directly declares the locale keys at its top level is copy regardless of
+  // its annotation, so keep checking it unless `defineCopy(...)` wraps it.
+  const directNames = new Set()
+  for (const property of node.properties) {
+    if (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property)) {
+      const name = propertyName(property.name)
+      if (name !== null) directNames.add(name)
+    }
+  }
+  const declaresLocales = LOCALES.every(locale => directNames.has(locale))
   let current = node.parent
   while (current) {
-    if (ts.isVariableDeclaration(current)) return current.type !== undefined
+    if (ts.isVariableDeclaration(current)) return current.type !== undefined && !declaresLocales
     if (ts.isSatisfiesExpression(current)) return true
     if (ts.isAsExpression(current)) {
       // `as const` controls widening and enforces nothing about keys, so an

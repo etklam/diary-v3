@@ -4,7 +4,6 @@ import { useSessionState } from '../session'
 import { useUi } from '../ui'
 import { Icon } from '../icons'
 import { TOOLS } from '../tool-shell'
-import '../public.css'
 
 // Public visitors never need the authenticated dashboard chunk.
 const Overview = lazy(() => import('../overview'))

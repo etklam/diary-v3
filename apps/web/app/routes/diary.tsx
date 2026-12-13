@@ -14,6 +14,7 @@ import './diary-reading.css'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { signInPath } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { buildCompanyPath, normalizeCaptureContext, type CaptureContext } from '../capture-context'
 import { diaryCopy } from '../diary-copy'
 import { defineCopy } from '../locale-copy'
@@ -61,6 +62,8 @@ type Diary = Omit<DiaryFields, 'content'> & {
 export default function DiaryPage() {
   const { t, locale } = useUi()
   const labels = diaryCopy[locale]
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   const { id } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -90,12 +93,15 @@ export default function DiaryPage() {
     setPending(true)
     setError(null)
     setDiary(null)
-    api
-      .GET('/api/auth/me')
-      .then(me => {
-        if (me.response.ok && me.data) setTimezone(me.data.data.timezone)
-      })
-      .catch(() => {})
+    if (viewerContext) {
+      if (contextViewer) setTimezone(contextViewer.timezone)
+    } else
+      api
+        .GET('/api/auth/me')
+        .then(me => {
+          if (me.response.ok && me.data) setTimezone(me.data.data.timezone)
+        })
+        .catch(() => {})
     try {
       const result = await api.GET('/api/diaries/{id}', { params: { path: { id: id ?? '' } } })
       if (result.response.ok && result.data) {
@@ -153,7 +159,7 @@ export default function DiaryPage() {
 
   useEffect(() => {
     void load()
-  }, [id])
+  }, [id, viewerContext, contextViewer?.timezone])
 
   useEffect(() => {
     setAdjacent({ prev: null, next: null })

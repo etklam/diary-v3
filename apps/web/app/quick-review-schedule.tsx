@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dispatchAppEvent } from './app-events'
 import { calendarDateInTimezone } from '@diary/domain'
 import { diaryReviewWorkflowResponseSchema } from '@diary/contracts/review'
 import { ActionButton, api } from './ui'
@@ -54,7 +55,7 @@ export function QuickReviewSchedule({
       const nextRevision = parsed.success ? parsed.data.revision : revision + 1
       const nextDueAt = parsed.success ? (parsed.data.review.reviewDueAt ?? dueIso) : dueIso
       setScheduled(timezone ? calendarDateInTimezone(dueAt, timezone) : calendarDateInTimezone(dueAt, deviceTimezone()))
-      window.dispatchEvent(new Event('diary-reminders-changed'))
+      dispatchAppEvent('diary-reminders-changed')
       onScheduled?.({ reviewDueAt: nextDueAt, revision: nextRevision })
     } catch {
       setFailure(apiFailure(null, c.reviewScheduleFailed))

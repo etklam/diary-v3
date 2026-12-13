@@ -89,7 +89,7 @@ export default function AiReports() {
   const c = aiCopy[locale]
   const confirm = useConfirm()
   const session = useSessionState()
-  const { authenticated } = useOutletContext<ShellOutletContext>()
+  const { authenticated, viewer } = useOutletContext<ShellOutletContext>()
   // Guards for async completions: the outlet remounts on session change, and
   // unmounted surfaces must never write back late responses.
   const mountedRef = useRef(true)
@@ -257,16 +257,10 @@ export default function AiReports() {
         if (result.response.ok && parsed.success) setConsent(parsed.data)
       })
       .catch(() => undefined)
-    api
-      .GET('/api/auth/me', { signal: controller.signal })
-      .then(result => {
-        if (controller.signal.aborted || !result.response.ok || !result.data) return
-        const me = result.data as { data?: { timezone?: string } }
-        if (me.data?.timezone) setTimezone(me.data.timezone)
-      })
-      .catch(() => undefined)
+    // The shell already resolved the viewer, including the account timezone.
+    if (viewer?.timezone) setTimezone(viewer.timezone)
     return () => controller.abort()
-  }, [attempt, session.revision, authenticated])
+  }, [attempt, session.revision, authenticated, viewer?.timezone])
 
   // History list; kept separate so generating never resets the whole page.
   useEffect(() => {

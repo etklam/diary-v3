@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { dispatchAppEvent } from '../app-events'
 import { Link, useBlocker, useSearchParams } from 'react-router'
 import {
   createPriceAlertRequestSchema,
@@ -13,9 +14,10 @@ import {
 import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { CaptureEntry } from '../capture-entry'
 import { useSessionState, signInPath } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { FailureNotice, apiFailure, type Failure } from '../api-error'
 import { priceAlertCopy } from '../price-alert-copy'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import { formatInstantIn } from '../market-display'
 
 type PriceAlertType = typeof priceAlertTypeSchema._output
@@ -90,13 +92,34 @@ export default function PriceAlerts() {
       window.removeEventListener('beforeunload', leave)
     }
   }, [])
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setError(null)
-    Promise.all([
-      api.GET('/api/stocks/alerts', { signal: controller.signal }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
+    const alertsRequest = api.GET('/api/stocks/alerts', { signal: controller.signal })
+    if (viewerContext) {
+      if (!contextViewer) {
+        if (viewerContext.viewerError) setError(apiFailure(null, translate.current('failed')))
+        return () => controller.abort()
+      }
+      alertsRequest
+        .then(result => {
+          if (controller.signal.aborted) return
+          const parsed = priceAlertListResponseSchema.safeParse(result.data)
+          if (!result.response.ok || !parsed.success) {
+            setError(apiFailure(result.error, translate.current('failed')))
+            return
+          }
+          setRows(parsed.data)
+          setTimezone(contextViewer.timezone)
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
+        })
+      return () => controller.abort()
+    }
+    Promise.all([alertsRequest, api.GET('/api/auth/me', { signal: controller.signal })])
       .then(([result, user]) => {
         if (controller.signal.aborted) return
         const parsed = priceAlertListResponseSchema.safeParse(result.data)
@@ -111,7 +134,7 @@ export default function PriceAlerts() {
         if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, viewerContext, contextViewer?.timezone])
 
   function clearForm() {
     dirty.current = false
@@ -175,7 +198,7 @@ export default function PriceAlerts() {
       clearForm()
       setNotice(c.success)
       retry(value => value + 1)
-      window.dispatchEvent(new Event('diary-price-alerts-changed'))
+      dispatchAppEvent('diary-price-alerts-changed')
     } catch {
       if (!controller.signal.aborted) setWriteError(apiFailure(null, t('connection')))
     } finally {
@@ -205,7 +228,7 @@ export default function PriceAlerts() {
       }
       setNotice(remove ? c.deleted : c.success)
       retry(value => value + 1)
-      window.dispatchEvent(new Event('diary-price-alerts-changed'))
+      dispatchAppEvent('diary-price-alerts-changed')
     } catch {
       if (!controller.signal.aborted) setWriteError(apiFailure(null, t('connection')))
     } finally {

@@ -22,6 +22,7 @@ import { ActionButton, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, 
 import { api } from '../api-client'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
 import { getSessionRevision, signInPath, useSessionState } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { onFormSubmitShortcut } from '../authoring-controls'
 import { clearDraftEnvelope, readDraftEnvelope, useDraftLifecycle } from '../draft-lifecycle'
 import {
@@ -45,6 +46,7 @@ import {
   marketClass,
 } from '../market-display'
 import '../trade-plan.css'
+import '../workspace-forms.css'
 
 type RequestResult<T> = { response: Response; data: T | null; failure: Failure | null }
 type PlanCopy = (typeof planCopy)[keyof typeof planCopy]
@@ -918,6 +920,8 @@ export default function TradePlan() {
     setLoading(session.authenticated !== false)
   }, [sessionIdentity, session.authenticated])
 
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     const requestRevision = session.revision
@@ -931,6 +935,18 @@ export default function TradePlan() {
     setAccountId(null)
     setLoadedAccountId(null)
     setLoadedSessionRevision(null)
+    if (viewerContext) {
+      if (!contextViewer) {
+        if (viewerContext.viewerError) {
+          setOwnerStatus('error')
+          setError(apiFailure(null, translate.current('failed')))
+        } else setOwnerStatus('pending')
+        return () => controller.abort()
+      }
+      setAccountId(contextViewer.id)
+      setOwnerStatus('ready')
+      return () => controller.abort()
+    }
     setOwnerStatus('pending')
     api
       .GET('/api/auth/me', { signal: controller.signal })
@@ -955,7 +971,7 @@ export default function TradePlan() {
         }
       })
     return () => controller.abort()
-  }, [session.authenticated, session.revision, attempt])
+  }, [session.authenticated, session.revision, attempt, viewerContext, contextViewer?.id])
 
   useEffect(() => {
     const generation = ++viewGeneration.current

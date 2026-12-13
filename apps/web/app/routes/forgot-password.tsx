@@ -6,6 +6,7 @@ import { api, useUi } from '../ui'
 import { AuthPage } from '../auth-page'
 import { authAsideCopy } from '../auth-copy'
 import './registration-complete.css'
+import '../auth-form.css'
 import { resolveAccountRecoverySupportUrl } from '../account-recovery-support.server'
 
 export function loader() {

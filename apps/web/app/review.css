@@ -173,27 +173,6 @@
 }
 
 /* Save status mirrors the editor's save-status pattern. */
-.save-status {
-  font-size: 0.875rem;
-}
-
-.save-status:empty {
-  visibility: hidden;
-}
-
-.save-status.is-dirty {
-  color: var(--tint-warn-text);
-}
-
-.save-status.is-saving {
-  color: var(--muted);
-}
-
-.save-status.is-failed {
-  color: var(--negative);
-  font-weight: 600;
-}
-
 .review-restore {
   display: flex;
   flex-wrap: wrap;

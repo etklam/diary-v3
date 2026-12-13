@@ -7,7 +7,7 @@ import { ActionButton, api, useUi } from './ui'
 import { AuthPage } from './auth-page'
 import { authAsideCopy } from './auth-copy'
 import { recoveryPathOffered } from './auth-recovery'
-import './routes/registration-complete.css'
+import './auth-form.css'
 
 const copy = {
   'zh-TW': {

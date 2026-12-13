@@ -13,6 +13,7 @@ import { api } from './api-client'
 import { Markdown } from './markdown'
 import { apiFailure } from './api-error'
 import { useConfirm, useUi } from './ui'
+import type { Locale } from './locale-copy'
 import './article-languages.css'
 
 type Provider = 'edge' | 'ai'
@@ -257,7 +258,7 @@ export function ArticleLanguagesPanel({
   onAutoTranslateEnabledChange: (enabled: boolean) => void
   access: PostAccess
   sourceDirty: boolean
-  locale: 'zh-TW' | 'zh-CN' | 'en'
+  locale: Locale
 }) {
   const c = copy[locale]
   const { t } = useUi()

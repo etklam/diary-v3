@@ -1,0 +1,295 @@
+/* Shared workspace page, form, list, filter and picker styles.
+   These rules are used by unrelated management routes; trade-specific
+   execution and comparison styles stay in trade-plan.css. */
+.plan-page {
+  max-width: 1200px;
+  overflow-wrap: anywhere;
+}
+
+.plan-header,
+.plan-pagination {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-5);
+  flex-wrap: wrap;
+}
+
+.plan-header h1 {
+  margin-bottom: var(--space-3);
+}
+
+.plan-header .lede {
+  margin-bottom: 0;
+}
+
+.plan-form {
+  margin-top: var(--space-8);
+  /* Audit UI-090: keep the save action visually separate from the next section. */
+  margin-bottom: var(--space-6);
+}
+
+.plan-form fieldset {
+  min-width: 0;
+  margin: var(--space-6) 0;
+  padding: var(--space-6) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.plan-form legend {
+  padding-right: var(--space-4);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6);
+}
+
+.plan-grid label {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Text fields fill the column so the grid reads as one aligned form; a select
+   stays the width of its own options (see the select rule in styles.css). */
+.plan-grid input:not([type='checkbox']),
+.plan-grid textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* A checkbox is a choice, not a field: it keeps its intrinsic size and sits on
+   one baseline beside its label text, rather than stacking under it the way the
+   label-over-field rule above arranges text inputs. */
+.plan-grid label:has(> input[type='checkbox']) {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  justify-items: start;
+}
+
+.plan-wide {
+  grid-column: 1 / -1;
+}
+
+.plan-list {
+  padding: 0;
+  list-style: none;
+}
+
+.plan-list li {
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--border);
+}
+
+.plan-list h2 {
+  overflow-wrap: anywhere;
+}
+
+.plan-list dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+
+.plan-list dd {
+  margin: var(--space-2) 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-filters {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: var(--space-8) 0;
+}
+
+.plan-filters label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.plan-filters small {
+  max-width: 64ch;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.plan-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: calc(-1 * var(--space-4)) 0 var(--space-6);
+  align-items: center;
+}
+
+.plan-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.875rem;
+}
+
+.plan-filter-chip button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.plan-pagination {
+  justify-content: flex-start;
+  margin-top: var(--space-6);
+}
+
+.plan-dialog {
+  width: min(760px, calc(100% - 32px));
+  max-height: min(760px, calc(100dvh - 48px));
+  padding: var(--space-6);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-2);
+}
+
+.plan-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.plan-dialog-header,
+.plan-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.plan-dialog-header h2 {
+  margin: 0;
+}
+
+.plan-dialog-footer {
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}
+
+.picker-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: var(--space-5) 0;
+}
+
+.picker-filters label {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.picker-filters label:first-child {
+  grid-column: span 2;
+}
+
+.picker-results {
+  min-height: 10rem;
+}
+
+.picker-list {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.picker-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.picker-list li > div,
+.picker-list label > span {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.picker-list time {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.diary-picker {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.linked-diary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--muted-surface);
+}
+
+.linked-diary .secondary {
+  margin-inline-start: auto;
+}
+
+@media (max-width: 767px) {
+  .plan-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plan-filters label {
+    width: 100%;
+  }
+
+  .plan-form fieldset {
+    margin-top: var(--space-8);
+  }
+
+  .plan-dialog {
+    width: 100%;
+    max-width: none;
+    max-height: none;
+    min-height: 100dvh;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    padding: var(--space-4) var(--space-4) calc(var(--space-4) + env(safe-area-inset-bottom));
+  }
+
+  .picker-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .picker-filters label:first-child {
+    grid-column: auto;
+  }
+}

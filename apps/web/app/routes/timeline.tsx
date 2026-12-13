@@ -10,11 +10,11 @@ import { signInPath } from '../session'
 import { TimelineModeSwitch } from '../timeline-mode-switch'
 import { Icon, type IconName } from '../icons'
 import { ledgerEmotions } from '../ledger-copy'
+import type { Locale } from '../locale-copy'
 import { formatAmount, formatQuantity } from '../market-display'
 import '../timeline.css'
 
 type Copy = (typeof timelineCopy)['en']
-type Locale = 'zh-TW' | 'zh-CN' | 'en'
 
 const KIND_ICON: Record<ActivityEvent['kind'], IconName> = {
   DIARY: 'book',

@@ -30,7 +30,7 @@ const allowed = new Map([
   ['achievements.css::.achievement-list time', '<time> is mono globally (styles.css)'],
   ['alerts.css::.reminders-page time', '<time> is mono globally'],
   ['company-context.css::.company-context-list time', '<time> is mono globally'],
-  ['trade-plan.css::.picker-list time', '<time> is mono globally'],
+  ['workspace-forms.css::.picker-list time', '<time> is mono globally'],
   ['markdown.css::.safe-markdown td.num, .safe-markdown th.num', '.num is mono globally'],
   ['command-palette.css::.palette-hint', 'keyboard hint prose'],
   ['command-palette.css::.palette-detail', 'result subtitle prose'],

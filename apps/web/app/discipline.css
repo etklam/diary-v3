@@ -1,0 +1,272 @@
+/* ---- Discipline page: a reading surface for your own rules ---- */
+
+/* The documented reading/editor measure; the page is read far more often than
+   it is managed, so it stays bounded instead of spanning the data width. */
+.discipline-page {
+  max-width: 880px;
+}
+
+.discipline-header {
+  align-items: baseline;
+}
+
+.discipline-count {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.discipline-status:empty {
+  display: none;
+}
+
+/* The principle text is the content of this page. DESIGN.md sanctions the serif
+   voice here as well as on the trade-plan notes: both are authored sentences a
+   person re-reads, not working figures. */
+.discipline-sentence {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.75;
+}
+
+.discipline-list {
+  padding: 0;
+  list-style: none;
+  counter-reset: principle;
+}
+
+.discipline-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-4);
+  align-items: start;
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--border);
+  counter-increment: principle;
+}
+
+.discipline-row::before {
+  content: counter(principle, decimal-leading-zero);
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+/* Row controls are quiet by rule: they must never outweigh the sentence. */
+.discipline-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  justify-content: flex-end;
+}
+
+.discipline-icon-button {
+  padding: 6px;
+  min-width: 36px;
+  justify-content: center;
+}
+
+.discipline-row-editing {
+  background: var(--surface-sunken);
+}
+
+.discipline-edit,
+.discipline-edit fieldset {
+  grid-column: 1 / -1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.discipline-edit textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.discipline-edit .actions {
+  margin-top: var(--space-3);
+}
+
+.discipline-meta {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+}
+
+.discipline-locked,
+.discipline-counter {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-sm);
+}
+
+.discipline-shortcut {
+  align-self: center;
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.discipline-draw-button {
+  margin-top: var(--space-5);
+}
+
+/* The drawn principle: a sunken well bounded by a hairline. It is in-page
+   content, so it carries no elevation. */
+.discipline-draw {
+  margin: var(--space-5) 0 var(--space-6);
+  padding: var(--space-6);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-sunken);
+}
+
+.discipline-draw-label {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.discipline-draw-number {
+  color: var(--text);
+  font-family: var(--font-mono);
+}
+
+.discipline-draw .discipline-sentence {
+  font-size: 1.375rem;
+}
+
+.discipline-draw .actions {
+  margin-top: var(--space-5);
+}
+
+.discipline-example,
+.discipline-doomed {
+  margin: 0;
+}
+
+.discipline-example q,
+.discipline-doomed q {
+  font-family: var(--font-serif);
+  font-style: normal;
+}
+
+.discipline-add {
+  margin-top: var(--space-6);
+}
+
+/* Import and share: used rarely, so it stays behind a disclosure and splits
+   the two opposite directions into their own ruled regions. */
+.discipline-transfer {
+  margin-top: var(--space-10);
+  border-top: 1px solid var(--border-strong);
+  padding-top: var(--space-4);
+}
+
+.discipline-transfer > summary {
+  font-weight: 600;
+}
+
+.discipline-transfer-body {
+  margin-top: var(--space-6);
+}
+
+.discipline-transfer fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.discipline-fields {
+  display: grid;
+  gap: var(--space-5);
+}
+
+/* Label and control are associated with for/id rather than nesting, so an
+   assistive name never absorbs the field value; this div restores the stacking. */
+.discipline-field,
+.discipline-fields label {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.discipline-field > textarea,
+.discipline-field > input:not([type='checkbox']) {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.discipline-checkbox {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+}
+
+.discipline-checkbox input {
+  width: var(--space-5);
+  height: var(--space-5);
+  min-height: var(--space-5);
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+.discipline-preview li {
+  overflow-wrap: anywhere;
+}
+
+.discipline-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+}
+
+.discipline-link-row label {
+  flex: 1 1 18rem;
+}
+
+@media (min-width: 768px) {
+  .discipline-row::before {
+    grid-column: auto;
+    grid-row: 1;
+    padding-top: 4px;
+  }
+
+  .discipline-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .discipline-edit,
+  .discipline-edit fieldset {
+    grid-column: 2 / -1;
+  }
+}
+
+@media (max-width: 767px) {
+  .discipline-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .discipline-row-actions {
+    justify-content: flex-start;
+  }
+
+  .discipline-sentence {
+    font-size: 1.125rem;
+  }
+
+  .discipline-draw .discipline-sentence {
+    font-size: 1.1875rem;
+  }
+}

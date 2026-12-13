@@ -12,7 +12,9 @@ import { calendarDateInTimezone } from '@diary/domain'
 import { ActionButton, api, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import '../achievements.css'
+import '../workspace-forms.css'
 
 const copy = {
   en: {
@@ -221,16 +223,42 @@ export default function Achievements() {
     }
   }, [])
 
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setGoals(null)
     setRows(null)
     setError(null)
-    Promise.all([
-      api.GET('/api/goals', { signal: controller.signal }),
-      api.GET('/api/achievements', { signal: controller.signal }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
+    const goalsRequest = api.GET('/api/goals', { signal: controller.signal })
+    const achievementsRequest = api.GET('/api/achievements', { signal: controller.signal })
+    if (viewerContext) {
+      if (!contextViewer) {
+        if (viewerContext.viewerError) setError(apiFailure(null, translate.current('failed')))
+        return () => controller.abort()
+      }
+      Promise.all([goalsRequest, achievementsRequest])
+        .then(([goalResult, achievementResult]) => {
+          if (controller.signal.aborted) return
+          const parsedGoals = goalListSchema.safeParse(goalResult.data)
+          const parsedRows = achievementListSchema.safeParse(achievementResult.data)
+          if (!goalResult.response.ok || !parsedGoals.success)
+            setError(apiFailure(goalResult.error, translate.current('failed')))
+          else if (!achievementResult.response.ok || !parsedRows.success)
+            setError(apiFailure(achievementResult.error, translate.current('failed')))
+          else {
+            setTimezone(contextViewer.timezone)
+            setClock(new Date())
+            setGoals(parsedGoals.data)
+            setRows(parsedRows.data)
+          }
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
+        })
+      return () => controller.abort()
+    }
+    Promise.all([goalsRequest, achievementsRequest, api.GET('/api/auth/me', { signal: controller.signal })])
       .then(([goalResult, achievementResult, accountResult]) => {
         if (controller.signal.aborted) return
         const parsedGoals = goalListSchema.safeParse(goalResult.data)
@@ -252,7 +280,7 @@ export default function Achievements() {
         if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, viewerContext, contextViewer?.timezone])
 
   const reload = () => retry(value => value + 1)
 

@@ -4,6 +4,7 @@ import { createWebSession } from '@diary/api-client'
 import { clearPrivateServiceWorkerCache } from './pwa-client'
 import { clearRecentVisits } from './recent-visits'
 import { safeAuthReturnPath } from './return-paths'
+import { dispatchAppEvent } from './app-events'
 
 export const CHART_DRAWINGS_STORAGE_PREFIX = 'diary-chart-drawings:'
 // Return-destination rules live in their own module; re-exported so existing
@@ -231,7 +232,7 @@ export const articleCacheInvalidationEvent = 'diary-article-cache-invalidated'
 /** Ask mounted article routes and other tabs to discard loader data after a mutation. */
 export function invalidateArticleCache() {
   if (typeof window === 'undefined') return
-  window.dispatchEvent(new Event(articleCacheInvalidationEvent))
+  dispatchAppEvent('diary-article-cache-invalidated')
   try {
     localStorage.setItem(articleCacheInvalidationEvent, String(Date.now()))
   } catch {

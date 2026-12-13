@@ -21,9 +21,10 @@ import { stockSymbolSchema } from '@diary/contracts/watchlist'
 import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { signInPath, useSessionState } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { onFormSubmitShortcut } from '../authoring-controls'
 import { thesisCopy } from '../thesis-copy'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import '../review.css'
 const fields = [
   'summary',
@@ -93,6 +94,8 @@ export default function ThesisPage() {
       window.removeEventListener('beforeunload', unload)
     }
   }, [])
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setData(null)
@@ -101,23 +104,39 @@ export default function ThesisPage() {
       setError({ message: translate.current('failed'), code: 'SYS_VALIDATION_ERROR', fields: [] })
       return
     }
-    Promise.all([
-      api.GET('/api/stocks/{symbol}/thesis', {
-        params: { path: { symbol }, query: { limit: 100 } },
-        signal: controller.signal,
-      }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
-      .then(([result, user]) => {
+    if (viewerContext && !contextViewer) {
+      if (viewerContext.viewerError) setError(apiFailure(null, translate.current('failed')))
+      return () => controller.abort()
+    }
+    const thesisRequest = api.GET('/api/stocks/{symbol}/thesis', {
+      params: { path: { symbol }, query: { limit: 100 } },
+      signal: controller.signal,
+    })
+    const accountRequest =
+      viewerContext && contextViewer
+        ? Promise.resolve({
+            ok: true,
+            id: contextViewer.id,
+            timezone: contextViewer.timezone,
+            error: undefined as unknown,
+          })
+        : api.GET('/api/auth/me', { signal: controller.signal }).then(user => ({
+            ok: user.response.ok && Boolean(user.data),
+            id: user.data?.data.id ?? '',
+            timezone: user.data?.data.timezone ?? 'UTC',
+            error: user.error as unknown,
+          }))
+    Promise.all([thesisRequest, accountRequest])
+      .then(([result, account]) => {
         if (controller.signal.aborted) return
         const parsed = investmentThesisResponseSchema.safeParse(result.data)
-        if (!parsed.success || !user.data || !user.response.ok) {
-          setError(apiFailure(result.error ?? user.error, translate.current('failed')))
+        if (!parsed.success || !account.ok) {
+          setError(apiFailure(result.error ?? account.error, translate.current('failed')))
           return
         }
         setData(parsed.data)
-        setOwner(user.data.data.id)
-        setTimezone(user.data.data.timezone)
+        setOwner(account.id)
+        setTimezone(account.timezone)
         const thesis = parsed.data.thesis
         setDraft(
           Object.fromEntries([
@@ -125,7 +144,7 @@ export default function ThesisPage() {
             ...fields.map(field => [field, thesis?.[field] ?? '']),
           ]),
         )
-        setDue(thesis?.reviewDueAt ? accountLocalTime(thesis.reviewDueAt, user.data.data.timezone) : '')
+        setDue(thesis?.reviewDueAt ? accountLocalTime(thesis.reviewDueAt, account.timezone) : '')
         dirty.current = reviewDirty.current
         thesisDirty.current = false
       })
@@ -133,7 +152,7 @@ export default function ThesisPage() {
         if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
-  }, [symbol, attempt])
+  }, [symbol, attempt, viewerContext, contextViewer?.id, contextViewer?.timezone])
   async function submit(isReview: boolean) {
     if (request.current) return
     const choices = accountTimeChoices(due, timezone)

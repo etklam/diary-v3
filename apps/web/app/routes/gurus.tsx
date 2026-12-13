@@ -7,6 +7,7 @@ import { compactUsd, number, percent, shortDate } from '../guru-format'
 import { api, useUi } from '../ui'
 import { publicPageMeta } from '../route-meta'
 import { guruCopy, type GuruCopy } from './gurus-copy'
+import type { Locale } from '../locale-copy'
 import './gurus.css'
 
 export const meta = publicPageMeta('/gurus')
@@ -282,7 +283,7 @@ function GuruCard({
   onFollowChange,
 }: {
   entry: GuruDirectoryItem
-  locale: 'en' | 'zh-TW' | 'zh-CN'
+  locale: Locale
   copy: GuruCopy
   onFollowChange: (following: boolean, followerCount: number) => void
 }) {

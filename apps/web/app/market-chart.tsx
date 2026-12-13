@@ -70,6 +70,7 @@ import {
   marketClass,
 } from './market-display'
 import { useSessionState } from './session'
+import { useOptionalViewer } from './shell-context'
 import { api, useUi } from './ui'
 import './market-chart.css'
 
@@ -475,8 +476,11 @@ export default function MarketChart({
     }
   }, [])
 
-  // Fetch the account identifier strictly for authenticated sessions so guest
-  // visits never touch private endpoints or device-local drawing storage.
+  // The shell already holds the viewer. Only a standalone render (a focused
+  // test or an embed outside the shell) falls back to its own account read, so
+  // guest visits never touch private endpoints or device-local drawing storage.
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     if (session.authenticated !== true) {
       setAccountId(null)
@@ -485,6 +489,10 @@ export default function MarketChart({
       setDraftAnchor(null)
       setHoverAnchor(null)
       setReplay(exitBarReplay())
+      return
+    }
+    if (viewerContext) {
+      setAccountId(contextViewer?.id ?? null)
       return
     }
     const controller = new AbortController()
@@ -498,7 +506,7 @@ export default function MarketChart({
         if (!controller.signal.aborted) setAccountId(null)
       })
     return () => controller.abort()
-  }, [session.authenticated, session.identity])
+  }, [session.authenticated, session.identity, viewerContext, contextViewer?.id])
 
   useEffect(() => {
     setActiveTool('none')

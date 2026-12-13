@@ -12,7 +12,7 @@ import { invalidateArticleCache, signInPath, wasExplicitSignOut } from './sessio
 import { api } from './api-client'
 import { Markdown } from './markdown'
 import './diary-editor.css'
-import './trade-plan.css'
+import './article-access.css'
 import { useConfirm, useUi } from './ui'
 import { apiFailure, FailureNotice, invalidField, type Failure } from './api-error'
 import type { ShellOutletContext } from './root'

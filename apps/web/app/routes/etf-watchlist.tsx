@@ -5,7 +5,7 @@ import { etfWatchlistListSchema, etfWatchlistCreateSchema } from '@diary/contrac
 import { ActionButton, api, useUi } from '../ui'
 import { signInPath } from '../session'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import { formatAmount } from '../market-display'
 const copy = {
   en: {

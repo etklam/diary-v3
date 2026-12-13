@@ -12,7 +12,7 @@ import { useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { TranslationBatch } from '../admin-translation-batch'
 import { formatInstantUtc } from '../market-display'
-import '../trade-plan.css'
+import '../workspace-forms.css'
 import './admin-blog.css'
 
 const copy = {

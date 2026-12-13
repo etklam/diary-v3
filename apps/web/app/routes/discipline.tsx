@@ -9,10 +9,12 @@ import {
 } from '@diary/contracts/discipline'
 import { ActionButton, api, useConfirm, useUi } from '../ui'
 import { signInPath, useSessionState } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { FailureNotice, apiFailure, type Failure } from '../api-error'
 import { disciplineCopy, principleCount, principleNumber } from '../discipline-copy'
 import { Icon } from '../icons'
-import '../trade-plan.css'
+import '../workspace-forms.css'
+import '../discipline.css'
 const LIMIT = 255,
   COUNTER_FROM = 200,
   STATUS_MS = 6000
@@ -93,13 +95,34 @@ export default function Discipline() {
       window.removeEventListener('beforeunload', leave)
     }
   }, [])
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     const controller = new AbortController()
     setError(null)
-    Promise.all([
-      api.GET('/api/discipline', { signal: controller.signal }),
-      api.GET('/api/auth/me', { signal: controller.signal }),
-    ])
+    const disciplineRequest = api.GET('/api/discipline', { signal: controller.signal })
+    if (viewerContext) {
+      if (!contextViewer) {
+        if (viewerContext.viewerError) setError(apiFailure(null, translate.current('failed')))
+        return () => controller.abort()
+      }
+      disciplineRequest
+        .then(result => {
+          if (controller.signal.aborted) return
+          const parsed = disciplineListSchema.safeParse(result.data)
+          if (!result.response.ok || !parsed.success) {
+            setError(apiFailure(result.error, translate.current('failed')))
+            return
+          }
+          setRows(parsed.data)
+          setTimezone(contextViewer.timezone)
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
+        })
+      return () => controller.abort()
+    }
+    Promise.all([disciplineRequest, api.GET('/api/auth/me', { signal: controller.signal })])
       .then(([result, user]) => {
         if (controller.signal.aborted) return
         const parsed = disciplineListSchema.safeParse(result.data)
@@ -114,7 +137,7 @@ export default function Discipline() {
         if (!controller.signal.aborted) setError(apiFailure(null, translate.current('connection')))
       })
     return () => controller.abort()
-  }, [attempt])
+  }, [attempt, viewerContext, contextViewer?.timezone])
   function clear() {
     setContent('')
   }

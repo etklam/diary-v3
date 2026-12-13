@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Links,
   Meta,
@@ -39,11 +39,15 @@ const DiaryNavigation = lazy(() => import('./diary-navigation').then(module => (
 const PwaStatus = lazy(() => import('./pwa').then(module => ({ default: module.PwaStatus })))
 const ShortcutsDialog = lazy(() => import('./shortcuts-dialog').then(module => ({ default: module.ShortcutsDialog })))
 import { pageTitle } from './page-title'
+import type { Locale } from './locale-copy'
 import { isAdminPath, shellChrome } from './shell-chrome'
 import { NavigationProgress } from './navigation-progress'
 import { useCspNonce } from './csp-nonce'
 import { recordRecentVisit, visitTargetFromRoute } from './recent-visits'
 import { registerFor } from './registers'
+import { ViewerContext, type ShellOutletContext, type Viewer } from './shell-context'
+
+export type { ShellOutletContext, Viewer } from './shell-context'
 
 export const meta: MetaFunction = () => [{ title: 'Trade basic — Investment decision diary' }]
 
@@ -124,7 +128,7 @@ function PreferencesControls({ mobile = false, compact = false }: { mobile?: boo
           disabled={!ready || !localeReady}
           data-testid={mobile ? 'mobile-locale-select' : 'locale-select'}
           value={locale}
-          onChange={e => setLocale(e.target.value as 'zh-TW' | 'zh-CN' | 'en')}
+          onChange={e => setLocale(e.target.value as Locale)}
         >
           <option value="zh-TW">繁體中文</option>
           <option value="zh-CN">简体中文</option>
@@ -387,6 +391,15 @@ function Shell() {
   // explanation was unreachable as a resting state, so it only ever flashed
   // before the redirect landed. Each admin route still reports its own
   // authorization failure for the data it owns.
+  // One stable value for both the shell-wide context and the outlet context, so
+  // a consumer's effect keyed on it does not rerun on unrelated shell renders.
+  // Declared before the pending return so the hook order is stable in every
+  // chrome state.
+  const refreshViewer = useCallback(() => setViewerAttempt(value => value + 1), [])
+  const viewerContext: ShellOutletContext = useMemo(
+    () => ({ authenticated: session.authenticated, viewer, viewerError, refreshViewer }),
+    [session.authenticated, viewer, viewerError, refreshViewer],
+  )
   const chrome = shellChrome(location.pathname, session.authenticated, role)
   if (chrome === 'pending')
     return (
@@ -416,7 +429,7 @@ function Shell() {
   // Only the surrounding chrome — header and footer, or sidebar, palette and
   // diary navigation — is mounted and unmounted.
   return (
-    <>
+    <ViewerContext value={viewerContext}>
       <a className="skip" href="#main">
         {t('skip')}
       </a>
@@ -554,15 +567,7 @@ function Shell() {
           <Suspense fallback={null}>
             <PwaStatus />
           </Suspense>
-          <Outlet
-            context={{
-              authenticated: session.authenticated,
-              viewer,
-              viewerError,
-              refreshViewer: () => setViewerAttempt(value => value + 1),
-            }}
-            key={session.identity}
-          />
+          <Outlet context={viewerContext} key={session.identity} />
         </main>
         {publicChrome ? (
           <footer className="public-footer">
@@ -600,19 +605,8 @@ function Shell() {
           </Suspense>
         )}
       </div>
-    </>
+    </ViewerContext>
   )
-}
-
-export type Viewer = { id: string; role: 'USER' | 'ADMIN'; timezone: string }
-
-export type ShellOutletContext = {
-  authenticated: boolean | null
-  viewer: Viewer | null
-  /** The viewer request failed. Distinct from a signed-out `viewer: null`. */
-  viewerError: boolean
-  /** Ask for the viewer again — retry after a failure, or re-read after a write. */
-  refreshViewer: () => void
 }
 
 export default function App() {

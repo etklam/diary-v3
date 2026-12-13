@@ -18,8 +18,8 @@ import { signInPath } from '../session'
 import { api, Disclosure, DisclosureSummary, LoadingBlock, useUi } from '../ui'
 import './admin-institutional-mappings.css'
 import { formatInstantUtc } from '../market-display'
+import type { Locale } from '../locale-copy'
 
-type Locale = 'zh-TW' | 'zh-CN' | 'en'
 type Filter = '' | 'UNRESOLVED' | 'AMBIGUOUS' | 'MANUAL_OVERRIDE'
 type SecurityChoice = Pick<InstitutionalSecurity, 'id' | 'issuer' | 'titleOfClass' | 'status' | 'identifiers'> &
   Partial<Pick<InstitutionalSecurity, 'sourceUrl'>>

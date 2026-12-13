@@ -1,4 +1,4 @@
-type Locale = 'zh-TW' | 'zh-CN' | 'en'
+import type { Locale } from './locale-copy'
 
 const privatePageTitles: Array<{ matches: (path: string) => boolean; title: Record<Locale, string> }> = [
   {

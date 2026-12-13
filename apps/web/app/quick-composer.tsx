@@ -16,6 +16,8 @@ import {
 import { ActionButton, api, Disclosure, DisclosureSummary, useConfirm, useUi } from './ui'
 import './diary-editor.css'
 import { signInPath, useSessionState, wasExplicitSignOut } from './session'
+import { useOptionalViewer } from './shell-context'
+import { dispatchAppEvent } from './app-events'
 import { apiFailure, FailureNotice, invalidField, type Failure } from './api-error'
 import { QuickFields } from './quick-fields'
 import { Markdown } from './markdown'
@@ -222,6 +224,11 @@ export function QuickComposer({
   // keeps the identity, so the read that is already in flight is still the right
   // one and the account never has to be discarded and re-fetched mid-write.
   const signedOut = session.authenticated === false
+  // The shell already knows the viewer and the sidebar quick composer renders
+  // outside the router outlet, so it reads that state when present and only
+  // falls back to its own account request in a standalone render.
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   useEffect(() => {
     let active = true
     const identity = session.identity
@@ -232,6 +239,28 @@ export function QuickComposer({
         active = false
       }
     const live = () => active && sessionRef.current.authenticated !== false && sessionRef.current.identity === identity
+    if (viewerContext) {
+      if (!contextViewer) {
+        if (viewerContext.viewerError) setError(true)
+        return () => {
+          active = false
+        }
+      }
+      const id = contextViewer.id
+      if (confirmedId.current && confirmedId.current !== id) {
+        typed.current = false
+        setGeneration(value => value + 1)
+      }
+      confirmedId.current = id
+      setAccount({
+        id,
+        date: initialDate ?? calendarDateInTimezone(new Date(), contextViewer.timezone),
+        timezone: contextViewer.timezone,
+      })
+      return () => {
+        active = false
+      }
+    }
     api
       .GET('/api/auth/me')
       .then(result => {
@@ -256,7 +285,7 @@ export function QuickComposer({
     return () => {
       active = false
     }
-  }, [attempt, initialDate, signedOut, session.identity])
+  }, [attempt, initialDate, signedOut, session.identity, viewerContext, contextViewer?.id, contextViewer?.timezone])
   if (session.authenticated === false)
     return (
       <>
@@ -891,7 +920,7 @@ function Composer({
         } catch {
           /* In-memory draft cleared on success. */
         }
-        window.dispatchEvent(new Event('diary-quick-saved'))
+        dispatchAppEvent('diary-quick-saved')
         setForm(empty(incomingDate))
         setSavedDraft(false)
         setLookupAttempt(value => value + 1)

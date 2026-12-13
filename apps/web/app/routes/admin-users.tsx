@@ -10,6 +10,7 @@ import {
 import { authUserResponseSchema } from '@diary/contracts'
 import { api, useConfirm, useUi } from '../ui'
 import { signInPath } from '../session'
+import { useOptionalViewer } from '../shell-context'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import './admin-users.css'
 
@@ -180,6 +181,8 @@ export default function AdminUsers() {
   const [roleDrafts, setRoleDrafts] = useState<Record<string, Role>>({})
   const [pending, setPending] = useState<string | null>(null)
   const [currentUserId, setCurrentUserId] = useState<string | null>(null)
+  const viewerContext = useOptionalViewer()
+  const contextViewer = viewerContext?.viewer ?? null
   const [notice, setNotice] = useState('')
   const [failure, setFailure] = useState<Failure | null>(null)
   // Copy is presentation-only: a locale change must not reload admin data.
@@ -235,17 +238,21 @@ export default function AdminUsers() {
         if (result.response.ok && parsed.success) setRecent(parsed.data)
       })
       .catch(() => undefined)
-    const loadCurrentUser = api
-      .GET('/api/auth/me', { signal: controller.signal })
-      .then(result => {
-        if (controller.signal.aborted) return
-        const parsed = authUserResponseSchema.safeParse(result.data)
-        if (result.response.ok && parsed.success) setCurrentUserId(parsed.data.data.id)
-      })
-      .catch(() => undefined)
+    const loadCurrentUser = viewerContext
+      ? Promise.resolve().then(() => {
+          if (!controller.signal.aborted && contextViewer) setCurrentUserId(contextViewer.id)
+        })
+      : api
+          .GET('/api/auth/me', { signal: controller.signal })
+          .then(result => {
+            if (controller.signal.aborted) return
+            const parsed = authUserResponseSchema.safeParse(result.data)
+            if (result.response.ok && parsed.success) setCurrentUserId(parsed.data.data.id)
+          })
+          .catch(() => undefined)
     void Promise.all([loadUsers, loadStats, loadRecent, loadCurrentUser])
     return () => controller.abort()
-  }, [attempt, page, submittedSearch])
+  }, [attempt, page, submittedSearch, viewerContext, contextViewer?.id])
 
   async function updateRole(row: AdminUserListItem) {
     const role = roleDrafts[row.id] ?? row.role

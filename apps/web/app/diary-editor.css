@@ -105,27 +105,6 @@
   margin-top: var(--space-4);
 }
 
-.save-status {
-  font-size: 0.875rem;
-}
-
-.save-status:empty {
-  visibility: hidden;
-}
-
-.save-status.is-dirty {
-  color: var(--tint-warn-text);
-}
-
-.save-status.is-saving {
-  color: var(--muted);
-}
-
-.save-status.is-failed {
-  color: var(--negative);
-  font-weight: 600;
-}
-
 @media (max-width: 767px) {
   .editor-content {
     min-height: min(52dvh, 460px);
