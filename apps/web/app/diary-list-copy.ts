@@ -135,3 +135,5 @@ export const diaryListCopy = defineCopy(
     },
   },
 )
+
+export type DiaryListCopy = (typeof diaryListCopy)['zh-TW']

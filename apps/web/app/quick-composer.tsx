@@ -1,16 +1,13 @@
 import { CompanyContextInput, companyContextCopy, parseCompanyContext } from './company-context-input'
-import { recentClosedTradeSchema } from '@diary/contracts/ledger'
 import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from 'react'
 import { clearDraftEnvelope, useDraftLifecycle } from './draft-lifecycle'
-import { Link, useBlocker, useNavigate } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import {
   calendarDateInTimezone,
-  createEmptyQuickNoteTemplateData,
   deriveQuickTitle,
   generateTemplateDraft,
   mergeQuickTemplate,
   quickSnippets,
-  type QuickNoteTemplateData,
   type QuickNoteTemplateKind,
 } from '@diary/domain'
 import { ActionButton, api, Disclosure, DisclosureSummary, useConfirm, useUi } from './ui'
@@ -27,7 +24,6 @@ import { CaptureReminder, VoiceCapture } from './quick-capture-tools'
 import { NO_AUTOMATIC_SESSION_RETRY_HEADER } from '@diary/api-client'
 import {
   buildCapturePath,
-  buildCompanyPath,
   composeSharedContent,
   normalizeCaptureContext,
   type CaptureContext,
@@ -35,7 +31,6 @@ import {
   type CaptureShare,
 } from './capture-context'
 import { CaptureNotice } from './capture-notice'
-import { QuickReviewSchedule } from './quick-review-schedule'
 import { useRecentTags } from './recent-tags'
 import {
   applyMarkdownFormat,
@@ -48,134 +43,17 @@ import {
   type MarkdownFormatAction,
 } from './authoring-controls'
 import { diaryResponseSchema, type DiaryResponse } from '@diary/contracts'
-export type Draft = {
-  date: string
-  title: string
-  content: string
-  tags: string
-  stockSymbols: string
-  kind: QuickNoteTemplateKind
-  data: QuickNoteTemplateData
-  mode: 'create' | 'append'
-  titleTouched: boolean
-  contentTouched: boolean
-  applied: string
-  captureContext?: CaptureContext
-  uncertain?: boolean
-}
-type Snippet = { id: string; name: string; content: string }
-function isDefiniteAppendRejection(status: number, code?: string) {
-  if (status === 400) return code === 'SYS_VALIDATION_ERROR'
-  if (status === 401)
-    return (
-      code === 'AUTH_UNAUTHORIZED' ||
-      code === 'AUTH_TOKEN_INVALID' ||
-      code === 'AUTH_TOKEN_EXPIRED' ||
-      code === 'AUTH_TOKEN_NOT_FOUND' ||
-      code === 'AUTH_TOKEN_REVOKED'
-    )
-  if (status === 403) return code === 'AUTH_FORBIDDEN' || code === 'CSRF_FAILED'
-  return status === 409 && code === 'DIARY_ALREADY_EXISTS'
-}
-function empty(date: string, stockSymbols = '', captureContext?: CaptureContext, content = ''): Draft {
-  return {
-    date,
-    title: '',
-    content,
-    tags: '',
-    stockSymbols: stockSymbols.trim(),
-    kind: 'blank',
-    data: createEmptyQuickNoteTemplateData(),
-    mode: 'create',
-    titleTouched: false,
-    /* Shared text is the author's own content: a template must never overwrite it. */ contentTouched: Boolean(content),
-    applied: '',
-    ...(captureContext ? { captureContext } : {}),
-  }
-}
-export function draftValueForStorage(form: Draft, uncertain = false): Draft {
-  return uncertain ? { ...form, uncertain: true } : form
-}
-export function readDraft(key: string): Draft | null {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null')
-    if (
-      !saved ||
-      typeof saved.at !== 'number' ||
-      Date.now() - saved.at > 86400000 ||
-      saved.at > Date.now() ||
-      !saved.value
-    )
-      return null
-    const v = saved.value
-    if (
-      typeof v.content !== 'string' ||
-      typeof v.title !== 'string' ||
-      typeof v.tags !== 'string' ||
-      typeof v.date !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(v.date) ||
-      !['blank', 'trading', 'reflection', 'observation'].includes(v.kind) ||
-      !v.data ||
-      typeof v.data !== 'object'
-    )
-      return null
-    const data = createEmptyQuickNoteTemplateData()
-    for (const field of [
-      'tradingType',
-      'symbols',
-      'marketMood',
-      'note',
-      'marketCondition',
-      'goodPoints',
-      'improvePoints',
-      'topic',
-      'observationType',
-      'observationContent',
-      'action',
-    ] as const) {
-      if (typeof v.data[field] === 'string') data[field] = v.data[field]
-    }
-    data.rating = Number.isInteger(v.data.rating) && v.data.rating >= 0 && v.data.rating <= 5 ? v.data.rating : 0
-    data.noRashTrading = v.data.noRashTrading === true
-    data.relatedTrades = Array.isArray(v.data.relatedTrades)
-      ? v.data.relatedTrades.flatMap((trade: Record<string, unknown>) => {
-          if (!trade || typeof trade !== 'object') return []
-          const candidate = { ...trade }
-          for (const field of ['sellQuantity', 'realizedPnL', 'realizedPnLPct'])
-            if (typeof candidate[field] === 'number' && Number.isFinite(candidate[field]))
-              candidate[field] = String(candidate[field])
-          const parsed = recentClosedTradeSchema.safeParse(candidate)
-          return parsed.success ? [parsed.data] : []
-        })
-      : []
-    const captureContext = normalizeCaptureContext(v.captureContext)
-    return {
-      date: v.date,
-      title: v.title,
-      content: v.content,
-      tags: v.tags,
-      stockSymbols:
-        typeof v.stockSymbols === 'string'
-          ? v.stockSymbols
-          : Array.isArray(v.stockSymbols)
-            ? v.stockSymbols.filter((value: unknown) => typeof value === 'string').join(', ')
-            : '',
-      kind: v.kind,
-      data,
-      mode: v.mode === 'append' ? 'append' : 'create',
-      titleTouched: v.titleTouched === true,
-      contentTouched: v.contentTouched === true,
-      applied: typeof v.applied === 'string' ? v.applied : '',
-      ...(captureContext ? { captureContext } : {}),
-      ...(v.uncertain === true ? { uncertain: true } : {}),
-    }
-  } catch {
-    return null
-  }
-}
-/** What the saved state needs: the id and revision to schedule a review against,
- *  and the account zone the resolved day is named in (ticket 135). */
-export type SavedDiary = { id: string; revision: number; timezone: string | null }
+import { isDefiniteAppendRejection } from './features/diary/append-recovery'
+import { draftValueForStorage, empty, readDraft, type Draft } from './features/diary/quick-draft'
+import { type SavedDiary } from './features/diary/quick-saved-state'
+import { SnippetManager } from './features/diary/snippet-manager'
+import { useCustomSnippets, type DiarySnippet } from './features/diary/use-custom-snippets'
+import { useDirtyGuard } from './features/diary/use-dirty-guard'
+
+export type { Draft } from './features/diary/quick-draft'
+export { draftValueForStorage, readDraft } from './features/diary/quick-draft'
+export { QuickSavedState, type SavedDiary } from './features/diary/quick-saved-state'
+
 export type QuickComposerHandle = { flushBeforeClose: () => 'clean' | 'saved' | 'failed' }
 
 export function QuickComposer({
@@ -338,156 +216,6 @@ export function QuickComposer({
     </>
   )
 }
-/** What the saved state needs: the id and revision to schedule a review against,
- *  and the account zone the resolved day is named in (ticket 135). */
-export function QuickSavedState({
-  id,
-  revision,
-  timezone,
-  captureContext,
-  onNew,
-  onNavigate,
-}: {
-  id: string
-  revision: number
-  timezone: string | null
-  captureContext?: CaptureContext | null
-  onNew: () => void
-  onNavigate?: () => void
-}) {
-  const { locale } = useUi(),
-    c = quickCopy[locale],
-    openRef = useRef<HTMLAnchorElement>(null),
-    companyPath = buildCompanyPath(captureContext)
-  useEffect(() => {
-    openRef.current?.focus()
-  }, [id])
-  // One filled action at the one moment the flow is finished; the rest stay quiet.
-  return (
-    <section className="quick-saved" role="status" aria-labelledby="quick-saved-title">
-      <h2 id="quick-saved-title">{c.savedHeading}</h2>
-      <p>{c.saved}</p>
-      <div className="actions">
-        <Link
-          ref={openRef}
-          className="button"
-          to={`/diaries/${id}`}
-          state={{ saved: true, captureContext }}
-          onClick={onNavigate}
-        >
-          {c.openDiary}
-        </Link>
-        <Link className="button quiet-button" to={`/diaries/${id}/edit`} onClick={onNavigate}>
-          {c.editDetails}
-        </Link>
-        <button type="button" className="quiet-button" onClick={onNew}>
-          {c.newNote}
-        </button>
-        {companyPath && (
-          <Link className="button quiet-button" to={companyPath} onClick={onNavigate}>
-            {c.returnCompany}
-          </Link>
-        )}
-      </div>
-      <QuickReviewSchedule id={id} revision={revision} timezone={timezone} c={c} />
-    </section>
-  )
-}
-/** Snippet management is its own dialog instead of a fourth inline disclosure level. */
-function SnippetManager({
-  open,
-  snippets,
-  onSave,
-  onClose,
-}: {
-  open: boolean
-  snippets: Snippet[]
-  onSave: (value: Snippet[]) => void
-  onClose: () => void
-}) {
-  const { locale } = useUi(),
-    confirm = useConfirm(),
-    c = quickCopy[locale],
-    ref = useRef<HTMLDialogElement>(null)
-  const [editId, setEditId] = useState(''),
-    [name, setName] = useState(''),
-    [body, setBody] = useState('')
-  useEffect(() => {
-    if (open) ref.current?.showModal()
-    else ref.current?.close()
-  }, [open])
-  return (
-    <dialog ref={ref} className="snippet-dialog" aria-labelledby="quick-snippets-title" onClose={onClose}>
-      <h2 id="quick-snippets-title">{c.manageTitle}</h2>
-      <p className="muted">{c.local}</p>
-      <div className="authoring-field">
-        <label htmlFor="quick-snippet-edit">{c.manage}</label>
-        <select
-          id="quick-snippet-edit"
-          value={editId}
-          onChange={event => {
-            const item = snippets.find(item => item.id === event.target.value)
-            setEditId(event.target.value)
-            setName(item?.name ?? '')
-            setBody(item?.content ?? '')
-          }}
-        >
-          <option value="">{c.newSnippet}</option>
-          {snippets.map(item => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="authoring-field">
-        <label htmlFor="quick-snippet-name">{c.name}</label>
-        <input id="quick-snippet-name" value={name} maxLength={100} onChange={event => setName(event.target.value)} />
-      </div>
-      <div className="authoring-field">
-        <label htmlFor="quick-snippet-body">{c.snippets}</label>
-        <textarea id="quick-snippet-body" rows={4} value={body} onChange={event => setBody(event.target.value)} />
-      </div>
-      <div className="actions">
-        <button
-          type="button"
-          disabled={!name.trim() || !body.trim()}
-          onClick={() => {
-            const item = { id: editId || crypto.randomUUID(), name: name.trim(), content: body }
-            onSave(editId ? snippets.map(value => (value.id === editId ? item : value)) : [item, ...snippets])
-            setEditId(item.id)
-          }}
-        >
-          {c.saveSnippet}
-        </button>
-        {editId && (
-          <button
-            type="button"
-            className="secondary danger-button"
-            onClick={async () => {
-              const ok = await confirm({
-                title: c.deleteSnippet,
-                body: name.trim(),
-                confirm: c.deleteSnippet,
-                tone: 'danger',
-              })
-              if (!ok) return
-              onSave(snippets.filter(item => item.id !== editId))
-              setEditId('')
-              setName('')
-              setBody('')
-            }}
-          >
-            {c.deleteSnippet}
-          </button>
-        )}
-        <button type="button" className="secondary" onClick={onClose}>
-          {c.done}
-        </button>
-      </div>
-    </dialog>
-  )
-}
 function Composer({
   accountId,
   accountDate,
@@ -524,10 +252,10 @@ function Composer({
     navigate = useNavigate(),
     session = useSessionState(),
     confirm = useConfirm()
-  const key = accountId ? `diary-quick-draft:${accountId}` : '',
-    snippetKey = accountId ? `diary-quick-snippets:${accountId}` : ''
+  const key = accountId ? `diary-quick-draft:${accountId}` : ''
   const sessionRef = useRef(session)
   sessionRef.current = session
+  const { snippets, saveSnippets } = useCustomSnippets(accountId)
   const incomingDate = initialDate ?? accountDate ?? deviceDate
   const seed = composeSharedContent(share)
   const [restorable, setRestorable] = useState<Draft | null>(() => (key ? readDraft(key) : null))
@@ -546,22 +274,6 @@ function Composer({
     [lookupError, setLookupError] = useState(false),
     [lookupAttempt, setLookupAttempt] = useState(0),
     [preview, setPreview] = useState(false),
-    [snippets, setSnippets] = useState<Snippet[]>(() => {
-      try {
-        const value = JSON.parse((snippetKey ? localStorage.getItem(snippetKey) : null) ?? '[]')
-        return Array.isArray(value)
-          ? value.filter(
-              item =>
-                item &&
-                typeof item.id === 'string' &&
-                typeof item.name === 'string' &&
-                typeof item.content === 'string',
-            )
-          : []
-      } catch {
-        return []
-      }
-    }),
     [snippet, setSnippet] = useState('default-1')
   const modeTouched = useRef(false),
     skipSave = useRef(false),
@@ -602,26 +314,14 @@ function Composer({
     }
     contentRef.current?.focus()
   }, [autoFocusContent, restorable])
-  const blocker = useBlocker(() => dirtyRef.current && session.authenticated !== false)
-  useEffect(() => {
-    if (blocker.state !== 'blocked') return
-    void confirm({ title: c.discardTitle, body: c.discardBody, confirm: c.discardConfirm, tone: 'danger' }).then(ok => {
-      if (ok) {
-        dirtyRef.current = false
-        blocker.proceed?.()
-      } else blocker.reset?.()
-    })
-  }, [blocker, c.discardBody, c.discardConfirm, c.discardTitle, confirm])
-  useEffect(() => {
-    const before = (event: BeforeUnloadEvent) => {
-      if (dirtyRef.current) {
-        event.preventDefault()
-        event.returnValue = ''
-      }
-    }
-    window.addEventListener('beforeunload', before)
-    return () => window.removeEventListener('beforeunload', before)
-  }, [])
+  useDirtyGuard({
+    dirtyRef,
+    authenticated: session.authenticated,
+    confirm,
+    title: c.discardTitle,
+    body: c.discardBody,
+    confirmLabel: c.discardConfirm,
+  })
   const suggested = useMemo(
     () => generateTemplateDraft({ templateKind: form.kind, date: form.date, locale, templateData: form.data }),
     [form.kind, form.date, locale, form.data],
@@ -756,18 +456,6 @@ function Composer({
     // be dropped without the author choosing. Restore asks before replacing what
     // is already typed, and Discard drops only the stored draft.
     if (stored) setRestorable(stored)
-    try {
-      const value = JSON.parse(localStorage.getItem(`diary-quick-snippets:${accountId}`) ?? '[]')
-      if (Array.isArray(value))
-        setSnippets(
-          value.filter(
-            item =>
-              item && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.content === 'string',
-          ),
-        )
-    } catch {
-      /* Snippets are optional local content. */
-    }
   }, [accountId])
   // The account timezone is authoritative for today's date, but never overrides a
   // date the author chose or one carried in from a capture link.
@@ -777,15 +465,9 @@ function Composer({
     if (!target) return
     setForm(current => (current.date === target ? current : { ...current, date: target }))
   }, [accountDate, deviceDate, initialDate])
-  function saveSnippets(value: Snippet[]) {
-    setSnippets(value)
-    if (!snippetKey) return
-    try {
-      localStorage.setItem(snippetKey, JSON.stringify(value))
-      setDraftError(false)
-    } catch {
-      setDraftError(true)
-    }
+  function persistSnippets(value: DiarySnippet[]) {
+    if (saveSnippets(value)) setDraftError(false)
+    else setDraftError(true)
   }
   function persistUncertainMarker(valueForm = form) {
     if (!key || !active.current || session.authenticated === false || wasExplicitSignOut()) return false
@@ -1385,7 +1067,7 @@ function Composer({
       <SnippetManager
         open={manageOpen}
         snippets={snippets}
-        onSave={saveSnippets}
+        onSave={persistSnippets}
         onClose={() => setManageOpen(false)}
       />
     </div>

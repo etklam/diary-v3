@@ -21,7 +21,7 @@ const allowed = new Map([
   // Bytes are not money; KB/MB is their own unit with its own convention.
   ['routes/sec-filing-detail.tsx', 'file sizes in KB/MB'],
   // SVG geometry, not a displayed figure.
-  ['routes/market-rotation.tsx', 'SVG path coordinates'],
+  ['features/market-rotation/sparkline.ts', 'SVG path coordinates'],
   // Years to financial independence is neither money nor a percentage.
   ['routes/fire.tsx', 'years to freedom at one decimal'],
   // Result counts inside translated sentences.
