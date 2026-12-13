@@ -9,7 +9,8 @@ import {
 } from '@diary/contracts'
 import { FailureNotice, invalidField, type Failure } from '../api-error'
 import type { ShellOutletContext } from '../root'
-import { csrfToken, sessionFetch, signInPath } from '../session'
+import { signInPath } from '../session'
+import { api } from '../api-client'
 import { useConfirm, useUi } from '../ui'
 import '../admin-article-translations.css'
 
@@ -246,9 +247,6 @@ function fromProvider(provider: Provider): Form {
   }
 }
 
-async function readBody(response: Response): Promise<unknown> {
-  return response.json().catch(() => null) as Promise<unknown>
-}
 function ready(provider: Provider): boolean {
   return provider.enabled && provider.secretConfigured && Boolean(provider.baseUrl && provider.model)
 }
@@ -294,11 +292,11 @@ export default function AdminArticleTranslations() {
   }
 
   async function loadProviders(signal?: AbortSignal, selectId?: string): Promise<boolean> {
-    const response = await sessionFetch('/api/admin/article-translations/ai-providers', { cache: 'no-store', signal })
-    const parsed = articleTranslationAiProvidersResponseSchema.safeParse(await readBody(response))
+    const result = await api.GET('/api/admin/article-translations/ai-providers', { cache: 'no-store', signal })
+    const parsed = articleTranslationAiProvidersResponseSchema.safeParse(result.data)
     if (signal?.aborted) return false
-    if (!response.ok || !parsed.success) {
-      setFailure({ message: response.status === 403 ? c.forbidden : c.unavailable, fields: [] })
+    if (!result.response.ok || !parsed.success) {
+      setFailure({ message: result.response.status === 403 ? c.forbidden : c.unavailable, fields: [] })
       return false
     }
     setFailure(null)
@@ -392,21 +390,21 @@ export default function AdminArticleTranslations() {
     setFailure(null)
     setNotice('')
     try {
-      if (!csrfToken()) await sessionFetch('/api/auth/me')
-      const response = await sessionFetch(
-        current
-          ? `/api/admin/article-translations/ai-providers/${encodeURIComponent(current.id)}`
-          : '/api/admin/article-translations/ai-providers',
-        {
-          method: current ? 'PUT' : 'POST',
-          headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken() ?? '' },
-          body: JSON.stringify(parsed.data),
-        },
-      )
-      const result = articleTranslationAiProviderSchema.safeParse(await readBody(response))
-      if (!response.ok || !result.success) {
+      const responseResult = current
+        ? await api.PUT('/api/admin/article-translations/ai-providers/{id}', {
+            params: { path: { id: current.id } },
+            body: { ...common, expectedRevision: current.revision },
+          })
+        : await api.POST('/api/admin/article-translations/ai-providers', { body: common })
+      const result = articleTranslationAiProviderSchema.safeParse(responseResult.data)
+      if (!responseResult.response.ok || !result.success) {
         setFailure({
-          message: response.status === 403 ? c.forbidden : response.status === 409 ? c.conflict : c.error,
+          message:
+            responseResult.response.status === 403
+              ? c.forbidden
+              : responseResult.response.status === 409
+                ? c.conflict
+                : c.error,
           fields: [],
         })
         return
@@ -432,16 +430,18 @@ export default function AdminArticleTranslations() {
     setFailure(null)
     setNotice('')
     try {
-      if (!csrfToken()) await sessionFetch('/api/auth/me')
-      const response = await sessionFetch('/api/admin/article-translations/ai-providers/default', {
-        method: 'PUT',
-        headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken() ?? '' },
-        body: JSON.stringify(parsed.data),
+      const responseResult = await api.PUT('/api/admin/article-translations/ai-providers/default', {
+        body: parsed.data,
       })
-      const result = articleTranslationAiProvidersResponseSchema.safeParse(await readBody(response))
-      if (!response.ok || !result.success) {
+      const result = articleTranslationAiProvidersResponseSchema.safeParse(responseResult.data)
+      if (!responseResult.response.ok || !result.success) {
         setFailure({
-          message: response.status === 403 ? c.forbidden : response.status === 409 ? c.conflict : c.defaultError,
+          message:
+            responseResult.response.status === 403
+              ? c.forbidden
+              : responseResult.response.status === 409
+                ? c.conflict
+                : c.defaultError,
           fields: [],
         })
         return

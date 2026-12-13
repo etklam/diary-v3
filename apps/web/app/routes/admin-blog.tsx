@@ -6,7 +6,8 @@ import {
   postBulkResponseSchema,
   postStatusSchema,
 } from '@diary/contracts/post'
-import { csrfToken, invalidateArticleCache, sessionFetch, signInPath } from '../session'
+import { invalidateArticleCache, signInPath } from '../session'
+import { api } from '../api-client'
 import { useConfirm, useUi } from '../ui'
 import { apiFailure, FailureNotice, type Failure } from '../api-error'
 import { TranslationBatch } from '../admin-translation-batch'
@@ -169,14 +170,16 @@ export default function AdminBlog() {
   }, [c])
   useEffect(() => {
     let active = true
-    const query = new URLSearchParams({ limit: '50' })
-    if (search) query.set('search', search)
-    if (status) query.set('status', status)
-    void sessionFetch(`/api/blog/admin?${query}`)
-      .then(async response => {
-        const body = await response.json().catch(() => null)
+    const statusFilter = status ? (status as 'DRAFT' | 'PUBLISHED' | 'ARCHIVED') : undefined
+    void api
+      .GET('/api/blog/admin', {
+        params: {
+          query: { limit: 50, ...(search ? { search } : {}), ...(statusFilter ? { status: statusFilter } : {}) },
+        },
+      })
+      .then(({ data, error, response }) => {
         if (!active) return
-        const parsed = postAdminListResponseSchema.safeParse(body)
+        const parsed = postAdminListResponseSchema.safeParse(data)
         // A reload must not silently drop a selection the admin is still working
         // with; only articles that left the list are deselected.
         if (response.ok && parsed.success) {
@@ -184,7 +187,12 @@ export default function AdminBlog() {
           setFailure(null)
           setSelected(current => new Set([...current].filter(id => parsed.data.data.some(row => row.id === id))))
         } else
-          setFailure(apiFailure(body, response.status === 403 ? copyRef.current.forbidden : copyRef.current.connection))
+          setFailure(
+            apiFailure(
+              parsed.success ? parsed.data : error,
+              response.status === 403 ? copyRef.current.forbidden : copyRef.current.connection,
+            ),
+          )
       })
       .catch(() => {
         if (active) setFailure({ message: copyRef.current.connection, fields: [] })
@@ -210,26 +218,38 @@ export default function AdminBlog() {
     if (target === 'bulk') await action('/api/blog/admin/bulk-delete', 'POST', { ids: [...selected] })
     else await action(`/api/blog/${target}`, 'DELETE')
   }
-  async function action(path: string, method = 'POST', body?: unknown) {
+  async function action(path: string, _method = 'POST', body?: unknown) {
     // Both delete paths confirm in the project dialog before they get here.
     // This helper used to raise `window.confirm` for every DELETE, with the
     // bulk copy — "Delete the selected articles?" — in front of a single row.
     setPublishFeedback(null)
-    if (!csrfToken()) await sessionFetch('/api/auth/me')
-    const response = await sessionFetch(path, {
-      method,
-      headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken() ?? '' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-    if (!response.ok) {
-      setFailure(apiFailure(await response.json().catch(() => null), c.connection))
+    const ids = Array.isArray((body as { ids?: unknown } | undefined)?.ids)
+      ? ((body as { ids: unknown[] }).ids.filter(id => typeof id === 'string') as string[])
+      : undefined
+    const article = path.match(/\/api\/blog\/(?:admin\/)?(\d+)(\/archive|\/publish)?$/)
+    let result: { data?: unknown; error?: unknown; response: Response }
+    if (path === '/api/blog/admin/bulk-delete') {
+      result = await api.POST('/api/blog/admin/bulk-delete', { body: { ids: ids ?? [...selected] } })
+    } else if (path === '/api/blog/admin/bulk-publish') {
+      result = await api.POST('/api/blog/admin/bulk-publish', { body: { ids: ids ?? [...selected] } })
+    } else if (article && article[2] === '/archive') {
+      result = await api.POST('/api/blog/admin/{id}/archive', { params: { path: { id: article[1]! } } })
+    } else if (article && article[2] === '/publish') {
+      result = await api.POST('/api/blog/admin/{id}/publish', { params: { path: { id: article[1]! } } })
+    } else if (article) {
+      result = await api.DELETE('/api/blog/{id}', { params: { path: { id: article[1]! } } })
+    } else {
+      setFailure({ message: c.connection, fields: [] })
+      return
+    }
+    if (!result.response.ok) {
+      setFailure(apiFailure(result.error ?? result.data, c.connection))
       return
     }
     if (path.endsWith('/bulk-publish')) {
-      const parsed = postBulkResponseSchema.safeParse(await response.json().catch(() => null))
+      const parsed = postBulkResponseSchema.safeParse(result.data)
       if (parsed.success) {
-        const ids = (body as { ids?: unknown } | undefined)?.ids
-        const articleIds = Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : []
+        const articleIds = ids ?? []
         setPublishFeedback({
           count: parsed.data.count,
           warningCount: parsed.data.automaticTranslationWarningCount ?? 0,
@@ -240,9 +260,9 @@ export default function AdminBlog() {
           })),
         })
       }
-    } else if (/\/\d+\/publish$/.test(path)) {
-      const parsed = postAdminDetailSchema.safeParse(await response.json().catch(() => null))
-      const id = path.match(/\/admin\/(\d+)\/publish$/)?.[1]
+    } else if (path.endsWith('/publish')) {
+      const parsed = postAdminDetailSchema.safeParse(result.data)
+      const id = article?.[1]
       if (parsed.success && parsed.data.status === 'PUBLISHED') {
         const admission = parsed.data.automaticTranslationAdmission
         setPublishFeedback({

@@ -9,7 +9,8 @@ import {
   type ResearchProviderSettings,
 } from '@diary/contracts'
 import { FailureNotice, type Failure } from '../api-error'
-import { PageHeader, ResearchFailure, ResearchStatus, researchRequest, statusTone } from '../research-studio'
+import { PageHeader, ResearchFailure, ResearchStatus, parseResearchResponse, statusTone } from '../research-studio'
+import { api } from '../api-client'
 import {
   permissionStatusLabel,
   researchConfigurationCopy,
@@ -89,13 +90,10 @@ export default function AdminResearchSettings() {
     const controller = new AbortController()
     setSettings(null)
     setFailure(null)
-    void researchRequest(
-      '/api/admin/research/settings',
+    void parseResearchResponse(
+      api.GET('/api/admin/research/settings', { signal: controller.signal }),
       researchSettingsResponseSchema,
       copyRef.current.settingsUnavailable,
-      {
-        signal: controller.signal,
-      },
     )
       .then(result => {
         if (!controller.signal.aborted) {
@@ -118,11 +116,10 @@ export default function AdminResearchSettings() {
     setFailure(null)
     setNotice('')
     try {
-      const result = await researchRequest(
-        '/api/admin/research/runtime',
+      const result = await parseResearchResponse(
+        api.PUT('/api/admin/research/runtime', { body: body.data }),
         researchRuntimeResponseSchema,
         c.actionFailed,
-        { method: 'PUT', body: JSON.stringify(body.data) },
       )
       if (!result.response.ok || !result.data) {
         setFailure(result.failure)
@@ -162,11 +159,10 @@ export default function AdminResearchSettings() {
     setFailure(null)
     setNotice('')
     try {
-      const result = await researchRequest(
-        '/api/admin/research/provider',
+      const result = await parseResearchResponse(
+        api.PUT('/api/admin/research/provider', { body: body.data }),
         researchProviderSettingsSchema,
         c.actionFailed,
-        { method: 'PUT', body: JSON.stringify(body.data) },
       )
       if (!result.response.ok || !result.data) {
         setFailure(result.failure)

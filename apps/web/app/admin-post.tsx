@@ -8,7 +8,8 @@ import {
   type PostStatus,
 } from '@diary/contracts/post'
 import type { ArticleLocale } from '@diary/contracts'
-import { csrfToken, invalidateArticleCache, sessionFetch, signInPath, wasExplicitSignOut } from './session'
+import { invalidateArticleCache, signInPath, wasExplicitSignOut } from './session'
+import { api } from './api-client'
 import { Markdown } from './markdown'
 import './diary-editor.css'
 import './trade-plan.css'
@@ -353,10 +354,6 @@ function storedDraft(value: unknown): RecoveryDraft | null {
   }
 }
 
-async function bodyOf(response: Response) {
-  return response.json().catch(() => null) as Promise<unknown>
-}
-
 export function AdminPostEditor({ id }: { id?: string }) {
   const { locale, t } = useUi(),
     c = { ...copy[locale], ...accessCopy[locale] },
@@ -420,18 +417,23 @@ export function AdminPostEditor({ id }: { id?: string }) {
     setPublicSlug('')
     setDraft(blank)
     setBaseline(blank)
-    void sessionFetch(`/api/blog/admin/${encodeURIComponent(id)}`, { cache: 'no-store' })
-      .then(async response => {
+    void api
+      .GET('/api/blog/admin/{id}', { params: { path: { id } }, cache: 'no-store' })
+      .then(({ data, error, response }) => {
         if (!active) return
-        const body = await bodyOf(response)
-        const parsed = postAdminDetailSchema.safeParse(body)
+        const parsed = postAdminDetailSchema.safeParse(data)
         if (response.ok && parsed.success) {
           const next = fromPost(parsed.data)
           setDraft(next)
           setBaseline(next)
           setPublicSlug(parsed.data.slug)
         } else
-          setFailure(apiFailure(body, response.status === 403 ? copyRef.current.forbidden : copyRef.current.connection))
+          setFailure(
+            apiFailure(
+              parsed.success ? parsed.data : error,
+              response.status === 403 ? copyRef.current.forbidden : copyRef.current.connection,
+            ),
+          )
         setLoading(false)
       })
       .catch(() => {
@@ -567,16 +569,17 @@ export function AdminPostEditor({ id }: { id?: string }) {
     setSuccess(null)
     setFailure(null)
     try {
-      if (!csrfToken()) await sessionFetch('/api/auth/me')
-      const response = await sessionFetch(id ? `/api/blog/${encodeURIComponent(id)}` : '/api/blog', {
-        method: id ? 'PUT' : 'POST',
-        headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken() ?? '' },
-        body: JSON.stringify(input.data),
-      })
-      const body = await bodyOf(response)
-      const parsed = postAdminDetailSchema.safeParse(body)
-      if (!response.ok || !parsed.success) {
-        setFailure(apiFailure(body, response.status === 403 ? c.forbidden : c.connection))
+      const result = id
+        ? await api.PUT('/api/blog/{id}', { params: { path: { id } }, body: input.data })
+        : await api.POST('/api/blog', { body: input.data })
+      const parsed = postAdminDetailSchema.safeParse(result.data)
+      if (!result.response.ok || !parsed.success) {
+        setFailure(
+          apiFailure(
+            parsed.success ? parsed.data : result.error,
+            result.response.status === 403 ? c.forbidden : c.connection,
+          ),
+        )
         return
       }
       const kind: Success['kind'] =
@@ -603,15 +606,15 @@ export function AdminPostEditor({ id }: { id?: string }) {
     setSuccess(null)
     setFailure(null)
     try {
-      if (!csrfToken()) await sessionFetch('/api/auth/me')
-      const response = await sessionFetch(`/api/blog/admin/${encodeURIComponent(id)}/archive`, {
-        method: 'POST',
-        headers: { 'x-csrf-token': csrfToken() ?? '' },
-      })
-      const body = await bodyOf(response),
-        parsed = postAdminDetailSchema.safeParse(body)
-      if (!response.ok || !parsed.success) {
-        setFailure(apiFailure(body, response.status === 403 ? c.forbidden : c.connection))
+      const result = await api.POST('/api/blog/admin/{id}/archive', { params: { path: { id } } })
+      const parsed = postAdminDetailSchema.safeParse(result.data)
+      if (!result.response.ok || !parsed.success) {
+        setFailure(
+          apiFailure(
+            parsed.success ? parsed.data : result.error,
+            result.response.status === 403 ? c.forbidden : c.connection,
+          ),
+        )
         return
       }
       confirmSaved(parsed.data, 'archived')

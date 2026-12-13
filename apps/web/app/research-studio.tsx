@@ -9,7 +9,7 @@ import {
 } from '@diary/contracts'
 import { Link } from 'react-router'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
-import { csrfToken, sessionFetch } from './session'
+import { api } from './api-client'
 import { Disclosure, DisclosureSummary, useUi } from './ui'
 import {
   formatDate,
@@ -28,24 +28,18 @@ export type ResearchRequestResult<T> = {
   failure: Failure | null
 }
 
-export async function researchRequest<T>(
-  path: string,
+/**
+ * Parses a typed transport result with the runtime schema the page renders
+ * from. The request itself is always issued through `api`, so CSRF bootstrap
+ * and cookie recovery stay in one place instead of a route-local fetch.
+ */
+export async function parseResearchResponse<T>(
+  request: Promise<{ data?: unknown; error?: unknown; response: Response }>,
   schema: { safeParse: (value: unknown) => { success: boolean; data?: T } },
   fallback: string,
-  init?: RequestInit,
 ): Promise<ResearchRequestResult<T>> {
-  const method = (init?.method ?? 'GET').toUpperCase()
-  if (!['GET', 'HEAD', 'OPTIONS'].includes(method) && !csrfToken()) await sessionFetch('/api/auth/me')
-  const response = await sessionFetch(path, {
-    ...init,
-    headers: {
-      Accept: 'application/json',
-      ...(init?.body === undefined ? {} : { 'content-type': 'application/json' }),
-      ...(['GET', 'HEAD', 'OPTIONS'].includes(method) ? {} : { 'x-csrf-token': csrfToken() ?? '' }),
-      ...init?.headers,
-    },
-  })
-  const body = await response.json().catch(() => null)
+  const { data, error, response } = await request
+  const body = response.ok ? data : (error ?? data)
   const parsed = schema.safeParse(body)
   return {
     response,
@@ -71,13 +65,10 @@ export function useResearchRun(id: string | undefined, attempt: number) {
     const controller = new AbortController()
     setLoading(true)
     setFailure(null)
-    void researchRequest(
-      `/api/admin/research/runs/${encodeURIComponent(id)}`,
+    void parseResearchResponse(
+      api.GET('/api/admin/research/runs/{id}', { params: { path: { id } }, signal: controller.signal }),
       researchRunDetailSchema,
       copyRef.current.failed,
-      {
-        signal: controller.signal,
-      },
     )
       .then(result => {
         if (!controller.signal.aborted) {

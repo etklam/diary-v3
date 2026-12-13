@@ -23,9 +23,10 @@ import {
   QAPanel,
   ResearchFailure,
   RunMeta,
-  researchRequest,
+  parseResearchResponse,
   useResearchRun,
 } from '../research-studio'
+import { api } from '../api-client'
 import {
   randomIdempotencyKey,
   researchConfigurationCopy,
@@ -133,11 +134,14 @@ export default function AdminResearchDetail() {
     setLinkedArticle(null)
     if (!run?.linkedPostId) return
     const controller = new AbortController()
-    void researchRequest(
-      `/api/blog/admin/${encodeURIComponent(run.linkedPostId)}`,
+    void parseResearchResponse(
+      api.GET('/api/blog/admin/{id}', {
+        params: { path: { id: run.linkedPostId } },
+        signal: controller.signal,
+        cache: 'no-store',
+      }),
       postAdminDetailSchema,
       copyRef.current.actionFailed,
-      { signal: controller.signal },
     )
       .then(result => {
         if (!controller.signal.aborted && result.data) setLinkedArticle(result.data)
@@ -152,14 +156,13 @@ export default function AdminResearchDetail() {
     setFailure(null)
     setNotice('')
     try {
-      const result = await researchRequest(
-        `/api/admin/research/runs/${encodeURIComponent(run.id)}/import-article-revision`,
+      const result = await parseResearchResponse(
+        api.POST('/api/admin/research/runs/{id}/import-article-revision', {
+          params: { path: { id: run.id } },
+          body: { expectedVersion: run.version },
+        }),
         researchRevisionSchema,
         c.actionFailed,
-        {
-          method: 'POST',
-          body: JSON.stringify({ expectedVersion: run.version }),
-        },
       )
       if (!result.response.ok || !result.data) {
         setFailure(result.failure)
@@ -235,11 +238,13 @@ export default function AdminResearchDetail() {
     setFailure(null)
     setNotice('')
     try {
-      const response = await researchRequest(
-        `/api/admin/research/runs/${encodeURIComponent(run.id)}/revisions`,
+      const response = await parseResearchResponse(
+        api.POST('/api/admin/research/runs/{id}/revisions', {
+          params: { path: { id: run.id } },
+          body: request.data,
+        }),
         researchRevisionSchema,
         c.actionFailed,
-        { method: 'POST', body: JSON.stringify(request.data) },
       )
       if (!response.response.ok || !response.data) {
         setFailure(response.failure)
@@ -260,12 +265,14 @@ export default function AdminResearchDetail() {
     setFailure(null)
     setNotice('')
     try {
-      let path = `/api/admin/research/runs/${encodeURIComponent(run.id)}`
-      let body: unknown = undefined
+      let send: () => Promise<{ data?: unknown; error?: unknown; response: Response }>
       let success: string = c.actionFailed
       if (action === 'generate') {
-        path += '/generate'
-        body = { expectedVersion: run.version, idempotencyKey: randomIdempotencyKey() }
+        send = () =>
+          api.POST('/api/admin/research/runs/{id}/generate', {
+            params: { path: { id: run.id } },
+            body: { expectedVersion: run.version, idempotencyKey: randomIdempotencyKey() },
+          })
         success = c.generating
       } else if (action === 'revise') {
         let parsedStructured: Record<string, unknown> = {}
@@ -315,8 +322,11 @@ export default function AdminResearchDetail() {
           })
           return
         }
-        path += '/revisions'
-        body = request.data
+        send = () =>
+          api.POST('/api/admin/research/runs/{id}/revisions', {
+            params: { path: { id: run.id } },
+            body: request.data,
+          })
         success = c.revisionSaved
       } else if (action === 'approve') {
         if (!latestRevision) return
@@ -329,8 +339,11 @@ export default function AdminResearchDetail() {
           setFailure({ message: c.actionFailed, fields: [] })
           return
         }
-        path += '/approve'
-        body = request.data
+        send = () =>
+          api.POST('/api/admin/research/runs/{id}/approve', {
+            params: { path: { id: run.id } },
+            body: request.data,
+          })
         success = c.approvedNotice
       } else {
         if (!latestRevision) return
@@ -352,14 +365,14 @@ export default function AdminResearchDetail() {
           })
           return
         }
-        path += '/handoff'
-        body = request.data
+        send = () =>
+          api.POST('/api/admin/research/runs/{id}/handoff', {
+            params: { path: { id: run.id } },
+            body: request.data,
+          })
         success = c.handoffComplete
       }
-      const result = await researchRequest(path, actionResponseSchema, c.actionFailed, {
-        method: 'POST',
-        body: JSON.stringify(body),
-      })
+      const result = await parseResearchResponse(send(), actionResponseSchema, c.actionFailed)
       if (!result.response.ok || !result.data) {
         setFailure(result.failure)
         return

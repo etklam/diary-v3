@@ -22,3 +22,6 @@ export const calendarDateSchema = z
 export const utcInstantSchema = z.iso
   .datetime({ offset: false })
   .refine(value => value.endsWith('Z'), 'Instant must use UTC Z notation')
+
+/** Shared acknowledgement for DELETE-style endpoints that only report success. */
+export const deleteResponseSchema = z.object({ success: z.literal(true) }).strict()

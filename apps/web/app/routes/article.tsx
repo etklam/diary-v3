@@ -29,6 +29,7 @@ import {
   useSessionState,
 } from '../session'
 import { canonicalOrigin } from '../site-origin'
+import { apiUrl, articleRequestInit } from '../server-api'
 import { useUi } from '../ui'
 import '../trade-plan.css'
 import type { ShellOutletContext } from '../root'
@@ -63,25 +64,6 @@ type PostPublicMetadata = z.infer<typeof postPublicMetadataSchema>
 type ArticleLoaderData = { post: PostPublicDetail | PostPublicMetadata; locked: boolean; origin: string }
 type ArticleView = Pick<ArticleLoaderData, 'post' | 'locked'>
 type RefreshState = 'idle' | 'refreshing' | 'failed'
-
-function apiUrl(request: Request, path: string) {
-  const origin =
-    typeof window === 'undefined' && typeof process !== 'undefined' && process.env.API_ORIGIN
-      ? process.env.API_ORIGIN
-      : new URL(request.url).origin
-  return `${origin}${path}`
-}
-
-function articleRequestInit(request: Request): RequestInit {
-  const headers = new Headers()
-  // SSR requests must carry the browser session to the API. Preserve explicit
-  // credentials when supplied so the API can apply its fail-closed rules.
-  for (const name of ['cookie', 'authorization', 'x-api-key']) {
-    const value = request.headers.get(name)
-    if (value !== null) headers.set(name, value)
-  }
-  return { cache: 'no-store', credentials: 'same-origin', headers }
-}
 
 function unavailable(status: number) {
   return new Response(status === 404 ? 'Article not found' : 'Article unavailable', {

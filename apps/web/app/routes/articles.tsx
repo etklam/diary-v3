@@ -12,17 +12,10 @@ import {
 import { useEffect, useRef } from 'react'
 import { postPublicListResponseSchema, type PostPublicListResponse } from '@diary/contracts/post'
 import { canonicalOrigin } from '../site-origin'
+import { apiUrl, articleRequestInit } from '../server-api'
 import { useUi } from '../ui'
 import '../trade-plan.css'
 import type { ShellOutletContext } from '../root'
-
-function apiUrl(request: Request, path: string) {
-  const origin =
-    typeof window === 'undefined' && typeof process !== 'undefined' && process.env.API_ORIGIN
-      ? process.env.API_ORIGIN
-      : new URL(request.url).origin
-  return `${origin}${path}`
-}
 
 const ARTICLE_NO_STORE = { 'Cache-Control': 'private, no-store' }
 /**
@@ -42,17 +35,6 @@ const ARTICLE_INDEX_CACHE = {
 
 function indexCacheHeaders(url: URL, failed: boolean) {
   return failed || url.searchParams.has('search') ? ARTICLE_NO_STORE : ARTICLE_INDEX_CACHE
-}
-
-function articleRequestInit(request: Request): RequestInit {
-  const headers = new Headers()
-  // SSR requests must carry the browser session to the API. Preserve explicit
-  // credentials when present so the API can apply its fail-closed precedence.
-  for (const name of ['cookie', 'authorization', 'x-api-key']) {
-    const value = request.headers.get(name)
-    if (value !== null) headers.set(name, value)
-  }
-  return { cache: 'no-store', credentials: 'same-origin', headers }
 }
 
 export async function loader({ request }: LoaderFunctionArgs) {

@@ -9,7 +9,8 @@ import {
   researchPrepareRequestSchema,
 } from '@diary/contracts'
 import { FailureNotice, invalidField, type Failure } from '../api-error'
-import { PageHeader, ResearchFailure, ResearchStatus, researchRequest } from '../research-studio'
+import { PageHeader, ResearchFailure, ResearchStatus, parseResearchResponse } from '../research-studio'
+import { api } from '../api-client'
 import { researchConfigurationCopy, researchCopy, type Locale } from '../research-studio-copy'
 import { useUi } from '../ui'
 import './admin-research.css'
@@ -61,11 +62,10 @@ export default function AdminResearchNew() {
     setMethods(null)
     setInstruments(null)
     setProfileFailure(null)
-    void researchRequest(
-      '/api/admin/research/methods',
+    void parseResearchResponse(
+      api.GET('/api/admin/research/methods', { signal: controller.signal }),
       researchMethodProfileSchema.array(),
       copyRef.current.configCopy.profilesUnavailable,
-      { signal: controller.signal },
     )
       .then(result => {
         if (controller.signal.aborted) return
@@ -98,12 +98,11 @@ export default function AdminResearchNew() {
     setInstruments(null)
     setInstrumentProfileId('')
     setProfileFailure(null)
-    const params = new URLSearchParams({ methodProfileId })
-    void researchRequest(
-      `/api/admin/research/instruments?${params}`,
+    const params = { methodProfileId }
+    void parseResearchResponse(
+      api.GET('/api/admin/research/instruments', { params: { query: params }, signal: controller.signal }),
       researchInstrumentProfileSchema.array(),
       copyRef.current.configCopy.profilesUnavailable,
-      { signal: controller.signal },
     )
       .then(result => {
         if (controller.signal.aborted) return
@@ -149,10 +148,11 @@ export default function AdminResearchNew() {
     setFailure(null)
     setNotice('')
     try {
-      const result = await researchRequest('/api/admin/research/runs', prepareResponseSchema, c.failed, {
-        method: 'POST',
-        body: JSON.stringify(input.data),
-      })
+      const result = await parseResearchResponse(
+        api.POST('/api/admin/research/runs', { body: input.data }),
+        prepareResponseSchema,
+        c.failed,
+      )
       if (!result.response.ok || !result.data) {
         setFailure(result.failure)
         return

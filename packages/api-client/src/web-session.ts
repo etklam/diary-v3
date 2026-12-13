@@ -1,3 +1,4 @@
+import { isInvalidCredentialsResponse } from './auth-response.js'
 import { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers.js'
 
 export { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers.js'
@@ -59,21 +60,7 @@ export function createWebSession(options: WebSessionOptions) {
     )
       return response
     // A rejected current password is an operation error, not an expired session.
-    try {
-      const error: unknown = await response.clone().json()
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'data' in error &&
-        typeof error.data === 'object' &&
-        error.data !== null &&
-        'code' in error.data &&
-        error.data.code === 'AUTH_LOGIN_INVALID_CREDENTIALS'
-      )
-        return response
-    } catch {
-      /* An unstructured 401 still follows the normal session recovery policy. */
-    }
+    if (await isInvalidCredentialsResponse(response)) return response
     const recovered = await refresh()
     return recovered && generation === expected ? send() : response
   }

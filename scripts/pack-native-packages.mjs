@@ -130,7 +130,6 @@ async function main() {
   await mkdir(stagingRoot, { recursive: true })
   await mkdir(artifactRoot, { recursive: true })
 
-  const rootManifest = JSON.parse(await readFile(join(repositoryRoot, 'package.json'), 'utf8'))
   const sourceCommit = command('git', ['rev-parse', 'HEAD'])
   const sourceCommitEpoch = command('git', ['show', '-s', '--format=%ct', 'HEAD'])
   const sourceDirty = command('git', ['status', '--porcelain', '--untracked-files=all']) !== ''
@@ -154,11 +153,10 @@ async function main() {
     const sourceFiles = await filesUnder(join(packageRoot, 'src'))
     const sourceTreeSha256 = await hashFiles([...sourceFiles, join(packageRoot, 'package.json'), packerPath])
     const stage = join(stagingRoot, sourceManifest.name.replace('@diary/', ''))
-    const exportEntries = Object.entries(sourceManifest.exports).map(([name, target]) => [name, sourceTarget(target)])
+    const exportEntries = Object.entries(sourceManifest.exports)
+      .filter(([name]) => !(sourceManifest.name === '@diary/contracts' && name === './openapi'))
+      .map(([name, target]) => [name, sourceTarget(target)])
     const dependencies = { ...sourceManifest.dependencies }
-    if (sourceManifest.name === '@diary/contracts') {
-      dependencies['@asteasolutions/zod-to-openapi'] = rootManifest.dependencies['@asteasolutions/zod-to-openapi']
-    }
     for (const dependency of Object.keys(dependencies)) {
       if (dependency.startsWith('@diary/')) {
         const resolvedVersion = versions.get(dependency)
@@ -191,7 +189,9 @@ async function main() {
       entryPoints,
       outdir: join(stage, 'dist'),
       entryNames: '[dir]/[name]',
+      chunkNames: 'chunks/[name]-[hash]',
       bundle: true,
+      splitting: true,
       format: 'esm',
       platform: 'neutral',
       target: 'es2022',

@@ -1,5 +1,6 @@
 import { OpenAPIRegistry } from '@asteasolutions/zod-to-openapi'
 import { z } from 'zod'
+import { serializedIdSchema } from './common.js'
 import {
   researchApproveRequestSchema,
   researchGenerateRequestSchema,
@@ -39,7 +40,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
   const failures = Object.fromEntries(
     [400, 401, 403, 404, 409, 413, 500, 503].map(status => [status, json(errorSchema, `HTTP ${status} error`)]),
   )
-  const id = z.object({ id: z.string().regex(/^[1-9]\d*$/) })
+  const id = z.object({ id: serializedIdSchema })
 
   const Method = registry.register('ResearchMethodProfile', researchMethodProfileSchema.clone())
   const Instrument = registry.register('ResearchInstrumentProfile', researchInstrumentProfileSchema.clone())
@@ -66,6 +67,7 @@ export function registerResearchOpenApi(registry: OpenAPIRegistry, errorSchema: 
     tags: ['Research Studio'],
     operationId: 'researchInstruments',
     security,
+    request: { query: z.object({ methodProfileId: serializedIdSchema.optional() }) },
     responses: { 200: json(z.array(Instrument), 'Configured research instruments'), ...failures },
   })
   registry.registerPath({

@@ -9,7 +9,7 @@ import {
   type ArticleTranslationAdminResponse,
 } from '@diary/contracts'
 import type { PostAccess } from '@diary/contracts/post'
-import { csrfToken, sessionFetch } from './session'
+import { api } from './api-client'
 import { Markdown } from './markdown'
 import { apiFailure } from './api-error'
 import { useConfirm, useUi } from './ui'
@@ -286,16 +286,16 @@ export function ArticleLanguagesPanel({
       if (!id) return
       if (!quiet) setLoading(true)
       try {
-        const response = await sessionFetch(`/api/blog/admin/${encodeURIComponent(id)}/translations`, {
+        const result = await api.GET('/api/blog/admin/{id}/translations', {
+          params: { path: { id } },
           cache: 'no-store',
         })
-        const body = (await response.json().catch(() => null)) as unknown
-        const parsed = articleTranslationAdminResponseSchema.safeParse(body)
-        if (response.ok && parsed.success) {
+        const parsed = articleTranslationAdminResponseSchema.safeParse(result.data)
+        if (result.response.ok && parsed.success) {
           setData(parsed.data)
           setError('')
         } else if (!quiet) {
-          setError(apiFailure(body, c.requestFailed).message)
+          setError(apiFailure(result.error ?? result.data, c.requestFailed).message)
         }
       } catch {
         if (!quiet) setError(c.requestFailed)
@@ -388,28 +388,66 @@ export function ArticleLanguagesPanel({
   const edgeAllowed = (id ? Boolean(data?.edgeEnabled) : true) && access === 'PUBLIC'
   const needsSave = !id || sourceDirty
 
-  async function mutate(path: string, method = 'POST', body?: unknown, successMessage?: string) {
-    if (!id || busy) return
+  type TranslationMutation =
+    | { kind: 'job'; body: { targetLocales: ArticleLocale[]; provider: Provider } }
+    | { kind: 'retranslate'; locale: ArticleLocale; body: { provider: Provider } }
+    | { kind: 'edit'; locale: ArticleLocale; body: { title: string; excerpt: string | null; content: string } }
+    | { kind: 'review' | 'publish' | 'unpublish'; locale: ArticleLocale }
+
+  async function mutate(operation: TranslationMutation, successMessage?: string): Promise<unknown> {
+    if (!id || busy) return undefined
     setBusy(true)
     setError('')
     setNotice('')
     try {
-      if (!csrfToken()) await sessionFetch('/api/auth/me')
-      const response = await sessionFetch(path, {
-        method,
-        headers: { ...(body ? { 'content-type': 'application/json' } : {}), 'x-csrf-token': csrfToken() ?? '' },
-        ...(body ? { body: JSON.stringify(body) } : {}),
-      })
-      const value = (await response.json().catch(() => null)) as unknown
-      if (!response.ok) {
-        setError(apiFailure(value, c.actionFailed).message)
-        return
+      const pathParams = { path: { id } }
+      let result: { data?: unknown; error?: unknown; response: Response }
+      switch (operation.kind) {
+        case 'job':
+          result = await api.POST('/api/blog/admin/{id}/translations/jobs', {
+            params: pathParams,
+            body: operation.body,
+          })
+          break
+        case 'retranslate':
+          result = await api.POST('/api/blog/admin/{id}/translations/{locale}/retranslate', {
+            params: { path: { id, locale: operation.locale } },
+            body: operation.body,
+          })
+          break
+        case 'edit':
+          result = await api.PUT('/api/blog/admin/{id}/translations/{locale}', {
+            params: { path: { id, locale: operation.locale } },
+            body: operation.body,
+          })
+          break
+        case 'review':
+          result = await api.POST('/api/blog/admin/{id}/translations/{locale}/review', {
+            params: { path: { id, locale: operation.locale } },
+          })
+          break
+        case 'publish':
+          result = await api.POST('/api/blog/admin/{id}/translations/{locale}/publish', {
+            params: { path: { id, locale: operation.locale } },
+          })
+          break
+        case 'unpublish':
+          result = await api.POST('/api/blog/admin/{id}/translations/{locale}/unpublish', {
+            params: { path: { id, locale: operation.locale } },
+          })
+          break
+      }
+      const value = result.data
+      if (!result.response.ok) {
+        setError(apiFailure(result.error ?? value, c.actionFailed).message)
+        return undefined
       }
       if (successMessage) setNotice(successMessage)
       await load(true)
       return value
     } catch {
       setError(c.actionFailed)
+      return undefined
     } finally {
       setBusy(false)
     }
@@ -422,9 +460,7 @@ export function ArticleLanguagesPanel({
       return
     }
     const result = await mutate(
-      `/api/blog/admin/${encodeURIComponent(id)}/translations/jobs`,
-      'POST',
-      { targetLocales: targets, provider: selectedProvider },
+      { kind: 'job', body: { targetLocales: targets, provider: selectedProvider } },
       c.jobQueued,
     )
     if (result && articleTranslationJobResponseSchema.safeParse(result).success) setPreviewLocale(null)
@@ -436,12 +472,7 @@ export function ArticleLanguagesPanel({
       setError(access === 'MEMBER' ? c.edgeMembers : c.edgeUnavailable)
       return
     }
-    await mutate(
-      `/api/blog/admin/${encodeURIComponent(id)}/translations/${target}/retranslate`,
-      'POST',
-      { provider: selectedProvider },
-      c.jobQueued,
-    )
+    await mutate({ kind: 'retranslate', locale: target, body: { provider: selectedProvider } }, c.jobQueued)
   }
 
   async function beginEdit(target: ArticleLocale, row: ArticleTranslationAdminRow | null) {
@@ -468,12 +499,7 @@ export function ArticleLanguagesPanel({
       setError(c.actionFailed)
       return
     }
-    const result = await mutate(
-      `/api/blog/admin/${encodeURIComponent(id)}/translations/${editLocale}`,
-      'PUT',
-      parsed.data,
-      c.saved,
-    )
+    const result = await mutate({ kind: 'edit', locale: editLocale, body: parsed.data }, c.saved)
     if (result && articleTranslationActionResponseSchema.safeParse(result).success) {
       setEditBaseline(edit)
       editDirtyRef.current = false
@@ -489,12 +515,7 @@ export function ArticleLanguagesPanel({
   }
 
   async function approve(target: ArticleLocale) {
-    const result = await mutate(
-      `/api/blog/admin/${encodeURIComponent(id!)}/translations/${target}/review`,
-      'POST',
-      undefined,
-      c.approved,
-    )
+    const result = await mutate({ kind: 'review', locale: target }, c.approved)
     if (result && articleTranslationActionResponseSchema.safeParse(result).success)
       setData(current => {
         if (!current) return current
@@ -504,12 +525,7 @@ export function ArticleLanguagesPanel({
   }
 
   async function publish(target: ArticleLocale) {
-    const result = await mutate(
-      `/api/blog/admin/${encodeURIComponent(id!)}/translations/${target}/publish`,
-      'POST',
-      undefined,
-      c.publishedOk,
-    )
+    const result = await mutate({ kind: 'publish', locale: target }, c.publishedOk)
     if (result && articleTranslationActionResponseSchema.safeParse(result).success)
       setData(current => {
         if (!current) return current
@@ -521,12 +537,7 @@ export function ArticleLanguagesPanel({
   async function unpublish(target: ArticleLocale) {
     if (!(await confirm({ title: c.confirmUnpublish, body: localeName[target], confirm: c.unpublish, tone: 'danger' })))
       return
-    await mutate(
-      `/api/blog/admin/${encodeURIComponent(id!)}/translations/${target}/unpublish`,
-      'POST',
-      undefined,
-      c.unpublished,
-    )
+    await mutate({ kind: 'unpublish', locale: target }, c.unpublished)
   }
 
   function closeEdit() {

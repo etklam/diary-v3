@@ -5,6 +5,7 @@ import {
   type LoginRequest,
   type NativeSession,
 } from '@diary/contracts'
+import { isInvalidCredentialsResponse } from './auth-response.js'
 import { NO_AUTOMATIC_SESSION_RETRY_HEADER } from './request-headers.js'
 
 export type NativeSessionErrorDetail = {
@@ -180,21 +181,7 @@ export function createNativeSession(options: NativeSessionOptions) {
     const response = await send(session?.accessToken)
     if (response.status !== 401 || bootstrapRequest || !session || epoch !== expected || noAutomaticRetry)
       return response
-    try {
-      const error: unknown = await response.clone().json()
-      if (
-        typeof error === 'object' &&
-        error !== null &&
-        'data' in error &&
-        typeof error.data === 'object' &&
-        error.data !== null &&
-        'code' in error.data &&
-        error.data.code === 'AUTH_LOGIN_INVALID_CREDENTIALS'
-      )
-        return response
-    } catch {
-      /* Unstructured 401s still use normal session recovery. */
-    }
+    if (await isInvalidCredentialsResponse(response)) return response
     let next: NativeSession
     try {
       const current = await read()

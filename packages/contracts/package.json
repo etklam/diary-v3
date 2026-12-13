@@ -4,12 +4,21 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "@asteasolutions/zod-to-openapi": "9.1.0",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@asteasolutions/zod-to-openapi": "9.1.0"
   },
   "exports": {
     ".": "./src/index.ts",
     "./openapi": "./src/openapi.ts",
+    "./common": "./src/common.ts",
+    "./article-translation": "./src/article-translation.ts",
+    "./gurus": "./src/gurus.ts",
+    "./guru-research": "./src/guru-research.ts",
+    "./guru-consensus": "./src/guru-consensus.ts",
+    "./guru-comparison": "./src/guru-comparison.ts",
+    "./stock-gurus": "./src/stock-gurus.ts",
     "./settings": "./src/settings.ts",
     "./market": "./src/market.ts",
     "./diary-list": "./src/diary-list.ts",

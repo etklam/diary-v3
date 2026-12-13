@@ -22,12 +22,6 @@ import '../watchlist.css'
 type SortMode = 'order' | 'research' | 'symbol' | 'change'
 type FilterMode = 'all' | 'researched' | 'unresearched'
 type PendingAction = 'move-up' | 'move-down' | 'pin' | 'remove'
-type ReorderApi = typeof api & {
-  POST: (
-    path: '/api/stocks/watchlist/reorder',
-    options: { body: { id: string; direction: 'up' | 'down' }; signal?: AbortSignal },
-  ) => Promise<{ data?: unknown; error?: unknown; response: Response }>
-}
 const watchlistManagementHeaders = { 'x-watchlist-features': 'management-v1' } as const
 
 function compareCustom(a: StockWatchlistItem, b: StockWatchlistItem) {
@@ -431,14 +425,13 @@ export default function Watchlist() {
   }
 
   function move(item: StockWatchlistItem, direction: 'up' | 'down') {
-    const reorderApi = api as ReorderApi
     const action: PendingAction = direction === 'up' ? 'move-up' : 'move-down'
     const queuedEpoch = privateEpoch.current
     const queuedSessionRevision = session.revision
     const run = orderMutationQueue.current.then(async () => {
       if (queuedEpoch !== privateEpoch.current || queuedSessionRevision !== getSessionRevision()) return
       await rowMutation(item, action, signal =>
-        reorderApi.POST('/api/stocks/watchlist/reorder', { body: { id: item.id, direction }, signal }),
+        api.POST('/api/stocks/watchlist/reorder', { body: { id: item.id, direction }, signal }),
       )
       // A row that reaches the top or the bottom loses the control that moved it.
       // Only rescue focus when it actually fell to the document.

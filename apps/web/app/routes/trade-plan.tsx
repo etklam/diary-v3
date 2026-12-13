@@ -18,9 +18,10 @@ import {
   type TradePlanExecutionComparison,
 } from '@diary/contracts/trade-plan-execution'
 import type { z } from 'zod'
-import { ActionButton, api, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, useUi } from '../ui'
+import { ActionButton, Disclosure, DisclosureSummary, LoadingBlock, useConfirm, useUi } from '../ui'
+import { api } from '../api-client'
 import { apiFailure, FailureNotice, invalidField, type Failure } from '../api-error'
-import { csrfToken, getSessionRevision, sessionFetch, signInPath, useSessionState } from '../session'
+import { getSessionRevision, signInPath, useSessionState } from '../session'
 import { onFormSubmitShortcut } from '../authoring-controls'
 import { clearDraftEnvelope, readDraftEnvelope, useDraftLifecycle } from '../draft-lifecycle'
 import {
@@ -47,7 +48,7 @@ import '../trade-plan.css'
 
 type RequestResult<T> = { response: Response; data: T | null; failure: Failure | null }
 type PlanCopy = (typeof planCopy)[keyof typeof planCopy]
-type Translate = (key: never) => string
+type Translate = ReturnType<typeof useUi>['t']
 
 const emptyForm = formFromTradePlan()
 
@@ -100,26 +101,15 @@ function pickerDiaryFromPlan(plan: TradePlanResponse | null): PickerDiary | null
     : null
 }
 
-async function requestJson<T>(
-  path: string,
+async function toApiResult<T>(
+  result: Promise<{ data?: unknown; error?: unknown; response: Response }>,
   schema: z.ZodType<T>,
-  init: RequestInit | undefined,
   fallback: string,
 ): Promise<RequestResult<T>> {
-  const method = (init?.method ?? 'GET').toUpperCase()
-  if (method !== 'GET' && !csrfToken()) await sessionFetch('/api/auth/me')
   try {
-    const response = await sessionFetch(path, {
-      ...init,
-      headers: {
-        ...(init?.body ? { 'content-type': 'application/json' } : {}),
-        ...(method !== 'GET' ? { 'x-csrf-token': csrfToken() ?? '' } : {}),
-        ...init?.headers,
-      },
-    })
-    const body: unknown = await response.json().catch(() => null)
-    if (!response.ok) return { response, data: null, failure: apiFailure(body, fallback) }
-    const parsed = schema.safeParse(body)
+    const { data, error, response } = await result
+    if (!response.ok) return { response, data: null, failure: apiFailure(error ?? data, fallback) }
+    const parsed = schema.safeParse(data)
     if (!parsed.success)
       return { response, data: null, failure: { message: fallback, code: 'SYS_VALIDATION_ERROR', fields: [] } }
     return { response, data: parsed.data, failure: null }
@@ -238,10 +228,9 @@ function ExecutionComparison({
     async (signal?: AbortSignal) => {
       setLoading(true)
       setError(null)
-      const result = await requestJson<TradePlanExecutionComparison>(
-        `/api/trade-plans/${encodeURIComponent(plan.id)}/execution`,
+      const result = await toApiResult<TradePlanExecutionComparison>(
+        api.GET('/api/trade-plans/{id}/execution', { params: { path: { id: plan.id } }, signal }),
         tradePlanExecutionComparisonSchema,
-        { signal },
         copyRef.current.executionLoadFailed,
       )
       if (signal?.aborted) return
@@ -281,10 +270,12 @@ function ExecutionComparison({
     const controller = new AbortController()
     setHistoryLoading(true)
     setHistoryError(false)
-    void requestJson<z.infer<typeof tradePlanExecutionBaselineHistoryResponseSchema>>(
-      `/api/trade-plans/${encodeURIComponent(plan.id)}/execution-baselines?page=${historyPage}&limit=20`,
+    void toApiResult<z.infer<typeof tradePlanExecutionBaselineHistoryResponseSchema>>(
+      api.GET('/api/trade-plans/{id}/execution-baselines', {
+        params: { path: { id: plan.id }, query: { page: historyPage, limit: 20 } },
+        signal: controller.signal,
+      }),
       tradePlanExecutionBaselineHistoryResponseSchema,
-      { signal: controller.signal },
       copyRef.current.executionLoadFailed,
     ).then(result => {
       if (controller.signal.aborted) return
@@ -301,10 +292,12 @@ function ExecutionComparison({
     if (pickerOpen) {
       if (!dialog.current?.open) dialog.current?.showModal()
       const controller = new AbortController()
-      void requestJson<z.infer<typeof tradePlanExecutionCandidatesResponseSchema>>(
-        `/api/trade-plans/${encodeURIComponent(plan.id)}/execution-candidates?page=${candidatePage}&limit=20`,
+      void toApiResult<z.infer<typeof tradePlanExecutionCandidatesResponseSchema>>(
+        api.GET('/api/trade-plans/{id}/execution-candidates', {
+          params: { path: { id: plan.id }, query: { page: candidatePage, limit: 20 } },
+          signal: controller.signal,
+        }),
         tradePlanExecutionCandidatesResponseSchema,
-        { signal: controller.signal },
         copyRef.current.executionLoadFailed,
       ).then(result => {
         if (controller.signal.aborted) return
@@ -323,17 +316,16 @@ function ExecutionComparison({
     setPending(true)
     setError(null)
     setNotice('')
-    const result = await requestJson<TradePlanExecutionComparison>(
-      `/api/trade-plans/${encodeURIComponent(plan.id)}/execution-baseline`,
-      tradePlanExecutionComparisonSchema,
-      {
-        method: 'POST',
-        body: JSON.stringify({
+    const result = await toApiResult<TradePlanExecutionComparison>(
+      api.POST('/api/trade-plans/{id}/execution-baseline', {
+        params: { path: { id: plan.id } },
+        body: {
           expectedPlanUpdatedAt: plan.updatedAt,
           expectedBaselineVersion: comparison?.baseline?.version ?? null,
           expectedExecutionRevision: comparison?.executionRevision ?? null,
-        }),
-      },
+        },
+      }),
+      tradePlanExecutionComparisonSchema,
       c.executionBaselineFailed,
     )
     if (result.data && acceptComparison(result.data)) {
@@ -359,19 +351,18 @@ function ExecutionComparison({
     setPending(true)
     setError(null)
     setNotice('')
-    const result = await requestJson<TradePlanExecutionComparison>(
-      `/api/trade-plans/${encodeURIComponent(plan.id)}/execution`,
-      tradePlanExecutionComparisonSchema,
-      {
-        method: 'PUT',
-        body: JSON.stringify({
+    const result = await toApiResult<TradePlanExecutionComparison>(
+      api.PUT('/api/trade-plans/{id}/execution', {
+        params: { path: { id: plan.id } },
+        body: {
           transactionIds: uniqueIds,
           removeRelationIds: removedRelationIds,
           deviationReason: reason.trim() || null,
           baselineVersion: comparison.baseline.version,
           expectedExecutionRevision: comparison.executionRevision,
-        }),
-      },
+        },
+      }),
+      tradePlanExecutionComparisonSchema,
       c.executionLoadFailed,
     )
     if (result.data && acceptComparison(result.data)) {
@@ -439,7 +430,7 @@ function ExecutionComparison({
       <Disclosure open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
         <DisclosureSummary id="plan-execution-title">{c.executionTitle}</DisclosureSummary>
         <p className="muted">{c.executionHint}</p>
-        {loading && <p role="status">{t('loading' as never)}</p>}
+        {loading && <p role="status">{t('loading')}</p>}
         {error && <FailureNotice failure={error} id="execution-error" />}
         {comparison && (
           <>
@@ -480,12 +471,12 @@ function ExecutionComparison({
                 }}
               >
                 <DisclosureSummary>{c.executionHistory}</DisclosureSummary>
-                {historyLoading && <p role="status">{t('loading' as never)}</p>}
+                {historyLoading && <p role="status">{t('loading')}</p>}
                 {historyError && (
                   <>
                     <p role="status">{c.executionLoadFailed}</p>
                     <button type="button" className="secondary" onClick={() => setHistoryAttempt(value => value + 1)}>
-                      {t('retry' as never)}
+                      {t('retry')}
                     </button>
                   </>
                 )}
@@ -954,13 +945,13 @@ export default function TradePlan() {
           setOwnerStatus('unauthorized')
         } else {
           setOwnerStatus('error')
-          setError(apiFailure(result.error, translate.current('failed' as never)))
+          setError(apiFailure(result.error, translate.current('failed')))
         }
       })
       .catch(() => {
         if (!controller.signal.aborted && getSessionRevision() === requestRevision) {
           setOwnerStatus('error')
-          setError(apiFailure(null, translate.current('connection' as never)))
+          setError(apiFailure(null, translate.current('connection')))
         }
       })
     return () => controller.abort()
@@ -1032,7 +1023,7 @@ export default function TradePlan() {
           setLoadedSessionRevision(requestRevision)
           setLoadedRouteKey(routeKey)
           setLoaded(true)
-          setError(apiFailure(result.error, translate.current('failed' as never)))
+          setError(apiFailure(result.error, translate.current('failed')))
         }
         setLoading(false)
       })
@@ -1047,7 +1038,7 @@ export default function TradePlan() {
           setLoadedSessionRevision(requestRevision)
           setLoadedRouteKey(routeKey)
           setLoaded(true)
-          setError(apiFailure(null, translate.current('connection' as never)))
+          setError(apiFailure(null, translate.current('connection')))
           setLoading(false)
         }
       })
@@ -1117,7 +1108,7 @@ export default function TradePlan() {
     const parsed = tradePlanInputSchema.safeParse(normalized.value)
     if (!parsed.success) {
       setError({
-        message: t('failed' as never),
+        message: t('failed'),
         code: 'SYS_VALIDATION_ERROR',
         fields: parsed.error.issues.map(issue => issue.path.join('.')),
       })
@@ -1146,7 +1137,7 @@ export default function TradePlan() {
       if (!current) return
       const result = tradePlanResponseSchema.safeParse(response.data)
       if (!response.response.ok || !result.success) {
-        setError(apiFailure(response.error, t('failed' as never)))
+        setError(apiFailure(response.error, t('failed')))
         return
       }
       const next = formFromTradePlan(result.data)
@@ -1171,7 +1162,7 @@ export default function TradePlan() {
         getSessionRevision() === requestRevision &&
         currentAccountId.current === requestAccountId
       )
-        setError(apiFailure(null, t('connection' as never)))
+        setError(apiFailure(null, t('connection')))
     } finally {
       if (mutationController.current === controller) mutationController.current = null
       if (
@@ -1213,7 +1204,7 @@ export default function TradePlan() {
         suppressDraft()
         window.dispatchEvent(new Event('trade-plan-saved'))
         navigate('/trade-plans')
-      } else setError(apiFailure(response.error, t('failed' as never)))
+      } else setError(apiFailure(response.error, t('failed')))
     } catch {
       if (
         active.current &&
@@ -1221,7 +1212,7 @@ export default function TradePlan() {
         getSessionRevision() === requestRevision &&
         currentAccountId.current === requestAccountId
       )
-        setError(apiFailure(null, t('connection' as never)))
+        setError(apiFailure(null, t('connection')))
     } finally {
       if (mutationController.current === controller) mutationController.current = null
       if (
@@ -1268,7 +1259,7 @@ export default function TradePlan() {
     return (
       <section className="plan-page">
         <FailureNotice failure={error} />
-        <Link to={signInPath(id ? `/trade-plans/${id}` : '/trade-plans/new')}>{t('login' as never)}</Link>
+        <Link to={signInPath(id ? `/trade-plans/${id}` : '/trade-plans/new')}>{t('login')}</Link>
       </section>
     )
   if (ownerStatus === 'error')
@@ -1276,17 +1267,17 @@ export default function TradePlan() {
       <section className="plan-page">
         <FailureNotice failure={error} />
         <button type="button" onClick={() => retry(value => value + 1)}>
-          {t('retry' as never)}
+          {t('retry')}
         </button>
       </section>
     )
-  if (loading || !routeReady) return <LoadingBlock label={t('loading' as never)} variant="reading" lines={5} />
+  if (loading || !routeReady) return <LoadingBlock label={t('loading')} variant="reading" lines={5} />
   if (id && !plan)
     return (
       <>
         <FailureNotice failure={error} />
-        {error?.code?.startsWith('AUTH_') && <Link to={signInPath(`/trade-plans/${id}`)}>{t('login' as never)}</Link>}
-        <button onClick={() => retry(value => value + 1)}>{t('retry' as never)}</button>
+        {error?.code?.startsWith('AUTH_') && <Link to={signInPath(`/trade-plans/${id}`)}>{t('login')}</Link>}
+        <button onClick={() => retry(value => value + 1)}>{t('retry')}</button>
         <Link to="/trade-plans">{c.back}</Link>
       </>
     )
@@ -1470,7 +1461,7 @@ export default function TradePlan() {
         </fieldset>
         <FailureNotice focusField failure={error} id="plan-error" />
         {error?.code?.startsWith('AUTH_') && (
-          <Link to={signInPath(id ? `/trade-plans/${id}` : '/trade-plans/new')}>{t('login' as never)}</Link>
+          <Link to={signInPath(id ? `/trade-plans/${id}` : '/trade-plans/new')}>{t('login')}</Link>
         )}
         <p className="plan-save-status" role="status">
           {pending ? c.saving : saved ? c.saved : dirty ? c.notSaved : ''}
@@ -1493,7 +1484,7 @@ export default function TradePlan() {
           )}
         </footer>
       </form>
-      {plan && <ExecutionComparison plan={plan} c={c} locale={locale} t={t as (key: never) => string} />}
+      {plan && <ExecutionComparison plan={plan} c={c} locale={locale} t={t} />}
     </section>
   )
 }

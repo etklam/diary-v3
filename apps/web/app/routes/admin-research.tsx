@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { researchRunListResponseSchema } from '@diary/contracts'
 import { type Failure } from '../api-error'
-import { PageHeader, ResearchFailure, RunLabels, RunMeta, researchRequest } from '../research-studio'
+import { PageHeader, ResearchFailure, RunLabels, RunMeta, parseResearchResponse } from '../research-studio'
+import { api } from '../api-client'
 import { researchCopy, statusLabel, type Locale } from '../research-studio-copy'
 import { useUi } from '../ui'
 import './admin-research.css'
@@ -42,14 +43,33 @@ export default function AdminResearch() {
     const controller = new AbortController()
     setRuns(null)
     setFailure(null)
-    const params = new URLSearchParams({ page: String(page), limit: '20' })
-    if (submitted.symbol) params.set('symbol', submitted.symbol.toUpperCase())
-    if (submitted.executionStatus) params.set('executionStatus', submitted.executionStatus)
-    if (submitted.quality) params.set('quality', submitted.quality)
-    if (submitted.reviewStatus) params.set('reviewStatus', submitted.reviewStatus)
-    void researchRequest(`/api/admin/research/runs?${params}`, researchRunListResponseSchema, copyRef.current.failed, {
-      signal: controller.signal,
-    })
+    const query = {
+      page,
+      limit: 20,
+      ...(submitted.symbol ? { symbol: submitted.symbol.toUpperCase() } : {}),
+      ...(submitted.executionStatus
+        ? {
+            executionStatus: submitted.executionStatus as
+              | 'CREATED'
+              | 'COLLECTING'
+              | 'DATA_READY'
+              | 'GENERATING'
+              | 'DRAFT_READY'
+              | 'BLOCKED'
+              | 'FAILED'
+              | 'CANCELLED',
+          }
+        : {}),
+      ...(submitted.quality ? { quality: submitted.quality as 'FULL' | 'LIMITED' | 'STALE' | 'FAILED' } : {}),
+      ...(submitted.reviewStatus
+        ? { reviewStatus: submitted.reviewStatus as 'DRAFT' | 'CHANGES_REQUIRED' | 'APPROVED' }
+        : {}),
+    }
+    void parseResearchResponse(
+      api.GET('/api/admin/research/runs', { params: { query }, signal: controller.signal }),
+      researchRunListResponseSchema,
+      copyRef.current.failed,
+    )
       .then(result => {
         if (!controller.signal.aborted) {
           setRuns(result.data)

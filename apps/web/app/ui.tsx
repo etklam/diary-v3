@@ -11,8 +11,8 @@ import {
   type ReactNode,
   type Ref,
 } from 'react'
-import { csrfToken, sessionFetch, useSessionState } from './session'
-import { createApiClient } from '@diary/api-client'
+import { useSessionState } from './session'
+import { api } from './api-client'
 import { Icon } from './icons'
 
 const copy = {
@@ -667,7 +667,7 @@ export function useConfirm() {
   if (!confirm) throw new Error('ConfirmProvider missing')
   return confirm
 }
-export const api = createApiClient({ fetch: sessionFetch, getCsrfToken: csrfToken })
+export { api }
 export function ErrorMessage({ message }: { message: string }) {
   return message ? (
     <p className="error" role="alert">

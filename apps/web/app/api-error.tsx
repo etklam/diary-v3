@@ -1,7 +1,16 @@
 import { useEffect, useRef } from 'react'
+import type { ErrorCode } from '@diary/contracts'
 import { useUi } from './ui'
 
-export type Failure = { message: string; code?: string; requestId?: string; fields: string[] }
+/**
+ * Contract codes cover API failures. A few non-contract diagnostics are still
+ * legitimate: SMTP transport codes arrive inside admin email test-result
+ * payloads, and older API revisions returned ADMIN_EMAIL_REVISION_CONFLICT.
+ * The open string arm keeps those renderable without weakening presentational
+ * matching on the contract codes.
+ */
+export type FailureCode = ErrorCode | (string & {})
+export type Failure = { message: string; code?: FailureCode; requestId?: string; fields: string[] }
 /** Render only structured diagnostics; never echo submitted values or provider bodies. */
 export function apiFailure(error: unknown, fallback: string): Failure {
   const failure: Failure = { message: fallback, fields: [] }

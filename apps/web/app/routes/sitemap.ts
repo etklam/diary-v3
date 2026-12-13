@@ -1,14 +1,7 @@
 import { postPublicListResponseSchema } from '@diary/contracts/post'
 import type { LoaderFunctionArgs } from 'react-router'
 import { canonicalOrigin } from '../site-origin'
-
-function apiUrl(request: Request, path: string) {
-  const origin =
-    typeof window === 'undefined' && typeof process !== 'undefined' && process.env.API_ORIGIN
-      ? process.env.API_ORIGIN
-      : new URL(request.url).origin
-  return `${origin}${path}`
-}
+import { apiUrl } from '../server-api'
 
 function escapeXml(value: string) {
   return value.replace(

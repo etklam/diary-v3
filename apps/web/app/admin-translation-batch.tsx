@@ -6,7 +6,7 @@ import {
   articleTranslationStatesResponseSchema,
   type ArticleLocale,
 } from '@diary/contracts'
-import { csrfToken, sessionFetch } from './session'
+import { api } from './api-client'
 import { useConfirm, useUi } from './ui'
 import { apiFailure, FailureNotice, type Failure } from './api-error'
 import './admin-article-translations.css'
@@ -178,15 +178,15 @@ export function TranslationBatch({ selected }: { selected: string[] }) {
     }
     let active = true
     setResults(null)
-    void sessionFetch(`/api/admin/article-translations/states?ids=${encodeURIComponent(ids)}`)
-      .then(async response => {
-        const body: unknown = await response.json().catch(() => null)
+    void api
+      .GET('/api/admin/article-translations/states', { params: { query: { ids } } })
+      .then(({ data, error, response }) => {
         if (!active) return
-        const parsed = articleTranslationStatesResponseSchema.safeParse(body)
+        const parsed = articleTranslationStatesResponseSchema.safeParse(data)
         if (response.ok && parsed.success) {
           setStates(parsed.data)
           setFailure(null)
-        } else setFailure(apiFailure(body, copyRef.current.failure))
+        } else setFailure(apiFailure(parsed.success ? parsed.data : error, copyRef.current.failure))
       })
       .catch(() => {
         if (active) setFailure({ message: copyRef.current.failure, fields: [] })
@@ -210,22 +210,18 @@ export function TranslationBatch({ selected }: { selected: string[] }) {
     setPending(true)
     setResults(null)
     try {
-      if (!csrfToken()) await sessionFetch('/api/auth/me')
-      const response = await sessionFetch('/api/admin/article-translations/jobs', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'x-csrf-token': csrfToken() ?? '' },
-        body: JSON.stringify({
+      const result = await api.POST('/api/admin/article-translations/jobs', {
+        body: {
           articleIds: selected.slice(0, ARTICLE_TRANSLATION_BATCH_LIMIT),
           targetLocales: chosen,
           provider,
-        }),
+        },
       })
-      const body: unknown = await response.json().catch(() => null)
-      const parsed = articleTranslationBatchResponseSchema.safeParse(body)
-      if (response.ok && parsed.success) {
+      const parsed = articleTranslationBatchResponseSchema.safeParse(result.data)
+      if (result.response.ok && parsed.success) {
         setResults(parsed.data)
         setFailure(null)
-      } else setFailure(apiFailure(body, c.failure))
+      } else setFailure(apiFailure(parsed.success ? parsed.data : result.error, c.failure))
     } finally {
       setPending(false)
     }
