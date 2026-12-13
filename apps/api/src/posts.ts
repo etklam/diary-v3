@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, ne, notInArray, or, sql } from 'drizzle-orm'
-import type { SQLWrapper } from 'drizzle-orm'
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
 import type { Context, Hono } from 'hono'
 import type { z } from 'zod'
 import {
@@ -15,44 +14,36 @@ import {
   postPublicMetadataSchema,
   postWriteRequestSchema,
   serializedIdSchema,
-  type AutomaticTranslationAdmission,
   type ErrorCode,
   type PostStatus,
 } from '@diary/contracts'
 import { articleLocaleSchema, type ArticleLocale } from '@diary/contracts'
-import {
-  articleTranslationAiProfiles,
-  articleTranslationAiSettings,
-  articleTranslationRuntime,
-  postTranslations,
-  posts,
-  researchArticleLinks,
-  researchRuns,
-  users,
-  type Database,
-} from '@diary/db'
+import { posts, users, type Database } from '@diary/db'
 import { getCookie } from 'hono/cookie'
 import { resolveArticleReadAccess } from './article-policy.js'
 import {
   lockResearchMutation,
+  markResearchChangesRequired,
+  researchPostEditState,
   researchPublicationIssue,
   type ResearchTransaction,
 } from './research-studio/publication.js'
 import type { ResearchLatestCompletedSession } from './research-studio/service.js'
+import { queueAutomaticTranslations as queueAutomaticTranslationsForPost } from './article-translations/admission.js'
+import { publicSearch } from './posts-search.js'
 import {
   loadArticleTranslationSummaries,
   loadArticleTranslations,
+  loadMatchedTranslationLocales,
   localizedPostFields,
   resolveArticleTranslation,
 } from './article-translations/reader.js'
-import { enqueueArticleTranslationJob } from './article-translations/store.js'
 import type { AppEnv } from './app-context.js'
 import { requireAdminId as requireAdminUserId } from './infra/auth-guards.js'
 import { assertAdminInTx } from './infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { RATE_LIMIT_POLICIES } from './rate-limit/policies.js'
 import type { RateLimitPolicy } from './rate-limit/types.js'
-import { safeErrorContext } from './diagnostics.js'
 
 const PUBLIC_DEFAULT_LIMIT = 9
 const ADMIN_DEFAULT_LIMIT = 20
@@ -125,180 +116,6 @@ function publishedAtFor(
   // Publication provenance is immutable once assigned. Visibility is governed
   // by status; archiving must not erase the original publication instant.
   return currentPublishedAt ?? (nextStatus === 'PUBLISHED' ? now : null)
-}
-
-const SEARCH_STOPWORDS = new Set([
-  'a',
-  'an',
-  'and',
-  'are',
-  'as',
-  'at',
-  'be',
-  'by',
-  'for',
-  'from',
-  'in',
-  'is',
-  'it',
-  'of',
-  'on',
-  'or',
-  'that',
-  'the',
-  'this',
-  'to',
-  'was',
-  'with',
-  'about',
-])
-
-type SearchTerm = { query: string; phrase: boolean; words: SearchWord[] }
-type SearchGroup = { required: SearchTerm[]; optional: SearchTerm[]; excluded: SearchTerm[] }
-
-type SearchWord = { value: string; prefix: boolean }
-type SearchableFields = { title: SQLWrapper; excerpt: SQLWrapper }
-
-function normalizeSearchWordObjects(value: string, allowShortPrefix = false): SearchWord[] {
-  return (value.normalize('NFKC').match(/[\p{Letter}\p{Number}]+\*?/gu) ?? []).flatMap(token => {
-    const prefix = token.endsWith('*')
-    const word = prefix ? token.slice(0, -1) : token
-    const minimumLength = prefix && !allowShortPrefix ? 3 : 2
-    if (Array.from(word).length < minimumLength || (!prefix && SEARCH_STOPWORDS.has(word.toLowerCase()))) return []
-    const safe = word.replace(/[^\p{Letter}\p{Number}_]/gu, '')
-    return safe ? [{ value: safe, prefix }] : []
-  })
-}
-
-function parsePublicSearch(input: string): SearchGroup {
-  const groups: SearchGroup = { required: [], optional: [], excluded: [] }
-  const add = (marker: string, value: string, phrase: boolean, allowShortPrefix = false) => {
-    const wordObjects = normalizeSearchWordObjects(value, allowShortPrefix)
-    if (wordObjects.length === 0) return
-    const words = wordObjects.map(word => (word.prefix ? `${word.value}:*` : word.value))
-    const term = { query: phrase ? words.join(' <-> ') : words.join(' | '), phrase, words: wordObjects }
-    if (marker === '-') groups.excluded.push(term)
-    else if (marker === '+') groups.required.push(term)
-    else groups.optional.push(term)
-  }
-  const groupsRemoved = input
-    .normalize('NFKC')
-    .replace(/~[^\s]+/gu, ' ')
-    .replace(/([+-])\(([^()]*)\)/gu, (_whole, marker: string, value: string) => {
-      add(marker, value, false, true)
-      return ' '
-    })
-  const matcher = /([+-]?)(?:"([^"]+)"|([^\s]+))/gu
-  let match: RegExpExecArray | null
-  while ((match = matcher.exec(groupsRemoved)) !== null) {
-    const marker = match[1] ?? ''
-    add(marker, match[2] ?? match[3] ?? '', Boolean(match[2]), true)
-  }
-  return groups
-}
-
-function searchWords(term: SearchTerm): SearchWord[] {
-  return term.words
-}
-
-function containsHan(value: string): boolean {
-  return /\p{Script=Han}/u.test(value)
-}
-
-function textVector(column: SQLWrapper) {
-  // One IMMUTABLE function owns the whole document transformation (unaccent +
-  // stopword deletion) so the query expression and the GIN index are identical.
-  return sql`diary_search_vector(coalesce(${column}, ''))`
-}
-
-/**
- * Query words already exclude stopwords in `normalizeSearchWordObjects`.
- * `ts_delete` has no tsquery overload, and removing it keeps the document
- * expression indexable.
- */
-function textQuery(value: string) {
-  return sql`to_tsquery('simple', ${value})`
-}
-
-function searchableExcerpt(fields: { access: SQLWrapper; excerptAuthored: SQLWrapper; excerpt: SQLWrapper }) {
-  // Derived excerpts are body text. They stay out of guest search for MEMBER posts.
-  return sql`case when ${fields.access} = 'PUBLIC' or (${fields.access} = 'MEMBER' and ${fields.excerptAuthored}) then coalesce(${fields.excerpt}, '') else '' end`
-}
-
-function combinedTextVector(fields: SearchableFields) {
-  return sql`diary_search_vector(coalesce(${fields.title}, '') || ' ' || coalesce(${fields.excerpt}, ''))`
-}
-
-function substringMatch(column: SQLWrapper, value: string) {
-  return sql`strpos(lower(unaccent(coalesce(${column}, ''))), lower(unaccent(${value}))) > 0`
-}
-
-function cjkMatch(term: SearchTerm, fields: SearchableFields): ReturnType<typeof or> | null {
-  const words = searchWords(term).filter(word => containsHan(word.value) && Array.from(word.value).length >= 2)
-  if (words.length === 0) return null
-  if (term.phrase) {
-    if (words.length !== term.words.length) return null
-    const phrase = words.map(word => word.value).join('')
-    return or(substringMatch(fields.title, phrase), substringMatch(fields.excerpt, phrase))
-  }
-  return or(
-    ...words.flatMap(word => [substringMatch(fields.title, word.value), substringMatch(fields.excerpt, word.value)]),
-  )
-}
-
-function matchesTerm(term: SearchTerm, fields: SearchableFields) {
-  const tokenMatch = term.phrase
-    ? or(
-        sql`${textVector(fields.title)} @@ ${textQuery(term.query)}`,
-        sql`${textVector(fields.excerpt)} @@ ${textQuery(term.query)}`,
-      )
-    : sql`${combinedTextVector(fields)} @@ ${textQuery(term.query)}`
-  const substring = cjkMatch(term, fields)
-  return substring ? or(tokenMatch, substring) : tokenMatch
-}
-
-function fullText(query: string, fields: SearchableFields) {
-  const parsed = parsePublicSearch(query)
-  const clauses = []
-  if (parsed.required.length > 0) clauses.push(and(...parsed.required.map(term => matchesTerm(term, fields))))
-  else if (parsed.optional.length > 0) clauses.push(or(...parsed.optional.map(term => matchesTerm(term, fields))))
-  else return sql`false`
-  if (parsed.excluded.length > 0)
-    clauses.push(sql`not (${or(...parsed.excluded.map(term => matchesTerm(term, fields)))})`)
-  return and(...clauses)
-}
-
-const sourceSearchFields: SearchableFields = {
-  title: posts.title,
-  excerpt: searchableExcerpt({ access: posts.access, excerptAuthored: posts.excerptAuthored, excerpt: posts.excerpt }),
-}
-
-const translationSearchFields: SearchableFields = {
-  title: postTranslations.publishedTitle,
-  excerpt: searchableExcerpt({
-    access: posts.access,
-    excerptAuthored: posts.excerptAuthored,
-    excerpt: postTranslations.publishedExcerpt,
-  }),
-}
-
-function currentTranslationWhere() {
-  return and(
-    eq(postTranslations.postId, posts.id),
-    ne(postTranslations.locale, posts.sourceLocale),
-    gt(postTranslations.publishedVersion, 0),
-    isNotNull(postTranslations.publishedAt),
-    notInArray(postTranslations.status, ['draft', 'stale', 'unpublished']),
-    eq(postTranslations.publishedSourceRevision, posts.sourceRevision),
-    eq(postTranslations.publishedSourceHash, posts.sourceHash),
-  )
-}
-
-function publicSearch(query: string) {
-  return or(
-    fullText(query, sourceSearchFields),
-    sql`exists (select 1 from ${postTranslations} where ${currentTranslationWhere()} and ${fullText(query, translationSearchFields)})`,
-  )
 }
 
 type PostListProjection = Pick<
@@ -498,137 +315,8 @@ export function registerPostRoutes(
     await lockResearchMutation(tx)
     await assertAdminInTx(tx, actorId)
   }
-  const queueAutomaticTranslations = async (
-    post: typeof posts.$inferSelect,
-    requestedBy: bigint,
-    requestId?: string,
-  ) => {
-    if (post.status !== 'PUBLISHED' || !post.publishedAt || !post.autoTranslateEnabled) return null
-    const provider = post.autoTranslateProvider
-    if (provider !== 'edge' && provider !== 'ai')
-      return {
-        status: 'not_queued',
-        reason: 'provider_unavailable',
-        resumeAt: null,
-      } satisfies AutomaticTranslationAdmission
-    if (provider === 'edge' && post.access !== 'PUBLIC')
-      return {
-        status: 'not_queued',
-        reason: 'provider_unavailable',
-        resumeAt: null,
-      } satisfies AutomaticTranslationAdmission
-    const targets = articleLocaleSchema.array().safeParse(post.autoTranslateLocales)
-    if (!targets.success)
-      return {
-        status: 'not_queued',
-        reason: 'provider_unavailable',
-        resumeAt: null,
-      } satisfies AutomaticTranslationAdmission
-    try {
-      if (provider === 'edge') {
-        const [runtime] = await db
-          .select({ edgeDisabledUntil: articleTranslationRuntime.edgeDisabledUntil })
-          .from(articleTranslationRuntime)
-          .where(eq(articleTranslationRuntime.singleton, 'default'))
-          .limit(1)
-        if (runtime?.edgeDisabledUntil && runtime.edgeDisabledUntil > now()) {
-          return {
-            status: 'not_queued',
-            reason: 'provider_circuit_open',
-            resumeAt: runtime.edgeDisabledUntil.toISOString(),
-          } satisfies AutomaticTranslationAdmission
-        }
-      }
-      let aiProfile: typeof articleTranslationAiProfiles.$inferSelect | undefined
-      if (provider === 'ai') {
-        const [settings] = await db
-          .select()
-          .from(articleTranslationAiSettings)
-          .where(eq(articleTranslationAiSettings.singleton, 'default'))
-          .limit(1)
-        if (!settings?.defaultProfileId)
-          return {
-            status: 'not_queued',
-            reason: 'provider_unavailable',
-            resumeAt: null,
-          } satisfies AutomaticTranslationAdmission
-        const [profile] = await db
-          .select()
-          .from(articleTranslationAiProfiles)
-          .where(eq(articleTranslationAiProfiles.id, settings.defaultProfileId))
-          .limit(1)
-        if (!profile?.enabled || !profile.baseUrl || !profile.model || !profile.encryptedApiKey)
-          return {
-            status: 'not_queued',
-            reason: 'provider_unavailable',
-            resumeAt: null,
-          } satisfies AutomaticTranslationAdmission
-        if (post.access === 'MEMBER' && !profile.allowMemberArticles)
-          return {
-            status: 'not_queued',
-            reason: 'provider_unavailable',
-            resumeAt: null,
-          } satisfies AutomaticTranslationAdmission
-        aiProfile = profile
-      }
-      let queued = 0
-      let failed = 0
-      for (const targetLocale of targets.data) {
-        if (targetLocale === post.sourceLocale) continue
-        try {
-          await enqueueArticleTranslationJob(db, {
-            postId: post.id,
-            targetLocale,
-            provider,
-            requestedBy,
-            aiProfileId: aiProfile?.id ?? null,
-            aiProfileName: aiProfile?.name ?? null,
-            configRevision: aiProfile?.revision ?? null,
-            now: now(),
-          })
-          queued += 1
-        } catch (error) {
-          failed += 1
-          logger.error('Automatic article translation enqueue failed', {
-            operation: 'article_translation_enqueue',
-            stage: 'enqueue',
-            requestId,
-            postId: post.id.toString(),
-            targetLocale,
-            provider,
-            ...safeErrorContext(error),
-          })
-        }
-      }
-      if (failed > 0)
-        return {
-          status: queued > 0 ? 'partial' : 'not_queued',
-          reason: 'queue_unavailable',
-          resumeAt: null,
-        } satisfies AutomaticTranslationAdmission
-      return queued > 0
-        ? ({ status: 'queued', reason: null, resumeAt: null } satisfies AutomaticTranslationAdmission)
-        : ({
-            status: 'not_queued',
-            reason: 'provider_unavailable',
-            resumeAt: null,
-          } satisfies AutomaticTranslationAdmission)
-    } catch (error) {
-      logger.error('Automatic article translation admission failed', {
-        operation: 'article_translation_enqueue',
-        stage: 'admission',
-        requestId,
-        postId: post.id.toString(),
-        provider,
-        ...safeErrorContext(error),
-      })
-      return {
-        status: 'not_queued',
-        reason: 'settings_unavailable',
-        resumeAt: null,
-      } satisfies AutomaticTranslationAdmission
-    }
-  }
+  const queueAutomaticTranslations = (post: typeof posts.$inferSelect, requestedBy: bigint, requestId?: string) =>
+    queueAutomaticTranslationsForPost({ db, now, logger }, post, requestedBy, requestId)
   const listWhere = (
     query: {
       category?: string
@@ -776,27 +464,13 @@ export function registerPostRoutes(
       const accessibleRows = publicRows.filter(row => resolveArticleReadAccess(row.post, c.get('user')) !== 'NOT_FOUND')
       const accessiblePostIds = accessibleRows.map(row => row.post.id)
       const translations = await loadArticleTranslationSummaries(db, accessiblePostIds)
-      const matchedTranslationLocales = new Map<string, ArticleLocale[]>()
-      if (query.search && accessiblePostIds.length > 0) {
-        const matches = await db
-          .select({ postId: postTranslations.postId, locale: postTranslations.locale })
-          .from(postTranslations)
-          .innerJoin(posts, eq(posts.id, postTranslations.postId))
-          .where(
-            and(
-              inArray(postTranslations.postId, accessiblePostIds),
-              currentTranslationWhere(),
-              fullText(query.search, translationSearchFields),
-            ),
-          )
-          .orderBy(asc(postTranslations.postId), asc(postTranslations.locale))
-        for (const match of matches) {
-          const locale = articleLocaleSchema.safeParse(match.locale)
-          if (!locale.success) continue
-          const key = match.postId.toString()
-          matchedTranslationLocales.set(key, [...(matchedTranslationLocales.get(key) ?? []), locale.data])
-        }
-      }
+      const matchedByPostId =
+        query.search && accessiblePostIds.length > 0
+          ? await loadMatchedTranslationLocales(db, accessiblePostIds, query.search)
+          : new Map<bigint, ArticleLocale[]>()
+      const matchedTranslationLocales = new Map<string, ArticleLocale[]>(
+        [...matchedByPostId].map(([postId, locales]) => [postId.toString(), locales]),
+      )
       data = accessibleRows.map(row => {
         const requested = explicitLang ?? preference ?? (row.post.sourceLocale as ArticleLocale)
         const resolution = resolveArticleTranslation(row.post, translations.get(row.post.id) ?? [], requested)
@@ -1022,13 +696,8 @@ export function registerPostRoutes(
       const [post] = await tx.select().from(posts).where(eq(posts.id, id)).for('update')
       if (!post) return fail(404, 'BLOG_NOT_FOUND', 'Post not found')
       const existing = { post }
-      const [researchLink] = await tx
-        .select()
-        .from(researchArticleLinks)
-        .where(eq(researchArticleLinks.postId, id))
-        .for('update')
-      const researchContentChanged =
-        Boolean(researchLink) && (input.title !== post.title || input.content !== post.content)
+      const researchEdit = await researchPostEditState(tx, post, { title: input.title, content: input.content })
+      const researchContentChanged = researchEdit.contentChanged
       if (input.status === 'PUBLISHED' && !researchContentChanged)
         await guardResearchPublication(tx, id, { title: input.title, content: input.content })
       const timestamp = now()
@@ -1061,7 +730,7 @@ export function registerPostRoutes(
           : excerptFromMarkdown(input.content)
       // Existing derived excerpts cannot be proven safe after PUBLIC -> MEMBER.
       const safeExcerpt =
-        !excerptAuthored && (researchLink || (nextAccess === 'MEMBER' && existing.post.access !== 'MEMBER'))
+        !excerptAuthored && (researchEdit.linked || (nextAccess === 'MEMBER' && existing.post.access !== 'MEMBER'))
           ? null
           : excerpt
       const nextStatus = researchContentChanged ? ('DRAFT' as const) : input.status
@@ -1088,11 +757,8 @@ export function registerPostRoutes(
         .where(eq(posts.id, id))
         .returning()
       if (!updated) return fail(404, 'BLOG_NOT_FOUND', 'Post not found')
-      if (researchContentChanged && researchLink) {
-        await tx
-          .update(researchRuns)
-          .set({ reviewStatus: 'CHANGES_REQUIRED', version: sql`${researchRuns.version} + 1`, updatedAt: timestamp })
-          .where(eq(researchRuns.id, researchLink.runId))
+      if (researchContentChanged && researchEdit.runId !== null) {
+        await markResearchChangesRequired(tx, researchEdit.runId, timestamp)
       }
     })
     const row = await readAdmin(id)

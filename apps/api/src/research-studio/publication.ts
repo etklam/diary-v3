@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { and, eq } from 'drizzle-orm'
+import { and, eq, sql } from 'drizzle-orm'
 import {
   posts,
   researchArticleLinks,
@@ -217,4 +217,41 @@ export async function researchPublicationIssue(input: {
     now: input.now,
     latestCompletedSession: input.latestCompletedSession,
   })
+}
+
+export type ResearchPostEditState = {
+  linked: boolean
+  contentChanged: boolean
+  runId: bigint | null
+}
+
+/**
+ * Read the server-owned research link for a post edit and detect whether the
+ * title or body drifted from the approved revision. The caller keeps the Post
+ * update in the same transaction through `markResearchChangesRequired`.
+ */
+export async function researchPostEditState(
+  tx: ResearchTransaction,
+  post: { id: bigint; title: string; content: string },
+  input: { title: string; content: string },
+): Promise<ResearchPostEditState> {
+  const [link] = await tx
+    .select()
+    .from(researchArticleLinks)
+    .where(eq(researchArticleLinks.postId, post.id))
+    .for('update')
+  if (!link) return { linked: false, contentChanged: false, runId: null }
+  return {
+    linked: true,
+    contentChanged: input.title !== post.title || input.content !== post.content,
+    runId: link.runId,
+  }
+}
+
+/** Mark the linked research run as needing review after an editorial change. */
+export async function markResearchChangesRequired(tx: ResearchTransaction, runId: bigint, now: Date): Promise<void> {
+  await tx
+    .update(researchRuns)
+    .set({ reviewStatus: 'CHANGES_REQUIRED', version: sql`${researchRuns.version} + 1`, updatedAt: now })
+    .where(eq(researchRuns.id, runId))
 }

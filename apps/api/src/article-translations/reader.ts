@@ -1,6 +1,7 @@
-import { inArray } from 'drizzle-orm'
-import { type ArticleLocale } from '@diary/contracts'
+import { and, asc, eq, inArray } from 'drizzle-orm'
+import { articleLocaleSchema, type ArticleLocale } from '@diary/contracts'
 import { postTranslations, posts, type Database } from '@diary/db'
+import { currentTranslationWhere, fullText, translationSearchFields } from '../posts-search.js'
 
 type SourcePost = Pick<
   typeof posts.$inferSelect,
@@ -170,4 +171,36 @@ export function localizedPostFields(
     isFallback: resolution.isFallback,
     fallbackReason: resolution.fallbackReason,
   }
+}
+
+/**
+ * Public search reaches translations as well as source copy. Returning only the
+ * matched locales keeps the post catalogue out of the translation feature's
+ * storage details.
+ */
+export async function loadMatchedTranslationLocales(
+  db: Database,
+  postIds: readonly bigint[],
+  search: string,
+): Promise<Map<bigint, ArticleLocale[]>> {
+  if (postIds.length === 0) return new Map()
+  const matches = await db
+    .select({ postId: postTranslations.postId, locale: postTranslations.locale })
+    .from(postTranslations)
+    .innerJoin(posts, eq(posts.id, postTranslations.postId))
+    .where(
+      and(
+        inArray(postTranslations.postId, [...postIds]),
+        currentTranslationWhere(),
+        fullText(search, translationSearchFields),
+      ),
+    )
+    .orderBy(asc(postTranslations.postId), asc(postTranslations.locale))
+  const matched = new Map<bigint, ArticleLocale[]>()
+  for (const match of matches) {
+    const locale = articleLocaleSchema.safeParse(match.locale)
+    if (!locale.success) continue
+    matched.set(match.postId, [...(matched.get(match.postId) ?? []), locale.data])
+  }
+  return matched
 }
