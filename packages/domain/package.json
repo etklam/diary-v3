@@ -9,7 +9,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./ledger": "./src/ledger.ts",
+    "./decimal": "./src/decimal.ts",
+    "./activity-timeline": "./src/activity-timeline.ts",
     "./calendar": "./src/calendar.ts",
+    "./calendar-date": "./src/calendar-date.ts",
+    "./fire": "./src/fire.ts",
+    "./timeline": "./src/timeline.ts",
     "./zoned-time": "./src/zoned-time.ts",
     "./us-equity-calendar": "./src/us-equity-calendar.ts",
     "./portfolio": "./src/portfolio.ts",

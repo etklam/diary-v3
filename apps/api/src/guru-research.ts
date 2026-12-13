@@ -15,6 +15,7 @@ import {
   type GuruActivityQuery,
   type GuruResearchQuery,
 } from '@diary/contracts'
+import { parseDecimalOrNull, parseDecimalOrZero } from '@diary/domain/decimal'
 import {
   guruHoldingChanges,
   guruQuarterAnalytics,
@@ -43,24 +44,16 @@ type AnalyticsRow = typeof guruQuarterAnalytics.$inferSelect
 type FilingRow = typeof institutionalFilings.$inferSelect
 type ProfileRow = typeof gurus.$inferSelect
 
-function decimalUnits(value: string | null | undefined): bigint | null {
-  if (value == null || !/^-?\d+(?:\.\d+)?$/.test(value)) return null
-  const negative = value.startsWith('-')
-  const [whole = '0', fraction = ''] = (negative ? value.slice(1) : value).split('.')
-  const units = BigInt(whole) * 100_000_000n + BigInt(fraction.padEnd(8, '0').slice(0, 8))
-  return negative ? -units : units
-}
-
 function compareDecimal(left: string | null | undefined, right: string | null | undefined): number {
-  const a = decimalUnits(left)
-  const b = decimalUnits(right)
+  const a = parseDecimalOrNull(left)
+  const b = parseDecimalOrNull(right)
   if (a === null) return b === null ? 0 : 1
   if (b === null) return -1
   return a === b ? 0 : a > b ? -1 : 1
 }
 
 function absoluteUnits(value: string | null | undefined): bigint {
-  const units = decimalUnits(value) ?? 0n
+  const units = parseDecimalOrZero(value)
   return units < 0n ? -units : units
 }
 
@@ -860,16 +853,16 @@ export function registerGuruResearchRoutes(
         values.push({ accession: source.accession, sourceUrl: source.sourceUrl })
       activitySourcesByPeriod.set(key, values)
     }
-    const minWeightUnits = decimalUnits(query.minWeight)
-    const minChangeUnits = decimalUnits(query.minChangePercent)
+    const minWeightUnits = parseDecimalOrNull(query.minWeight)
+    const minChangeUnits = parseDecimalOrNull(query.minChangePercent)
     const items = changes
       .flatMap(({ change, managerId, periodEnd }) => {
         const guru = profileByManager.get(managerId)
         if (!guru || change.action === 'UNCHANGED') return []
         const sector = change.securityId === null ? null : (sectors.get(change.securityId) ?? null)
         const weight = change.currentWeightPercent ?? change.previousWeightPercent
-        const weightUnits = decimalUnits(weight)
-        const changeUnits = decimalUnits(change.quantityChangePercent)
+        const weightUnits = parseDecimalOrNull(weight)
+        const changeUnits = parseDecimalOrNull(change.quantityChangePercent)
         if (query.sector && sector?.toLocaleLowerCase() !== query.sector.toLocaleLowerCase()) return []
         if (minWeightUnits !== null && (weightUnits === null || weightUnits < minWeightUnits)) return []
         if (

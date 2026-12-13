@@ -1,3 +1,7 @@
+import type { RecentClosedTrade, RecentClosedTradesResponse } from '@diary/contracts/ledger'
+
+export type { RecentClosedTrade, RecentClosedTradesResponse }
+
 export type QuickNoteTemplateKind = 'blank' | 'trading' | 'reflection' | 'observation'
 export type QuickNoteSaveMode = 'create' | 'append'
 export type QuickNoteReminderKey = 'reminder1'
@@ -23,21 +27,8 @@ export interface QuickNoteReminders {
 /**
  * Lightweight trade summary shown in the reflection template picker
  * (fetched from /api/stats/recent-trades and kept on templateData
- * for easy markdown generation)
+ * for easy markdown generation). The wire shape is owned by the contracts.
  */
-export interface RecentClosedTrade {
-  id: string
-  symbol: string
-  sellDate: string // ISO string
-  sellQuantity: string
-  realizedPnL: string
-  realizedPnLPct: string
-}
-
-export interface RecentClosedTradesResponse {
-  trades: RecentClosedTrade[]
-}
-
 export interface QuickNoteTemplateData {
   tradingType?: string
   symbols?: string

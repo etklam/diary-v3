@@ -12,8 +12,7 @@
  * No IO, no Prisma, no side effects.
  */
 
-import type { DailyPrice, SnapshotData } from './snapshot-builder.js'
-import { buildSnapshot } from './snapshot-builder.js'
+import { buildSnapshot, type DailyPrice, type SnapshotData } from './snapshot-builder.js'
 import { enrichScopes, type EnrichedSnapshot } from './scope-enrichment.js'
 import { enrichWithComparison, type EnrichedSnapshotInput, type FinalSnapshot } from './comparison-enrichment.js'
 import type { BetaBucket, GroupType, RankScope } from './types.js'

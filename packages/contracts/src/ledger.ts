@@ -139,4 +139,6 @@ export type LedgerTransactionUpdateInput = z.infer<typeof ledgerTransactionUpdat
 export type LedgerTransactionResponse = z.infer<typeof ledgerTransactionResponseSchema>
 export type Holding = z.infer<typeof holdingSchema>
 export type RecentClosedTradesQuery = z.output<typeof recentClosedTradesQuerySchema>
+export type RecentClosedTrade = z.infer<typeof recentClosedTradeSchema>
+export type RecentClosedTradesResponse = z.infer<typeof recentClosedTradesResponseSchema>
 export type RecentStrategiesResponse = z.infer<typeof recentStrategiesResponseSchema>

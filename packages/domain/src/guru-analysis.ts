@@ -1,4 +1,4 @@
-import type { GuruAction, GuruActionThresholds, GuruPortfolioAnalytics } from './guru-portfolio-analytics'
+import type { GuruAction, GuruActionThresholds, GuruPortfolioAnalytics } from './guru-portfolio-analytics.js'
 
 export const GURU_ANALYSIS_CONTEXT_VERSION = 'guru-analysis-context-v1'
 export const GURU_ANALYSIS_SCHEMA_VERSION = 'guru-analysis-v1'

@@ -1,10 +1,10 @@
-import { roundDecimalString } from './ledger'
+import { roundDecimalString } from './ledger.js'
 import {
   getQuickNoteObservationTypeLabel,
   getQuickNoteReflectionMarketConditionLabel,
   resolveQuickNoteLocaleVariant,
-} from './quick-localization'
-import type { QuickNoteTemplateData, QuickNoteTemplateKind } from './quick-types'
+} from './quick-localization.js'
+import type { QuickNoteTemplateData, QuickNoteTemplateKind } from './quick-types.js'
 
 function formatQuickTradeDecimal(value: string, scale: number): string {
   const roundedSigned = roundDecimalString(value, scale)

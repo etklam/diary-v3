@@ -5,6 +5,8 @@
  * Input: price arrays or price pairs. Output: computed values or null.
  */
 
+import { emaSeries, rmaSeries, smaSeries, type NullableNumber } from '../indicator-math.js'
+
 // ─── RSI (Wilder's smoothing) ────────────────────────────────────
 
 /**
@@ -19,41 +21,22 @@ export function calculateRsi(prices: number[], period = 14): number | null {
   if (prices.length < period + 1) return null
 
   // Compute price changes
-  const changes: number[] = []
+  const gains: NullableNumber[] = []
+  const losses: NullableNumber[] = []
   for (let i = 1; i < prices.length; i++) {
     const current = prices[i]
     const previous = prices[i - 1]
     if (current === undefined || previous === undefined) continue
 
-    changes.push(current - previous)
+    const change = current - previous
+    gains.push(change >= 0 ? change : 0)
+    losses.push(change < 0 ? Math.abs(change) : 0)
   }
 
-  // Initial average gain / loss from first `period` changes
-  let avgGain = 0
-  let avgLoss = 0
-  for (let i = 0; i < period; i++) {
-    const change = changes[i]
-    if (change === undefined) continue
-
-    if (change >= 0) {
-      avgGain += change
-    } else {
-      avgLoss += Math.abs(change)
-    }
-  }
-  avgGain /= period
-  avgLoss /= period
-
-  // Wilder's smoothing for the rest
-  for (let i = period; i < changes.length; i++) {
-    const change = changes[i]
-    if (change === undefined) continue
-
-    const gain = change >= 0 ? change : 0
-    const loss = change < 0 ? Math.abs(change) : 0
-    avgGain = (avgGain * (period - 1) + gain) / period
-    avgLoss = (avgLoss * (period - 1) + loss) / period
-  }
+  // Wilder's smoothing for the whole change series
+  const avgGain = rmaSeries(gains, period).at(-1) ?? null
+  const avgLoss = rmaSeries(losses, period).at(-1) ?? null
+  if (avgGain === null || avgLoss === null) return null
 
   // Frozen rotation behaviour: zero average loss is reported as 100, including
   // a flat series. Research Studio uses 50; the parity fixtures pin the
@@ -77,25 +60,7 @@ export function calculateRsi(prices: number[], period = 14): number | null {
  */
 export function calculateEma(prices: number[], period: number): number | null {
   if (prices.length < period) return null
-
-  const k = 2 / (period + 1)
-
-  // Seed with SMA of first `period` prices
-  let ema = 0
-  for (let i = 0; i < period; i++) {
-    ema += prices[i] ?? 0
-  }
-  ema /= period
-
-  // Iterate remaining prices
-  for (let i = period; i < prices.length; i++) {
-    const price = prices[i]
-    if (price === undefined) continue
-
-    ema = price * k + ema * (1 - k)
-  }
-
-  return ema
+  return emaSeries(prices, period).at(-1) ?? null
 }
 
 // ─── SMA (Simple Moving Average) ─────────────────────────────────
@@ -109,12 +74,7 @@ export function calculateEma(prices: number[], period: number): number | null {
  */
 export function calculateSma(prices: number[], period: number): number | null {
   if (prices.length < period) return null
-
-  let sum = 0
-  for (let i = prices.length - period; i < prices.length; i++) {
-    sum += prices[i] ?? 0
-  }
-  return sum / period
+  return smaSeries(prices, period).at(-1) ?? null
 }
 
 // ─── Rolling High ────────────────────────────────────────────────

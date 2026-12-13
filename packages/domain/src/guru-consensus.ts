@@ -1,3 +1,5 @@
+import { decimalToScaled, roundRatio, scaledToDecimal } from './decimal.js'
+
 export const GURU_CONSENSUS_VERSION = 'guru-consensus-v1'
 
 export type GuruConsensusAction = 'NEW' | 'STRONG_ADD' | 'ADD' | 'UNCHANGED' | 'REDUCE' | 'STRONG_REDUCE' | 'EXIT'
@@ -118,31 +120,7 @@ export interface GuruConsensusSnapshot {
   groups: GuruConsensusGroup[]
 }
 
-const SCALE = 100_000_000n
-const SCALE_TEXT = 8
-
-function decimalToScaled(value: string): bigint {
-  const match = /^(-?)(\d+)(?:\.(\d{1,8}))?$/.exec(value)
-  if (!match) throw new Error('GURU_CONSENSUS_INVALID_DECIMAL')
-  const fraction = (match[3] ?? '').padEnd(SCALE_TEXT, '0')
-  const magnitude = BigInt(match[2]!) * SCALE + BigInt(fraction || '0')
-  return match[1] === '-' ? -magnitude : magnitude
-}
-
-function roundRatio(numerator: bigint, denominator: bigint): bigint {
-  if (denominator <= 0n) throw new Error('GURU_CONSENSUS_INVALID_DENOMINATOR')
-  const sign = numerator < 0n ? -1n : 1n
-  const absolute = numerator < 0n ? -numerator : numerator
-  return sign * ((absolute + denominator / 2n) / denominator)
-}
-
-function scaledToDecimal(value: bigint): string {
-  const sign = value < 0n ? '-' : ''
-  const absolute = value < 0n ? -value : value
-  const whole = absolute / SCALE
-  const fraction = (absolute % SCALE).toString().padStart(SCALE_TEXT, '0').replace(/0+$/, '')
-  return `${sign}${whole}${fraction ? `.${fraction}` : ''}`
-}
+const SCALE = 10n ** 8n
 
 function normalizeReportedValue(value: string, unit: 'USD' | 'THOUSANDS_USD'): bigint {
   const scaled = decimalToScaled(value)

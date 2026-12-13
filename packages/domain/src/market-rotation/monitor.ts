@@ -1,9 +1,13 @@
 import type { MarketState } from './state.js'
-import type { BreadthCondition, BreadthConfirmation } from './breadth.js'
+import {
+  getBreadthCondition,
+  getBreadthConfirmation,
+  type BreadthCondition,
+  type BreadthConfirmation,
+} from './breadth.js'
 import type { MaStatus, RotationSignal, SignalStatus } from './signal.js'
 import type { RankScope } from './types.js'
 import type { BetaAllocationResult } from '../beta-allocation.js'
-import { getBreadthCondition, getBreadthConfirmation } from './breadth.js'
 import { getUniverseForScope } from './universe.js'
 import { roundMetric } from './round.js'
 

@@ -1,3 +1,14 @@
+import {
+  addFraction,
+  divFraction,
+  formatDecimal,
+  fraction,
+  mulFraction,
+  roundRatio,
+  subFraction,
+  type Fraction,
+} from './decimal.js'
+
 const QUANTITY_SCALE = 4
 const QUANTITY_FACTOR = 10n ** BigInt(QUANTITY_SCALE)
 const COST_SCALE = 8
@@ -31,11 +42,6 @@ export interface DecimalClosedTrade {
   realizedPnLPct: string
 }
 
-interface Fraction {
-  numerator: bigint
-  denominator: bigint
-}
-
 export class LedgerValidationError extends Error {
   constructor(
     readonly symbol: string,
@@ -45,37 +51,8 @@ export class LedgerValidationError extends Error {
   }
 }
 
-function gcd(left: bigint, right: bigint): bigint {
-  let a = left < 0n ? -left : left
-  let b = right < 0n ? -right : right
-  while (b !== 0n) [a, b] = [b, a % b]
-  return a || 1n
-}
-
-function fraction(numerator: bigint, denominator = 1n): Fraction {
-  if (denominator === 0n) throw new Error('Division by zero')
-  const sign = denominator < 0n ? -1n : 1n
-  const divisor = gcd(numerator, denominator)
-  return { numerator: (numerator / divisor) * sign, denominator: (denominator / divisor) * sign }
-}
-
-function add(left: Fraction, right: Fraction): Fraction {
-  return fraction(
-    left.numerator * right.denominator + right.numerator * left.denominator,
-    left.denominator * right.denominator,
-  )
-}
-
-function subtract(left: Fraction, right: Fraction): Fraction {
-  return add(left, fraction(-right.numerator, right.denominator))
-}
-
 function multiply(left: Fraction, numerator: bigint, denominator = 1n): Fraction {
-  return fraction(left.numerator * numerator, left.denominator * denominator)
-}
-
-function divide(left: Fraction, right: Fraction): Fraction {
-  return fraction(left.numerator * right.denominator, left.denominator * right.numerator)
+  return mulFraction(left, fraction(numerator, denominator))
 }
 
 /**
@@ -97,31 +74,13 @@ function scaled(value: string, scale: number): bigint {
   return match[1] ? -magnitude : magnitude
 }
 
-function roundedInteger(value: Fraction): bigint {
-  const negative = value.numerator < 0n
-  const absolute = negative ? -value.numerator : value.numerator
-  const quotient = absolute / value.denominator
-  const remainder = absolute % value.denominator
-  const rounded = quotient + (remainder * 2n >= value.denominator ? 1n : 0n)
-  return negative ? -rounded : rounded
-}
-
-function decimal(value: bigint, scale: number): string {
-  const negative = value < 0n
-  const absolute = negative ? -value : value
-  const factor = 10n ** BigInt(scale)
-  const whole = absolute / factor
-  const decimalPart = (absolute % factor).toString().padStart(scale, '0').replace(/0+$/, '')
-  const result = decimalPart ? `${whole}.${decimalPart}` : whole.toString()
-  return negative && absolute !== 0n ? `-${result}` : result
-}
-
 function fractionDecimal(value: Fraction, scale: number): string {
-  return decimal(roundedInteger(multiply(value, 10n ** BigInt(scale))), scale)
+  const scaled = multiply(value, 10n ** BigInt(scale))
+  return formatDecimal(roundRatio(scaled.numerator, scaled.denominator), scale)
 }
 
 function costDecimal(value: Fraction): string {
-  return decimal(roundedInteger(value), COST_SCALE)
+  return formatDecimal(roundRatio(value.numerator, value.denominator), COST_SCALE)
 }
 
 export function roundDecimalString(value: string, scale: number): string {
@@ -161,7 +120,7 @@ export function replayLedger(entries: readonly LedgerEntry[]) {
     const position = positions.get(symbol) ?? { quantity: 0n, totalCost: fraction(0n) }
     if (entry.type === 'BUY') {
       position.quantity += quantity
-      position.totalCost = add(position.totalCost, fraction(quantity * price))
+      position.totalCost = addFraction(position.totalCost, fraction(quantity * price))
       positions.set(symbol, position)
       continue
     }
@@ -173,27 +132,27 @@ export function replayLedger(entries: readonly LedgerEntry[]) {
     }
     const costBasis = multiply(position.totalCost, quantity, position.quantity)
     const proceeds = fraction(quantity * price)
-    const realizedPnL = subtract(proceeds, costBasis)
-    const realizedPnLPct = multiply(divide(realizedPnL, costBasis), 100n)
+    const realizedPnL = subFraction(proceeds, costBasis)
+    const realizedPnLPct = multiply(divFraction(realizedPnL, costBasis), 100n)
     closedTrades.push({
       id: entry.id ?? String(index + 1),
       symbol,
       sellDate: new Date(entry.tradeDate ?? 0),
-      sellQuantity: decimal(quantity, QUANTITY_SCALE),
-      sellPrice: decimal(price, QUANTITY_SCALE),
+      sellQuantity: formatDecimal(quantity, QUANTITY_SCALE),
+      sellPrice: formatDecimal(price, QUANTITY_SCALE),
       avgCostBasis: costDecimal(multiply(position.totalCost, QUANTITY_FACTOR, position.quantity)),
       realizedPnL: costDecimal(realizedPnL),
       realizedPnLPct: fractionDecimal(realizedPnLPct, COST_SCALE),
     })
     position.quantity -= quantity
-    position.totalCost = subtract(position.totalCost, costBasis)
+    position.totalCost = subFraction(position.totalCost, costBasis)
     if (position.quantity === 0n) positions.delete(symbol)
     else positions.set(symbol, position)
   }
 
   const holdings: DecimalHolding[] = [...positions.entries()].map(([symbol, position]) => ({
     symbol,
-    quantity: decimal(position.quantity, QUANTITY_SCALE),
+    quantity: formatDecimal(position.quantity, QUANTITY_SCALE),
     totalCost: costDecimal(position.totalCost),
     avgCost: costDecimal(multiply(position.totalCost, QUANTITY_FACTOR, position.quantity)),
   }))

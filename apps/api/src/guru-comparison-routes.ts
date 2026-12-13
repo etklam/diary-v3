@@ -7,6 +7,7 @@ import {
   stockGuruResearchResponseSchema,
   type ErrorCode,
 } from '@diary/contracts'
+import { formatDecimal, parseDecimalOrZero, roundRatio } from '@diary/domain/decimal'
 import { GURU_PORTFOLIO_ANALYTICS_VERSION } from '@diary/domain/guru-portfolio-analytics'
 import {
   guruConsensusRebuildRequests,
@@ -39,29 +40,13 @@ const SCALE = 100_000_000n
 const ACTION_BUY = new Set(['NEW', 'ADD', 'STRONG_ADD'])
 const ACTION_SELL = new Set(['REDUCE', 'STRONG_REDUCE', 'EXIT'])
 
-function units(value: string | null | undefined): bigint {
-  if (!value || !/^-?\d+(?:\.\d+)?$/.test(value)) return 0n
-  const negative = value.startsWith('-')
-  const [whole = '0', fraction = ''] = (negative ? value.slice(1) : value).split('.')
-  const result = BigInt(whole) * SCALE + BigInt(fraction.padEnd(8, '0').slice(0, 8))
-  return negative ? -result : result
-}
-
-function decimal(value: bigint): string {
-  const negative = value < 0n
-  const absolute = negative ? -value : value
-  const fraction = (absolute % SCALE).toString().padStart(8, '0').replace(/0+$/, '')
-  return `${negative ? '-' : ''}${absolute / SCALE}${fraction ? `.${fraction}` : ''}`
-}
-
 function percent(numerator: bigint, denominator: bigint): string | null {
   if (denominator <= 0n) return null
-  const value = (numerator * 100n * SCALE + (numerator >= 0n ? denominator / 2n : -denominator / 2n)) / denominator
-  return decimal(value)
+  return formatDecimal(roundRatio(numerator * 100n * SCALE, denominator), 8)
 }
 
 function usd(value: string, unit: string): bigint {
-  const amount = units(value)
+  const amount = parseDecimalOrZero(value)
   return unit === 'THOUSANDS_USD' ? amount * 1_000n : amount
 }
 
@@ -365,13 +350,13 @@ export function registerGuruComparisonRoutes(
         const existing = perManager.get(stable)
         const value = usd(holding.reportedValue, holding.reportedValueUnit)
         if (existing) {
-          existing.quantity += units(holding.quantity)
+          existing.quantity += parseDecimalOrZero(holding.quantity)
           existing.value += value
           continue
         }
         perManager.set(stable, {
           holding,
-          quantity: units(holding.quantity),
+          quantity: parseDecimalOrZero(holding.quantity),
           value,
           company: security?.issuer ?? holding.issuer,
           ticker: tickerFor(mappedId),
@@ -408,7 +393,7 @@ export function registerGuruComparisonRoutes(
           quantity: data.quantity,
           previousQuantity: change?.previousQuantity ?? null,
           value: data.value,
-          weight: percent(data.value, units(analytics.reportedValueUsd)),
+          weight: percent(data.value, parseDecimalOrZero(analytics.reportedValueUsd)),
           previousWeight: change?.previousWeightPercent ?? null,
           rank: rankIndex + 1,
         })
@@ -431,9 +416,9 @@ export function registerGuruComparisonRoutes(
               | 'STRONG_REDUCE'
               | 'EXIT'
               | null,
-            currentQuantity: decimal(member.quantity),
+            currentQuantity: formatDecimal(member.quantity),
             previousQuantity: member.previousQuantity,
-            reportedValueUsd: decimal(member.value),
+            reportedValueUsd: formatDecimal(member.value),
             weightPercent: member.weight,
             previousWeightPercent: member.previousWeight,
             currentRank: member.rank,
@@ -786,12 +771,12 @@ export function registerGuruComparisonRoutes(
       for (const holding of holdings) {
         const existing = grouped.get(holding.snapshotId)
         if (existing) {
-          existing.quantity += units(holding.quantity)
+          existing.quantity += parseDecimalOrZero(holding.quantity)
           existing.value += usd(holding.reportedValue, holding.reportedValueUnit)
           continue
         }
         grouped.set(holding.snapshotId, {
-          quantity: units(holding.quantity),
+          quantity: parseDecimalOrZero(holding.quantity),
           value: usd(holding.reportedValue, holding.reportedValueUnit),
           company: holding.issuer,
         })
@@ -816,9 +801,9 @@ export function registerGuruComparisonRoutes(
                 | 'STRONG_REDUCE'
                 | 'EXIT'
                 | null,
-              quantity: decimal(values.quantity),
+              quantity: formatDecimal(values.quantity),
               quantityChangePercent: change?.quantityChangePercent ?? null,
-              weightPercent: percent(values.value, units(owner.analytics.reportedValueUsd)),
+              weightPercent: percent(values.value, parseDecimalOrZero(owner.analytics.reportedValueUsd)),
               previousWeightPercent: change?.previousWeightPercent ?? null,
               source: {
                 accession: source?.accession ?? null,

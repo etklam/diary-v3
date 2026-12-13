@@ -11,6 +11,7 @@ import {
   type GuruPeriodSummary,
   type ErrorCode,
 } from '@diary/contracts'
+import { parseDecimalOrNull } from '@diary/domain/decimal'
 import {
   guruFollowers,
   guruHoldingChanges,
@@ -39,17 +40,9 @@ type FilingRow = typeof institutionalFilings.$inferSelect
 type PeriodStateRow = typeof institutionalEffectivePeriodStates.$inferSelect
 type PublicationRow = typeof institutionalEffectiveSnapshotPublications.$inferSelect
 
-function decimalUnits(value: string | null): bigint | null {
-  if (value === null || !/^-?\d+(?:\.\d+)?$/.test(value)) return null
-  const negative = value.startsWith('-')
-  const [whole = '0', fraction = ''] = (negative ? value.slice(1) : value).split('.')
-  const units = BigInt(whole) * 100_000_000n + BigInt(fraction.padEnd(8, '0').slice(0, 8))
-  return negative ? -units : units
-}
-
 function descendingDecimal(left: string | null, right: string | null): number {
-  const a = decimalUnits(left)
-  const b = decimalUnits(right)
+  const a = parseDecimalOrNull(left)
+  const b = parseDecimalOrNull(right)
   if (a === null) return b === null ? 0 : 1
   if (b === null) return -1
   return a === b ? 0 : a > b ? -1 : 1
@@ -474,8 +467,8 @@ export function registerGuruRoutes(app: Hono<AppEnv>, dependencies: GuruRoutesDe
               changes
                 .filter(change => change.action !== 'UNCHANGED')
                 .sort((left, right) => {
-                  const leftWeight = decimalUnits(left.currentWeightPercent ?? left.previousWeightPercent)
-                  const rightWeight = decimalUnits(right.currentWeightPercent ?? right.previousWeightPercent)
+                  const leftWeight = parseDecimalOrNull(left.currentWeightPercent ?? left.previousWeightPercent)
+                  const rightWeight = parseDecimalOrNull(right.currentWeightPercent ?? right.previousWeightPercent)
                   const leftMagnitude = leftWeight === null ? 0n : leftWeight < 0n ? -leftWeight : leftWeight
                   const rightMagnitude = rightWeight === null ? 0n : rightWeight < 0n ? -rightWeight : rightWeight
                   return leftMagnitude === rightMagnitude

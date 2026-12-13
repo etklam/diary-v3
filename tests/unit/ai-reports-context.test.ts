@@ -250,6 +250,19 @@ describe('AI report context period and ledger projection', () => {
     )
     expect(first.inputHash).toBe(second.inputHash)
   })
+
+  it('uses an injected SHA-256 hasher for source and input hashes', async () => {
+    let calls = 0
+    const hasher = async (value: string) => {
+      calls += 1
+      return `injected-${calls}-${value.length}`
+    }
+    const result = await buildReportContext(input(), rows(), {}, { sha256Hex: hasher })
+
+    expect(calls).toBeGreaterThan(0)
+    expect(result.inputHash.startsWith('injected-')).toBe(true)
+    expect(result.sourceManifest.every(source => source.contentHash.startsWith('injected-'))).toBe(true)
+  })
 })
 
 describe('AI report context coverage and limits', () => {
