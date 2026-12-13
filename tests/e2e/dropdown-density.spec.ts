@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectAccountLocale, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectAccountLocale, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 /**
  * Ticket 95. A native select is only ever as wide as its longest option; the
@@ -66,13 +66,13 @@ test('dropdown controls stay the width of their own options', async ({ page }) =
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/diaries')
   await expect(page.getByRole('heading', { name: 'Diary library', exact: true })).toBeVisible()
-  await page.locator('main').screenshot({ path: 'docs/design/evidence/dropdowns/library-1440.png' })
+  await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/dropdowns/library-1440.png')
   await page.setViewportSize({ width: 390, height: 900 })
   await selectTheme(page, 'dark')
   await page.goto('/stocks/alerts')
   await expect(page.getByRole('heading', { name: 'Price reminders', exact: true })).toBeVisible()
   await expect(page.getByLabel('Condition', { exact: true })).toBeVisible()
-  await page.locator('main').screenshot({ path: 'docs/design/evidence/dropdowns/price-alerts-390.png' })
+  await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/dropdowns/price-alerts-390.png')
 })
 
 test('the public tool shortcuts menu stays anchored and inside the viewport', async ({ page }) => {
@@ -91,9 +91,7 @@ test('the public tool shortcuts menu stays anchored and inside the viewport', as
     expect(fits, `tool shortcuts at ${width}px`).toBe(true)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     if (width === 1440)
-      await page
-        .locator('.public-header')
-        .screenshot({ path: 'docs/design/evidence/dropdowns/tool-shortcuts-1440.png' })
+      await evidenceScreenshot(page.locator('.public-header'), 'docs/design/evidence/dropdowns/tool-shortcuts-1440.png')
     await page.keyboard.press('Escape')
     await expect(panel).toHaveCount(0)
     await expect(trigger).toBeFocused()

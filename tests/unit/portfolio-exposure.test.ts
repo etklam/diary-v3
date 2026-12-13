@@ -4,7 +4,7 @@ import {
   compareExposureToTarget,
   type PortfolioExposure,
   type SuggestedAllocation,
-} from '../packages/domain/src/portfolio-exposure'
+} from '@diary/domain/portfolio-exposure'
 import type { PortfolioHolding as Holding } from '@diary/contracts/portfolio'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────

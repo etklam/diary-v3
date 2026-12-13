@@ -1,6 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
-import { selectLocale } from '../support/e2e.js'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e.js'
 
 const slug = 'synthetic-guru'
 const sourceQ1 = {
@@ -385,7 +384,7 @@ test('browses Guru portfolio research, history, activity and exports across desk
   await page.getByRole('link', { name: 'Export CSV' }).click()
   const download = await downloadWait
   expect(download.suggestedFilename()).toBe('synthetic.csv')
-  await page.screenshot({ path: 'docs/design/evidence/guru-research/portfolio-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-research/portfolio-desktop.png', { fullPage: true })
 
   await page.goto(`/gurus/${slug}/changes`)
   await expect(page.getByRole('heading', { name: 'New positions' })).toBeVisible()
@@ -412,7 +411,7 @@ test('browses Guru portfolio research, history, activity and exports across desk
   await expect(page.locator('.guru-research-cards .guru-research-card').first()).toContainText('Synthetic Systems')
   await page.locator('.guru-research-cards .guru-research-card').first().getByText('Position history').click()
   await expect(page.locator('.guru-research-cards')).toContainText(sourceQ2.accession)
-  await page.screenshot({ path: 'docs/design/evidence/guru-research/portfolio-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-research/portfolio-mobile.png', { fullPage: true })
   const historyDownloadWait = page.waitForEvent('download')
   await page.locator('.guru-research-cards').getByRole('link', { name: 'Export CSV' }).click()
   expect((await historyDownloadWait).suggestedFilename()).toBe('synthetic.csv')

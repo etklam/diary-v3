@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectLocale, selectTheme, openEditorSection } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, openEditorSection, evidenceScreenshot } from '../support/e2e'
 test.use({ timezoneId: 'America/New_York' })
 for (const width of [1440, 390])
   test(`BUY decimal ledger and holdings at ${width}px`, async ({ page }) => {
@@ -60,7 +60,7 @@ for (const width of [1440, 390])
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `.impeccable/review/buy-editor-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/buy-editor-${width}.png`, { fullPage: true })
     await page.unroute('**/api/diaries')
     await page.getByRole('button', { name: 'Save diary', exact: true }).click()
     await expect(page).toHaveURL(/\/diaries\/\d+$/)
@@ -101,6 +101,6 @@ for (const width of [1440, 390])
       expect(metrics.scrollWidth).toBeGreaterThan(metrics.clientWidth)
     }
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-    await page.screenshot({ path: `.impeccable/review/buy-holdings-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/buy-holdings-${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
   })

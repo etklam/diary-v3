@@ -1,6 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
-import { selectLocale } from '../support/e2e.js'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e.js'
 
 const period = {
   periodEnd: '2026-06-30',
@@ -167,7 +166,7 @@ test('explores prepared Guru consensus, rankings, sectors, and mobile cards', as
   })
   await page.getByRole('button', { name: 'Search', exact: true }).click()
   await searchResponse
-  await page.screenshot({ path: 'docs/design/evidence/guru-intelligence/consensus-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-intelligence/consensus-desktop.png', { fullPage: true })
 
   const pageTwoResponse = page.waitForResponse(response => {
     const url = new URL(response.url())
@@ -216,7 +215,7 @@ test('explores prepared Guru consensus, rankings, sectors, and mobile cards', as
   await expect(themeRow.getByRole('cell').nth(3)).toHaveText('1')
   await expect(themeRow.getByRole('cell').nth(4)).toHaveText('1 · 2 · 1 · 0')
   await expect(themeRow).toContainText('+10.00%')
-  await page.screenshot({ path: 'docs/design/evidence/guru-intelligence/sectors-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-intelligence/sectors-desktop.png', { fullPage: true })
 
   await selectLocale(page, 'zh-TW')
   await expect(page.getByRole('heading', { name: '板塊資金方向', exact: true })).toBeVisible()
@@ -229,7 +228,7 @@ test('explores prepared Guru consensus, rankings, sectors, and mobile cards', as
     'Synthetic Systems',
   )
   await expect(page.locator('.guru-intelligence-table-wrap')).toBeHidden()
-  await page.screenshot({ path: 'docs/design/evidence/guru-intelligence/consensus-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-intelligence/consensus-mobile.png', { fullPage: true })
 
   await page.goto('/gurus/sectors')
   await expect(page.getByRole('heading', { name: '板塊資金方向', exact: true })).toBeVisible()
@@ -239,5 +238,5 @@ test('explores prepared Guru consensus, rankings, sectors, and mobile cards', as
   await expect(themeCard).toContainText('3 · 1')
   await expect(themeCard).toContainText('+10.00%')
   await expect(themeCard).toContainText('75.00%')
-  await page.screenshot({ path: 'docs/design/evidence/guru-intelligence/sectors-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-intelligence/sectors-mobile.png', { fullPage: true })
 })

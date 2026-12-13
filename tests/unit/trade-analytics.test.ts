@@ -9,7 +9,7 @@ import {
   buildMonthlyReturnPcts,
   type RawTransaction,
   type ClosedTrade,
-} from '../packages/domain/src/trade-analytics'
+} from '@diary/domain/trade-analytics'
 
 // ─── Test helpers ────────────────────────────────────────────────────────────
 

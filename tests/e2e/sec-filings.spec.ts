@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { expect, test, selectLocale } from '../support/e2e'
+import { expect, test, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 const company = {
   cik: '0000000001',
@@ -57,7 +57,7 @@ test('searches SEC company, filters filings, selects a batch and reads document 
     '001-SYN_10-K_2024-04-01_0000000001-24-000001_syn-10k.htm',
     'synthetic-sec-document:',
   )
-  await page.screenshot({ path: 'docs/design/evidence/sec-filings/desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/sec-filings/desktop.png', { fullPage: true })
   await page.getByRole('link', { name: '10-K', exact: true }).click()
   await expect(page.getByRole('heading', { level: 1, name: '10-K', exact: true })).toBeVisible()
   await expect(page.getByText('syn-10k.htm', { exact: true })).toBeVisible()
@@ -73,7 +73,7 @@ test('searches SEC company, filters filings, selects a batch and reads document 
     'synthetic-sec-document:',
   )
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: 'docs/design/evidence/sec-filings/mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/sec-filings/mobile.png', { fullPage: true })
   await selectLocale(page, 'zh-TW')
   await expect(page.getByRole('link', { name: /返回申報/ })).toBeVisible()
 })

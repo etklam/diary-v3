@@ -9,8 +9,8 @@
  * weekday. This keeps the tests valid under any server timezone.
  */
 import { describe, it, expect } from 'vitest'
-import { calculateRecurringAlertDates, generateRecurringAlertsData } from '../packages/domain/src/recurring-alerts'
-import type { RecurringAlertConfig } from '../packages/domain/src/recurring-alerts'
+import { calculateRecurringAlertDates, generateRecurringAlertsData } from '@diary/domain/recurring-alerts'
+import type { RecurringAlertConfig } from '@diary/domain/recurring-alerts'
 
 const TZ = 'Asia/Taipei' // UTC+8, no DST — easy to assert against
 

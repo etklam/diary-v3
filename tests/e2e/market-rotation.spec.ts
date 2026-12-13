@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { e2eBaseURL, expect, test, selectLocale, selectTheme } from '../support/e2e'
+import { e2eBaseURL, expect, test, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const baseRow = {
   symbol: 'XLK',
@@ -305,11 +305,11 @@ test('admin rotation batch writes controlled indexes and guest monitor renders d
     ).toBeVisible()
     await expect(guest.getByText('Data is insufficient for a market-state reading.', { exact: true })).toBeVisible()
     await expect(guest.locator('.rotation-signal-insufficient_data').first()).toContainText('Insufficient data')
-    await guest.screenshot({ path: 'docs/design/evidence/market-rotation/desktop.png', fullPage: true })
+    await evidenceScreenshot(guest, 'docs/design/evidence/market-rotation/desktop.png', { fullPage: true })
     await guest.setViewportSize({ width: 390, height: 844 })
     await selectTheme(guest, 'dark')
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await guest.screenshot({ path: 'docs/design/evidence/market-rotation/mobile.png', fullPage: true })
+    await evidenceScreenshot(guest, 'docs/design/evidence/market-rotation/mobile.png', { fullPage: true })
   } finally {
     await guestContext.close()
   }
@@ -365,9 +365,9 @@ test('public monitor handles no snapshot retry, localized states/signals, keyboa
   await expect(currentRead).toContainText(
     'Risk-off conditions — capital is rotating to safety. Breadth is weak at 100% above 50-day SMA. Sector breadth warns against the current market state. Leaders: Technology. Average RSI at 64. Suggested posture is capital preservation: Market is risk-off, breadth deteriorating fast. Maximum capital preservation: highest cash allocation.',
   )
-  await currentRead.screenshot({ path: 'docs/design/evidence/market-rotation/current-read-desktop.png' })
+  await evidenceScreenshot(currentRead, 'docs/design/evidence/market-rotation/current-read-desktop.png')
   await page.setViewportSize({ width: 390, height: 844 })
-  await currentRead.screenshot({ path: 'docs/design/evidence/market-rotation/current-read-mobile.png' })
+  await evidenceScreenshot(currentRead, 'docs/design/evidence/market-rotation/current-read-mobile.png')
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(page.getByTestId('rotation-row').first().locator('.rotation-signal')).toHaveText('Breaking down')
   await expect(page.getByRole('definition').filter({ hasText: 'Risk off' })).toBeVisible()
@@ -586,13 +586,14 @@ test('filters, sorts and exports the current rows only', async ({ page, context 
   await page.getByRole('button', { name: 'Download PNG', exact: true }).click()
   const png = await pngDownload
   expect(png.suggestedFilename()).toMatch(/\.png$/)
-  await png.saveAs('docs/design/evidence/market-rotation/export.png')
+  if (process.env.E2E_CAPTURE_EVIDENCE === '1') await png.saveAs('docs/design/evidence/market-rotation/export.png')
   await selectLocale(page, 'zh-TW')
   const localizedPngDownload = page.waitForEvent('download')
   await page.getByRole('button', { name: '下載 PNG', exact: true }).click()
   const localizedPng = await localizedPngDownload
   expect(localizedPng.suggestedFilename()).toMatch(/\.png$/)
-  await localizedPng.saveAs('docs/design/evidence/market-rotation/export-zh-TW.png')
+  if (process.env.E2E_CAPTURE_EVIDENCE === '1')
+    await localizedPng.saveAs('docs/design/evidence/market-rotation/export-zh-TW.png')
 
   await selectLocale(page, 'en')
   await filter.selectOption('below_50d')

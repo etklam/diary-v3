@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { computePortfolioAggregations } from '../packages/domain/src/portfolio'
+import { computePortfolioAggregations } from '@diary/domain/portfolio'
 import type { PortfolioHolding } from '@diary/contracts/portfolio'
 const holdings = (values: number[]): PortfolioHolding[] =>
   values.map((value, index) => ({ symbol: `STOCK${index}`, quantity: 1, avgCost: 100, totalCost: 100, price: value }))

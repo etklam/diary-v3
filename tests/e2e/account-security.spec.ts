@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const password = 'synthetic-security-password'
 async function login(page: Page, email: string, value = password) {
@@ -101,10 +101,10 @@ test('account security remains readable in three languages, both themes, and a n
   }
   await page.setViewportSize({ width: 1440, height: 1000 })
   await selectTheme(page, 'light')
-  await page.screenshot({ path: '.impeccable/review/security-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, '.impeccable/review/security-desktop.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await selectTheme(page, 'dark')
   await expect(page.getByRole('button', { name: 'Change password', exact: true })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-  await page.screenshot({ path: '.impeccable/review/security-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, '.impeccable/review/security-mobile.png', { fullPage: true })
 })

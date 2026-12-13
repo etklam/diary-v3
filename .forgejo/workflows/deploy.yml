@@ -32,6 +32,9 @@ jobs:
           tar xz --strip-components=1 -C /usr/bin docker/docker < "$archive"
           mkdir -p /usr/local/lib/docker/cli-plugins
           curl -fsSL https://github.com/docker/buildx/releases/download/v0.28.0/buildx-v0.28.0.linux-amd64 -o /usr/local/lib/docker/cli-plugins/docker-buildx
+          # Verified against docker/buildx v0.28.0 checksums.txt and the
+          # downloaded release binary on 2026-12-13.
+          echo '696bc104bac3bb708eff1af3f8bbc09fda0fd88f5757c1f9b404a35117889224  /usr/local/lib/docker/cli-plugins/docker-buildx' | sha256sum -c -
           chmod +x /usr/local/lib/docker/cli-plugins/docker-buildx
           docker buildx version
 
@@ -68,7 +71,7 @@ jobs:
         run: npm run typecheck
 
       - name: Unit tests
-        run: npm run test:unit
+        run: npm run test:coverage
 
       - name: Contracts check
         run: npm run contracts:check
@@ -212,9 +215,7 @@ jobs:
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          source scripts/ci-ssh-setup.sh
           ssh $SSH_OPTS "$REMOTE" "mkdir -p /tmp/diary-v3-release"
           scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/00-namespace.yaml" "$RELEASE_MANIFEST_DIR/01-postgres.yaml" "$RELEASE_MANIFEST_DIR/04-ingress.yaml" "$REMOTE:/tmp/diary-v3-release/"
           scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/07-migrate-job.yaml" "$RELEASE_MANIFEST_DIR/06-seed-job.yaml" "$REMOTE:/tmp/diary-v3-release/"
@@ -226,9 +227,7 @@ jobs:
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          source scripts/ci-ssh-setup.sh
           scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/02-api.yaml" "$REMOTE:/tmp/diary-v3-release/"
           echo 'DEPLOYMENT_MUTATED=true' >> "$GITHUB_ENV"; echo 'API_MUTATED=true' >> "$GITHUB_ENV"
           ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/02-api.yaml && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-api --timeout=300s"
@@ -237,9 +236,7 @@ jobs:
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          source scripts/ci-ssh-setup.sh
           scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/11-mail-worker.yaml" "$REMOTE:/tmp/diary-v3-release/"
           echo 'DEPLOYMENT_MUTATED=true' >> "$GITHUB_ENV"; echo 'MAIL_WORKER_MUTATED=true' >> "$GITHUB_ENV"
           ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/11-mail-worker.yaml && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-mail-worker --timeout=300s"
@@ -248,9 +245,7 @@ jobs:
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          source scripts/ci-ssh-setup.sh
           scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/03-web.yaml" "$REMOTE:/tmp/diary-v3-release/"
           echo 'WEB_MUTATED=true' >> "$GITHUB_ENV"
           ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/03-web.yaml && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-web --timeout=300s"
@@ -259,9 +254,7 @@ jobs:
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          source scripts/ci-ssh-setup.sh
           scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/05-market-cron.yaml" "$RELEASE_MANIFEST_DIR/12-postgres-backup-cron.yaml" "$REMOTE:/tmp/diary-v3-release/"
           echo 'CRON_MUTATED=true' >> "$GITHUB_ENV"
           ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/04-ingress.yaml && kubectl apply -f /tmp/diary-v3-release/05-market-cron.yaml && kubectl apply -f /tmp/diary-v3-release/12-postgres-backup-cron.yaml"
@@ -270,9 +263,7 @@ jobs:
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          source scripts/ci-ssh-setup.sh
           # A fresh `kubectl run` pod is refused until the NetworkPolicy controller
           # syncs its IP into the ingress ipsets, so probe from the web pod the
           # policy already admits instead of weakening diary-v3-api-ingress.
@@ -292,9 +283,7 @@ jobs:
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
+          source scripts/ci-ssh-setup.sh
           if [ "${CRON_MUTATED:-false}" = true ] && [ -n "${CRON_IMAGE_BEFORE:-}" ]; then ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE set image cronjob/diary-v3-market market='$CRON_IMAGE_BEFORE'"; fi
           if [ "${MAIL_WORKER_MUTATED:-false}" = true ]; then
             if [ "$MAIL_WORKER_EXISTS_BEFORE" = true ]; then

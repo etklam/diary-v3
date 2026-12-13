@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectAccountLocale, selectLocale, selectTheme, signOut } from '../support/e2e'
+import {
+  test,
+  expect,
+  selectAccountLocale,
+  selectLocale,
+  selectTheme,
+  signOut,
+  evidenceScreenshot,
+} from '../support/e2e'
 /** Deleting is guarded: the row control opens the confirmation, the dialog confirms it. */
 async function deleteFirst(page: import('@playwright/test').Page) {
   await page.getByTestId('principle').first().getByRole('button', { name: 'Delete principle', exact: true }).click()
@@ -59,7 +67,7 @@ for (const width of [1440, 390])
     await expect(page.getByText('From your principles', { exact: true })).toBeVisible()
     await expect(page.locator('.discipline-draw-number')).toHaveCount(1)
     if (width === 390) await selectTheme(page, 'dark')
-    await page.locator('.plan-page').screenshot({ path: `docs/design/evidence/discipline/${width}.png` })
+    await evidenceScreenshot(page.locator('.plan-page'), `docs/design/evidence/discipline/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const [locale, title] of [
       ['zh-TW', '交易紀律'],

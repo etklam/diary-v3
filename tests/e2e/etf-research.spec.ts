@@ -1,4 +1,4 @@
-import { test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 test('public research and catalog-backed watchlist work at both viewport sizes', async ({ page }) => {
   await page.goto('/tools/etf')
   await selectLocale(page, 'en')
@@ -37,7 +37,7 @@ test('public research and catalog-backed watchlist work at both viewport sizes',
     await page.setViewportSize({ width, height: 900 })
     if (width === 390) await selectTheme(page, 'dark')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('.plan-page').screenshot({ path: `docs/design/evidence/etf-research/${width}.png` })
+    await evidenceScreenshot(page.locator('.plan-page'), `docs/design/evidence/etf-research/${width}.png`)
   }
   await page.route('**/api/etf/QQQ/profile*', route => route.abort())
   await page.getByRole('textbox', { name: 'ETF symbol', exact: true }).fill('QQQ')

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale, selectTheme, signOut } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, signOut, evidenceScreenshot } from '../support/e2e'
 for (const width of [1440, 390])
   test(`Watchlist persistence and recovery at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -117,7 +117,7 @@ for (const width of [1440, 390])
       expect(actionsBox!.height).toBeLessThanOrEqual(rowBox!.height - actionsBox!.height)
       await selectTheme(page, 'dark')
     }
-    await page.screenshot({ path: `docs/design/evidence/watchlist/${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/watchlist/${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const [locale, title] of [
       ['zh-TW', '關注清單'],

@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
-import { expect, selectLocale, test } from '../support/e2e'
+import { expect, selectLocale, test, evidenceScreenshot } from '../support/e2e'
 
 const accountPassword = 'synthetic-guru-workflow-password'
 
@@ -120,7 +120,7 @@ for (const width of [1440, 390]) {
       minWeightPercent: '5',
       minQuantityChangePercent: '10',
     })
-    await page.screenshot({ path: `docs/design/evidence/guru-follow-notify/alerts-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/guru-follow-notify/alerts-${width}.png`, { fullPage: true })
 
     const stockResponse = {
       data: {
@@ -189,7 +189,9 @@ for (const width of [1440, 390]) {
     await expect(page.getByRole('button', { name: 'Watch Guru activity' })).toBeVisible()
     await page.getByRole('button', { name: 'Watch Guru activity' }).click()
     await expect(page.getByRole('button', { name: 'Watching' })).toBeVisible()
-    await page.screenshot({ path: `docs/design/evidence/guru-follow-notify/stock-watch-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/guru-follow-notify/stock-watch-${width}.png`, {
+      fullPage: true,
+    })
     await page.getByRole('button', { name: 'Watching' }).click()
     await expect(page.getByRole('button', { name: 'Watch Guru activity' })).toBeVisible()
     expect(watchCalls).toEqual(['GET', 'PUT', 'DELETE'])
@@ -264,8 +266,7 @@ for (const width of [1440, 390]) {
     const snapshotList = page.locator('.diary-guru-snapshot-list')
     await expect(snapshotList).toContainText('2026-06-30')
     await expect(snapshotList).toContainText('4.75%')
-    await page.screenshot({
-      path: `docs/design/evidence/guru-follow-notify/diary-snapshot-${width}.png`,
+    await evidenceScreenshot(page, `docs/design/evidence/guru-follow-notify/diary-snapshot-${width}.png`, {
       fullPage: true,
     })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

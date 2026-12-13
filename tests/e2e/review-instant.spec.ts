@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectLocale } from '../support/e2e'
+import { expect, test, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 test.use({ timezoneId: 'America/New_York' })
 
@@ -57,7 +57,9 @@ for (const width of [1440, 390])
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
         window.scrollTo({ top: 0, behavior: 'instant' })
       })
-    await page.screenshot({ path: `docs/design/evidence/architecture-deepening/review-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/architecture-deepening/review-${width}.png`, {
+      fullPage: true,
+    })
 
     await page.getByRole('textbox', { name: 'Title', exact: true }).fill('Exact review schedule, reviewed')
     await page.getByRole('button', { name: 'Save diary', exact: true }).click()

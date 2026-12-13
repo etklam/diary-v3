@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, clickNav, selectLocale, selectTheme, signOut } from '../support/e2e'
+import { test, expect, clickNav, selectLocale, selectTheme, signOut, evidenceScreenshot } from '../support/e2e'
 for (const width of [1440, 390])
   test(`Timeline month reading, retry and stale filters at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
@@ -86,8 +86,7 @@ for (const width of [1440, 390])
     await expect(groupedDay.locator('.timeline-day-mark .sr-only')).toContainText('August 20, 2026')
     const firstEntryBox = await page.getByTestId('timeline-entry').first().boundingBox()
     expect(firstEntryBox?.y ?? Infinity).toBeLessThan(width === 390 ? 844 : 900)
-    await page.screenshot({
-      path: `docs/design/evidence/convenience-follow-up/timeline-${width}-collapsed.png`,
+    await evidenceScreenshot(page, `docs/design/evidence/convenience-follow-up/timeline-${width}-collapsed.png`, {
       fullPage: true,
     })
     await page.getByTestId('timeline-filters').locator('summary').click()
@@ -167,8 +166,7 @@ for (const width of [1440, 390])
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
     if (process.env.TIMELINE_CAPTURE !== '0')
-      await page.screenshot({
-        path: `docs/design/evidence/convenience-follow-up/timeline-${width}-active.png`,
+      await evidenceScreenshot(page, `docs/design/evidence/convenience-follow-up/timeline-${width}-active.png`, {
         fullPage: true,
       })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

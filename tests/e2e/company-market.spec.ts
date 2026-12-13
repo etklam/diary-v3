@@ -1,4 +1,4 @@
-import { test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 test('guests can inspect quotes, change historical range, and resolve an index alias', async ({ page }) => {
   await page.goto('/stocks/SPY')
@@ -21,12 +21,12 @@ test('guests can inspect quotes, change historical range, and resolve an index a
   await page.setViewportSize({ width: 1440, height: 1000 })
   await selectTheme(page, 'light')
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.screenshot({ path: '.impeccable/review/market-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, '.impeccable/review/market-desktop.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await selectTheme(page, 'dark')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.screenshot({ path: '.impeccable/review/market-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, '.impeccable/review/market-mobile.png', { fullPage: true })
 })
 
 test('missing metadata stays unknown and quote/history errors recover independently', async ({ page }) => {

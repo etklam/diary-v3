@@ -8,6 +8,7 @@ import {
   selectLocale,
   selectTheme,
   signOut,
+  evidenceScreenshot,
 } from '../support/e2e'
 for (const width of [1440, 390])
   test(`price reminder CRUD and rearm at ${width}px`, async ({ page, context }) => {
@@ -102,7 +103,7 @@ for (const width of [1440, 390])
     const editedItem = items.filter({ hasText: '120.0001' })
     await expect(editedItem).toContainText('Triggered')
     if (width === 390) await selectTheme(page, 'dark')
-    await page.locator('main').screenshot({ path: `docs/design/evidence/price-alerts/${width}.png` })
+    await evidenceScreenshot(page.locator('main'), `docs/design/evidence/price-alerts/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await editedItem.getByRole('button', { name: 'Monitor again', exact: true }).click()
     await expect(editedItem).toContainText('Monitoring')

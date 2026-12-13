@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { test, expect, selectAccountLocale, selectLocale, selectTheme, signOut } from '../support/e2e'
+import {
+  test,
+  expect,
+  selectAccountLocale,
+  selectLocale,
+  selectTheme,
+  signOut,
+  evidenceScreenshot,
+} from '../support/e2e'
 test.use({ timezoneId: 'America/Los_Angeles' })
 const password = 'synthetic-preferences-password'
 async function account(page: Page) {
@@ -136,12 +144,12 @@ test('preferences support narrow layouts and both themes', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 })
   await selectTheme(page, 'light')
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.screenshot({ path: '.impeccable/review/settings-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, '.impeccable/review/settings-desktop.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await selectTheme(page, 'dark')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.screenshot({ path: '.impeccable/review/settings-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, '.impeccable/review/settings-mobile.png', { fullPage: true })
 })
 
 test('a language-save response arriving after logout cannot alter the signed-out UI', async ({ page }) => {

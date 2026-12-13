@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { acceptConfirmation, expect, selectLocale, selectTheme, signOut, test } from '../support/e2e'
+import {
+  acceptConfirmation,
+  expect,
+  selectLocale,
+  selectTheme,
+  signOut,
+  test,
+  evidenceScreenshot,
+} from '../support/e2e'
 
 const password = 'synthetic-timeline-parity-password'
 
@@ -135,10 +143,8 @@ test('timeline switches into a date-paired partner comparison and back @webkit-c
   )
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
-  await page.locator('.pair-page').screenshot({ path: 'docs/design/evidence/partner-timeline-parity/compare-1440.png' })
-  await days
-    .nth(2)
-    .screenshot({ path: 'docs/design/evidence/partner-timeline-parity/compare-1440-missing-partner.png' })
+  await evidenceScreenshot(page.locator('.pair-page'), 'docs/design/evidence/partner-timeline-parity/compare-1440.png')
+  await evidenceScreenshot(days.nth(2), 'docs/design/evidence/partner-timeline-parity/compare-1440-missing-partner.png')
 
   // Switching back keeps the reader's filters, and browser back re-opens the comparison.
   await page.getByTestId('timeline-modes').getByRole('link', { name: 'My timeline', exact: true }).click()
@@ -181,9 +187,10 @@ test('mobile comparison stacks both sides inside each date @webkit-critical', as
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     window.scrollTo({ top: 0, behavior: 'instant' })
   })
-  await page
-    .locator('.pair-page')
-    .screenshot({ path: 'docs/design/evidence/partner-timeline-parity/compare-390-dark.png' })
+  await evidenceScreenshot(
+    page.locator('.pair-page'),
+    'docs/design/evidence/partner-timeline-parity/compare-390-dark.png',
+  )
   await otherContext.close()
 })
 
@@ -247,9 +254,10 @@ test('comparison states separate no partner, pending invitation and login return
   await expect(page.getByText('Connect with a partner to compare diaries.')).toBeVisible()
   await expect(page.getByRole('link', { name: 'Manage partners', exact: true })).toBeVisible()
   await expect(page.getByTestId('timeline-modes')).toBeVisible()
-  await page
-    .locator('.pair-page')
-    .screenshot({ path: 'docs/design/evidence/partner-timeline-parity/compare-no-partner.png' })
+  await evidenceScreenshot(
+    page.locator('.pair-page'),
+    'docs/design/evidence/partner-timeline-parity/compare-no-partner.png',
+  )
 
   const otherContext = await browser.newContext({ extraHTTPHeaders: { 'x-e2e-test-id': randomUUID() } })
   const other = await otherContext.newPage()

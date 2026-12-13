@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectAccountLocale, selectLocale } from '../support/e2e'
+import { test, expect, selectAccountLocale, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 const adminEmail = 'etf-admin@example.test'
 const adminPassword = 'synthetic-etf-admin-password'
@@ -80,7 +80,7 @@ test('workspace pages use the desktop width they are given and stop at the data-
     await page.setViewportSize({ width, height })
     await page.goto(`/diaries/${diary.id}`)
     await expect(page.locator('main h1')).toBeVisible()
-    await page.screenshot({ path: `docs/design/evidence/workspace-width/diary-record-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/workspace-width/diary-record-${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 
@@ -93,7 +93,9 @@ test('workspace pages use the desktop width they are given and stop at the data-
     await page.setViewportSize({ width, height })
     await page.goto('/admin/blog/new')
     await expect(page.locator('.article-editor-fields textarea').first()).toBeVisible()
-    await page.screenshot({ path: `docs/design/evidence/workspace-width/article-editor-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/workspace-width/article-editor-${width}.png`, {
+      fullPage: true,
+    })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   }
 })

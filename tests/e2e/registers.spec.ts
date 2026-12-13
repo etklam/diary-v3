@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectAccountLocale, selectLocale } from '../support/e2e'
+import { expect, test, selectAccountLocale, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 const password = 'synthetic-registers-password'
 
@@ -59,7 +59,7 @@ test('the capture register gives the writing area the canvas', async ({ page }) 
   // And it still ends at the writing measure rather than running the full
   // content width — the column carries the measure, not the textarea.
   expect(box.width).toBeLessThan(900)
-  await page.locator('.quick-page').screenshot({ path: 'docs/design/evidence/registers/capture-1440.png' })
+  await evidenceScreenshot(page.locator('.quick-page'), 'docs/design/evidence/registers/capture-1440.png')
 })
 
 test('the reading register subordinates what is attached to the record', async ({ page, context }) => {
@@ -90,12 +90,12 @@ test('the reading register subordinates what is attached to the record', async (
   const moduleHeading = aside.locator('h2:not(.diary-aside-title), h3').first()
   expect(await size(moduleHeading)).toBeLessThan(await size(recordHeading))
   expect(await size(page.locator('.diary-aside-title'))).toBeLessThanOrEqual(await size(recordHeading))
-  await page.locator('.diary-record').screenshot({ path: 'docs/design/evidence/registers/reading-1440.png' })
+  await evidenceScreenshot(page.locator('.diary-record'), 'docs/design/evidence/registers/reading-1440.png')
 
   for (const width of [768, 390]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(aside).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('.diary-record').screenshot({ path: `docs/design/evidence/registers/reading-${width}.png` })
+    await evidenceScreenshot(page.locator('.diary-record'), `docs/design/evidence/registers/reading-${width}.png`)
   }
 })

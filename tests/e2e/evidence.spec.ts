@@ -8,6 +8,7 @@ import {
   selectTheme,
   signOut,
   test,
+  evidenceScreenshot,
 } from '../support/e2e'
 for (const width of [1440, 390])
   test(`Evidence capture and immutable retry at ${width}px`, async ({ page }) => {
@@ -65,7 +66,7 @@ for (const width of [1440, 390])
     await page.reload()
     await expect(evidence.getByTestId('evidence-record')).toHaveCount(1)
     if (width === 390) await selectTheme(page, 'dark')
-    await evidence.screenshot({ path: `docs/design/evidence/capture/${width}.png` })
+    await evidenceScreenshot(evidence, `docs/design/evidence/capture/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const [locale, title] of [
       ['zh-TW', '研究證據'],
@@ -111,7 +112,7 @@ for (const width of [1440, 390])
     const evidence = page.getByRole('region', { name: 'Research evidence', exact: true })
     await expect(evidence.getByRole('button', { name: 'Add research evidence', exact: true })).toBeVisible()
     await expect(evidence.getByLabel('Evidence summary')).toHaveCount(0)
-    await evidence.screenshot({ path: `docs/design/evidence/convenience-follow-up/evidence-${width}-collapsed.png` })
+    await evidenceScreenshot(evidence, `docs/design/evidence/convenience-follow-up/evidence-${width}-collapsed.png`)
     await evidence.getByRole('button', { name: 'Add research evidence', exact: true }).click()
     await expect(evidence.getByLabel('Company symbol')).toBeFocused()
     await expect(evidence.getByLabel('Source title')).toHaveValue('Original source diary')
@@ -150,8 +151,7 @@ for (const width of [1440, 390])
       new RegExp(`/diaries/${diary.id}$`),
     )
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-    await page.screenshot({
-      path: `docs/design/evidence/convenience-follow-up/evidence-${width}-expanded.png`,
+    await evidenceScreenshot(page, `docs/design/evidence/convenience-follow-up/evidence-${width}-expanded.png`, {
       fullPage: true,
     })
     expect(

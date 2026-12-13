@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BETA_BUCKET_MAP, classifyBetaBucket } from '../packages/domain/src/beta-buckets'
+import { BETA_BUCKET_MAP, classifyBetaBucket } from '@diary/domain/beta-buckets'
 
 describe('BETA_BUCKET_MAP', () => {
   it('contains core_index tickers', () => {

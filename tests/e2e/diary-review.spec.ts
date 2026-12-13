@@ -9,6 +9,7 @@ import {
   selectLocale,
   selectTheme,
   test,
+  evidenceScreenshot,
 } from '../support/e2e'
 
 test.use({ timezoneId: 'America/New_York' })
@@ -127,7 +128,7 @@ for (const width of [1440, 390]) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `docs/design/evidence/review/form-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/review/form-${width}.png`, { fullPage: true })
     await page.unroute(`**/api/diaries/${id}/review-workflow`)
     const before = Date.now()
     await page.getByRole('button', { name: 'Complete review', exact: true }).click()
@@ -143,7 +144,7 @@ for (const width of [1440, 390]) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `docs/design/evidence/review/completed-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/review/completed-${width}.png`, { fullPage: true })
     await page.getByRole('button', { name: 'Edit reflection', exact: true }).click()
     await page
       .getByRole('textbox', { name: 'What happened', exact: true })
@@ -157,7 +158,7 @@ for (const width of [1440, 390]) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `docs/design/evidence/review/editing-completed-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/review/editing-completed-${width}.png`, { fullPage: true })
     // Cancelling without changes returns to the completed view without a confirm;
     // cancelling real changes confirms first — dismissing keeps editing.
     await page.getByRole('button', { name: 'Cancel', exact: true }).click()
@@ -246,7 +247,7 @@ for (const width of [1440, 390]) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `docs/design/evidence/review/long-content-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/review/long-content-${width}.png`, { fullPage: true })
     const outsider = await browser.newContext({
       baseURL: new URL(page.url()).origin,
       extraHTTPHeaders: { 'x-e2e-test-id': randomUUID() },

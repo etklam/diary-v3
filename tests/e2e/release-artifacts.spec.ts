@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { expect, test } from '@playwright/test'
-import { openQuickOptions, selectLocale, openQuickDestination } from '../support/e2e'
+import { openQuickOptions, selectLocale, openQuickDestination, evidenceScreenshot } from '../support/e2e'
 
 const password = 'synthetic-release-artifact-password'
 // Synthetic client identity for the register rate limiter; the release
@@ -569,9 +569,7 @@ test('built artifacts complete the diary mainline with server-verified reads', a
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
-  await page
-    .locator('main')
-    .screenshot({ path: 'docs/design/evidence/core-workflow-rc1/release-queue-consistency.png' })
+  await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/core-workflow-rc1/release-queue-consistency.png')
 })
 
 test('built artifacts keep a trade plan linked to its diary without creating trades', async ({ page }) => {

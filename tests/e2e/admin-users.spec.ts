@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const adminEmail = 'etf-admin@example.test'
 const adminPassword = 'synthetic-etf-admin-password'
@@ -29,9 +29,9 @@ test('admin account inventory preserves current-account guard and manages a synt
   const targetPassword = 'synthetic-admin-users-password'
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  await page.screenshot({ path: 'docs/design/evidence/public-pages/1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/public-pages/1440.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: 'docs/design/evidence/public-pages/390.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/public-pages/390.png', { fullPage: true })
   await page.setViewportSize({ width: 1440, height: 900 })
   const targetContext = await browser.newContext()
   try {
@@ -116,13 +116,13 @@ test('admin account inventory preserves current-account guard and manages a synt
   await expect(page.getByRole('region', { name: 'Recent Diaries', exact: true })).toHaveAttribute('tabindex', '0')
   // "Accounts" is a label on this page once, not three times.
   expect(await page.locator('.admin-users-page').getByText('Accounts', { exact: true }).count()).toBe(1)
-  await page.locator('.admin-users-page').screenshot({ path: 'docs/design/evidence/admin-users/1440.png' })
+  await evidenceScreenshot(page.locator('.admin-users-page'), 'docs/design/evidence/admin-users/1440.png')
   await page.setViewportSize({ width: 390, height: 844 })
   await selectTheme(page, 'dark')
   // The stacked-card conversion still replaces the table at 390px.
   await expect(page.locator('.admin-users-mobile-list')).toBeVisible()
   await expect(page.locator('.admin-users-table-wrap').first()).toBeHidden()
-  await page.locator('.admin-users-page').screenshot({ path: 'docs/design/evidence/admin-users/390.png' })
+  await evidenceScreenshot(page.locator('.admin-users-page'), 'docs/design/evidence/admin-users/390.png')
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await targetRow.getByRole('button', { name: 'Delete account', exact: true }).click()

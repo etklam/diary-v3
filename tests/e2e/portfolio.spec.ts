@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const focusedPortfolioFixture = {
   holdings: [
@@ -116,7 +116,7 @@ for (const width of [1440, 390])
         .locator('.holdings-quote'),
     ).toHaveText('No quote')
     if (width === 390) await selectTheme(page, 'dark')
-    await page.screenshot({ path: `.impeccable/review/portfolio-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/portfolio-${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.route('**/api/portfolio/overview', route =>
       route.fulfill({
@@ -229,7 +229,7 @@ for (const width of [1440, 390])
         if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       })
     }
-    await page.screenshot({ path: `docs/design/evidence/portfolio/${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/portfolio/${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     if (width === 390) {
       const tableScroller = table.locator('xpath=..')

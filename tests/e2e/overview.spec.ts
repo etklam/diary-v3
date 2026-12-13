@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { BrowserContext, Page } from '@playwright/test'
-import { test, expect, selectLocale, selectTheme, signOut } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, signOut, evidenceScreenshot } from '../support/e2e'
 
 async function signInAndSeed(page: Page, context: BrowserContext) {
   const email = `overview-${randomUUID()}@example.test`
@@ -133,13 +133,13 @@ for (const width of [1440, 390])
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({
-      path:
-        width === 1440
-          ? 'docs/design/evidence/daily-workspace/overview-1440-light.png'
-          : 'docs/design/evidence/daily-workspace/overview-390-dark.png',
-      fullPage: true,
-    })
+    await evidenceScreenshot(
+      page,
+      width === 1440
+        ? 'docs/design/evidence/daily-workspace/overview-1440-light.png'
+        : 'docs/design/evidence/daily-workspace/overview-390-dark.png',
+      { fullPage: true },
+    )
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const [locale, title] of [
       ['zh-TW', '今日工作區'],

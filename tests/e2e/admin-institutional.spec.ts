@@ -1,6 +1,6 @@
 import { mkdir } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
-import { test, expect, selectLocale } from '../support/e2e'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 const adminEmail = 'etf-admin@example.test'
 const adminPassword = 'synthetic-etf-admin-password'
@@ -307,7 +307,7 @@ test('runs institutional operations: overview, filing lineage, and guarded non-d
     'href',
     '/api/admin/institutional/diagnostics',
   )
-  await page.screenshot({ path: 'docs/design/evidence/admin-institutional/overview-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-institutional/overview-1440.png', { fullPage: true })
 
   await page.getByLabel('State').selectOption('ERROR')
   await expect(page.getByText('No filings match these filters.')).toBeVisible()
@@ -324,7 +324,7 @@ test('runs institutional operations: overview, filing lineage, and guarded non-d
   await expect(page.getByRole('cell', { name: /1,200 SH/ })).toBeVisible()
   await expect(page.getByRole('cell', { name: '700,000' })).toBeVisible()
   await expect(page.getByRole('link', { name: /0001067983-26-000001/ }).first()).toBeVisible()
-  await page.screenshot({ path: 'docs/design/evidence/admin-institutional/inspector-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-institutional/inspector-1440.png', { fullPage: true })
 
   await page.getByRole('button', { name: 'Reprocess filing' }).click()
   const dialog = page.getByRole('dialog')
@@ -361,5 +361,5 @@ test('runs institutional operations: overview, filing lineage, and guarded non-d
       .slice(0, 12),
   }))
   expect(pageOverflow.documentWidth <= pageOverflow.viewportWidth, JSON.stringify(pageOverflow)).toBe(true)
-  await page.screenshot({ path: 'docs/design/evidence/admin-institutional/inspector-390.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-institutional/inspector-390.png', { fullPage: true })
 })

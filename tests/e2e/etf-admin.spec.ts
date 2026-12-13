@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { acceptConfirmation, confirmation, expect, selectLocale, selectTheme, test } from '../support/e2e'
+import {
+  acceptConfirmation,
+  confirmation,
+  expect,
+  selectLocale,
+  selectTheme,
+  test,
+  evidenceScreenshot,
+} from '../support/e2e'
 test('Admin manages ETF history and catalog at desktop and mobile sizes', async ({ page }) => {
   await page.goto('/login?returnTo=%2Fadmin%2Fetf')
   await selectLocale(page, 'en')
@@ -42,7 +50,7 @@ test('Admin manages ETF history and catalog at desktop and mobile sizes', async 
     await page.setViewportSize({ width, height: 900 })
     if (width === 390) await selectTheme(page, 'dark')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('.plan-page').screenshot({ path: `docs/design/evidence/etf-admin/${width}.png` })
+    await evidenceScreenshot(page.locator('.plan-page'), `docs/design/evidence/etf-admin/${width}.png`)
   }
   await spy.getByRole('button', { name: 'Delete ETF', exact: true }).click()
   await expect(confirmation(page)).toContainText('SPY')
@@ -100,6 +108,6 @@ test('catalog form keeps 20-character symbols and 255-character names usable by 
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('.plan-page').screenshot({ path: `docs/design/evidence/etf-admin/focused-${width}.png` })
+    await evidenceScreenshot(page.locator('.plan-page'), `docs/design/evidence/etf-admin/focused-${width}.png`)
   }
 })

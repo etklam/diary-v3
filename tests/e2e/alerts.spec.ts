@@ -1,5 +1,14 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, clickNav, selectLocale, selectTheme, signOut, openEditorSection } from '../support/e2e'
+import {
+  test,
+  expect,
+  clickNav,
+  selectLocale,
+  selectTheme,
+  signOut,
+  openEditorSection,
+  evidenceScreenshot,
+} from '../support/e2e'
 for (const width of [1440, 390])
   test(`Diary reminders navigation, series dismissal and recovery at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -43,7 +52,7 @@ for (const width of [1440, 390])
     await expect(items.nth(1).locator('time')).toContainText('9:00 AM')
     await expect(page.locator('main')).not.toContainText('Private decision body')
     if (width === 390) await selectTheme(page, 'dark')
-    await page.locator('main').screenshot({ path: `docs/design/evidence/alerts/${width}.png` })
+    await evidenceScreenshot(page.locator('main'), `docs/design/evidence/alerts/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await items.first().getByRole('link', { name: 'Demand decision' }).click()
     await expect(page).toHaveURL(new RegExp(`/diaries/${diary.id}$`))
@@ -161,9 +170,10 @@ for (const width of [1440, 390])
     await expect(page.getByLabel('Reminder message', { exact: true })).toHaveCount(3)
     await expect(page.getByLabel('Reminder message', { exact: true }).first()).toHaveValue('Read the next report')
     if (width === 390) await selectTheme(page, 'dark')
-    await page
-      .getByRole('group', { name: 'Diary reminders', exact: true })
-      .screenshot({ path: `docs/design/evidence/alerts/editor-${width}.png` })
+    await evidenceScreenshot(
+      page.getByRole('group', { name: 'Diary reminders', exact: true }),
+      `docs/design/evidence/alerts/editor-${width}.png`,
+    )
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     for (const index of [3, 2, 1])
       await page.getByRole('button', { name: `Remove reminder ${index}`, exact: true }).click()
@@ -309,7 +319,7 @@ for (const width of [1440, 390])
     await expect(items.nth(1)).not.toHaveAttribute('data-overdue', 'true')
 
     if (width === 390) await selectTheme(page, 'dark')
-    await page.locator('main').screenshot({ path: `docs/design/evidence/alerts/create-${width}.png` })
+    await evidenceScreenshot(page.locator('main'), `docs/design/evidence/alerts/create-${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
     for (const [locale, heading] of [

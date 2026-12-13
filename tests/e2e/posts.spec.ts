@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const adminEmail = 'etf-admin@example.test'
 const adminPassword = 'synthetic-etf-admin-password'
@@ -25,7 +25,7 @@ test('admin authors a public article end to end without weakening public or role
   await expect(page.getByRole('banner').getByRole('link', { name: 'Workspace', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'New article', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: 'Manage articles', exact: true }).first()).toBeVisible()
-  await page.screenshot({ path: 'docs/design/evidence/article-publishing/list-admin-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/article-publishing/list-admin-1440.png', { fullPage: true })
 
   await page.getByRole('link', { name: 'New article', exact: true }).click()
   await page.getByLabel('Who can read after publication').selectOption('PUBLIC')
@@ -61,7 +61,7 @@ test('admin authors a public article end to end without weakening public or role
   }
   expect(draft).toMatchObject({ status: 'DRAFT', publishedAt: null })
   await expect(page.getByRole('link', { name: 'View article', exact: true })).toHaveCount(0)
-  await page.screenshot({ path: 'docs/design/evidence/article-publishing/editor-draft-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/article-publishing/editor-draft-1440.png', { fullPage: true })
 
   const guestContext = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   try {
@@ -119,12 +119,14 @@ test('admin authors a public article end to end without weakening public or role
     await expect(managementRow.locator('time')).not.toHaveText(/T\d{2}:\d{2}:\d{2}/)
     await management.close()
     await page.evaluate(() => scrollTo(0, 0))
-    await page.screenshot({ path: 'docs/design/evidence/article-publishing/editor-published-1440.png', fullPage: true })
+    await evidenceScreenshot(page, 'docs/design/evidence/article-publishing/editor-published-1440.png', {
+      fullPage: true,
+    })
     await page.setViewportSize({ width: 390, height: 844 })
     await selectTheme(page, 'dark')
     await page.evaluate(() => scrollTo(0, 0))
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: 'docs/design/evidence/article-publishing/editor-published-390-dark.png' })
+    await evidenceScreenshot(page, 'docs/design/evidence/article-publishing/editor-published-390-dark.png')
     for (const width of [360, 768]) {
       await page.setViewportSize({ width, height: 720 })
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -139,7 +141,7 @@ test('admin authors a public article end to end without weakening public or role
     await guest.goto(`/blog/${encodeURIComponent(published.slug)}`)
     await expect(guest).toHaveURL(new RegExp(`/articles/${encodeURIComponent(published.slug)}$`))
     await guest.goto('/articles')
-    await guest.screenshot({ path: 'docs/design/evidence/article-publishing/list-guest-1440.png', fullPage: true })
+    await evidenceScreenshot(guest, 'docs/design/evidence/article-publishing/list-guest-1440.png', { fullPage: true })
     await guest.getByRole('link', { name: englishTitle, exact: true }).click()
     await expect(guest.getByText('A reviewed English Markdown paragraph.', { exact: true })).toBeVisible()
     await expect(guest.locator('html')).toHaveAttribute('lang', 'en')
@@ -158,12 +160,12 @@ test('admin authors a public article end to end without weakening public or role
     await languageSelector.selectOption('en')
     await expect(guest.getByText('A reviewed English Markdown paragraph.', { exact: true })).toBeVisible()
     await selectLocale(guest, 'zh-TW')
-    await guest.screenshot({ path: 'docs/design/evidence/public-content/1440.png', fullPage: true })
+    await evidenceScreenshot(guest, 'docs/design/evidence/public-content/1440.png', { fullPage: true })
     await guest.setViewportSize({ width: 390, height: 844 })
     expect(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await expect(guest.locator('#article-language')).toBeVisible()
     await selectTheme(guest, 'dark')
-    await guest.screenshot({ path: 'docs/design/evidence/public-content/390.png', fullPage: true })
+    await evidenceScreenshot(guest, 'docs/design/evidence/public-content/390.png', { fullPage: true })
     await guest.setViewportSize({ width: 1440, height: 900 })
     await selectLocale(guest, 'en')
     await selectTheme(guest, 'light')
@@ -175,7 +177,7 @@ test('admin authors a public article end to end without weakening public or role
       `/admin/blog/${id}/edit`,
     )
     await page.evaluate(() => scrollTo(0, 0))
-    await page.screenshot({ path: 'docs/design/evidence/article-publishing/detail-admin-1440.png', fullPage: true })
+    await evidenceScreenshot(page, 'docs/design/evidence/article-publishing/detail-admin-1440.png', { fullPage: true })
     await page.getByRole('link', { name: 'Edit article', exact: true }).click()
     await expect(page.getByRole('link', { name: 'View article', exact: true })).toHaveAttribute(
       'href',
@@ -339,8 +341,7 @@ test('admin authors a public article end to end without weakening public or role
       )
       .toBe(true)
     await publicMenu.press('Escape')
-    await ordinary.screenshot({
-      path: 'docs/design/evidence/article-publishing/list-user-390-dark.png',
+    await evidenceScreenshot(ordinary, 'docs/design/evidence/article-publishing/list-user-390-dark.png', {
       fullPage: true,
     })
   } finally {

@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectAccountLocale, selectLocale, selectTheme, signOut } from '../support/e2e'
+import {
+  test,
+  expect,
+  selectAccountLocale,
+  selectLocale,
+  selectTheme,
+  signOut,
+  evidenceScreenshot,
+} from '../support/e2e'
 for (const width of [1440, 390])
   test(`Portfolio attention prioritizes and clears review reminders at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -76,7 +84,7 @@ for (const width of [1440, 390])
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     })
-    await panel.screenshot({ path: `docs/design/evidence/portfolio-attention/${width}.png` })
+    await evidenceScreenshot(panel, `docs/design/evidence/portfolio-attention/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.route('**/api/portfolio/overview', route =>
       route.fulfill({

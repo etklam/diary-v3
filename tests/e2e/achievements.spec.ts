@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { acceptConfirmation, confirmation, expect, selectLocale, selectTheme, test } from '../support/e2e'
+import {
+  acceptConfirmation,
+  confirmation,
+  expect,
+  selectLocale,
+  selectTheme,
+  test,
+  evidenceScreenshot,
+} from '../support/e2e'
 
 for (const width of [1440, 390])
   test(`personal achievements CRUD and responsive layout at ${width}px`, async ({ page }) => {
@@ -26,13 +34,13 @@ for (const width of [1440, 390])
     await expect(page.getByRole('button', { name: 'Add achievement', exact: true })).toBeFocused()
     await page.reload()
     await expect(page.getByTestId('achievement')).toContainText('First reached USD 100,000 in the account')
-    await page.screenshot({ path: `docs/design/evidence/achievements/list-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/achievements/list-${width}.png`, { fullPage: true })
 
     const row = page.getByTestId('achievement').first()
     await row.getByRole('button', { name: 'Edit', exact: true }).click()
     await page.getByTestId('achievement-input').fill('Updated account milestone')
     await page.getByTestId('achievement-date').fill('2026-09-23')
-    await page.screenshot({ path: `docs/design/evidence/achievements/editor-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/achievements/editor-${width}.png`, { fullPage: true })
     await page.getByRole('button', { name: 'Save achievement', exact: true }).click()
     await expect(page.getByTestId('achievement')).toContainText('Updated account milestone')
 
@@ -93,12 +101,12 @@ for (const width of [1440, 390])
     await expect(page.getByTestId('goal').last()).toContainText('No deadline')
     await page.reload()
     await expect(page.getByTestId('goal')).toHaveCount(2)
-    await page.screenshot({ path: `docs/design/evidence/achievements/goals-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/achievements/goals-${width}.png`, { fullPage: true })
 
     await dated.getByRole('button', { name: 'Edit', exact: true }).click()
     await page.getByTestId('goal-input').fill('Reach 20% YTD this year')
     await page.getByTestId('goal-date').fill(civilDate(-5))
-    await page.screenshot({ path: `docs/design/evidence/achievements/goal-editor-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/achievements/goal-editor-${width}.png`, { fullPage: true })
     await page.getByRole('button', { name: 'Save goal', exact: true }).click()
     // Overdue is derived at read time, so a past deadline reads as overdue immediately.
     const overdue = page.getByTestId('goal').filter({ hasText: 'Reach 20% YTD this year' })

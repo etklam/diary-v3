@@ -5,7 +5,7 @@ import { productionManifestFiles, validateProductionManifests } from '../../scri
 
 const workflow = readFileSync('.forgejo/workflows/deploy.yml', 'utf8')
 const regressionWorkflow = readFileSync('.forgejo/workflows/regression.yml', 'utf8')
-type WorkflowStep = { name?: string; 'continue-on-error'?: boolean }
+type WorkflowStep = { name?: string; run?: string; 'continue-on-error'?: boolean }
 type WorkflowDocument = { jobs: Record<string, { steps: WorkflowStep[] }> }
 const deploySteps = (parse(workflow) as WorkflowDocument).jobs['verify-build-deploy']!.steps
 const regressionSteps = (parse(regressionWorkflow) as WorkflowDocument).jobs.regression!.steps
@@ -201,7 +201,25 @@ describe('pre-merge gate', () => {
     expect(ciWorkflow).toContain('npm run test:integration:coverage')
   })
 
-  it('gates the integration suite and leaves the browser suites nightly', () => {
+  it('gates the shared native packages and the Expo proof', () => {
+    const steps = ciJobs['source-gates']!.steps
+    for (const stepName of ['Native package verification', 'Native shared proof tests', 'Native proof typecheck']) {
+      const step = findStep(steps, stepName)
+      expect(step, stepName).toBeTruthy()
+      expect(step?.['continue-on-error'], stepName).not.toBe(true)
+    }
+    expect(ciWorkflow).toContain('npm run native:packages:test')
+    expect(ciWorkflow).toContain('npm run native:proof:test')
+    expect(ciWorkflow).toContain('npm --prefix proofs/native ci --ignore-scripts --no-audit --no-fund')
+    expect(ciWorkflow).toContain('npm run native:proof:typecheck')
+  })
+
+  it('runs the coverage-floor suite before production mutation', () => {
+    expect(findStep(deploySteps, 'Unit tests')?.run).toBe('npm run test:coverage')
+    expect(workflow).not.toContain('run: npm run test:unit')
+  })
+
+  it('keeps the integration suite and leaves the browser suites nightly', () => {
     const steps = ciJobs.integration!.steps
     const integration = findStep(steps, 'API integration tests')
     expect(integration).toBeTruthy()

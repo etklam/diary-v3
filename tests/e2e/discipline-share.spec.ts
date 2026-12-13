@@ -1,4 +1,4 @@
-import { e2eBaseURL, test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { e2eBaseURL, test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 import { createDisciplineShare, disciplineShareUrl } from '@diary/contracts/discipline-share'
 /** Import and share sit behind a collapsed disclosure; open it before using either direction. */
 async function openTransfer(page: import('@playwright/test').Page) {
@@ -32,7 +32,7 @@ test('public discipline share renders without JavaScript and safely exposes OG m
     expect(image.headers()['content-type']).toContain('image/svg+xml')
     const ogPage = await context.newPage()
     await ogPage.goto(og!)
-    await ogPage.screenshot({ path: 'docs/design/evidence/discipline/og.png' })
+    await evidenceScreenshot(ogPage, 'docs/design/evidence/discipline/og.png')
     await ogPage.close()
     const svg = await image.text()
     expect(svg).toContain('&amp;')
@@ -284,11 +284,12 @@ for (const width of [1440, 390])
       }),
     ).toBe(url.length)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page
-      .getByRole('region', { name: 'Import and share', exact: true })
-      .screenshot({ path: `docs/design/evidence/discipline/transfer-${width}.png` })
+    await evidenceScreenshot(
+      page.getByRole('region', { name: 'Import and share', exact: true }),
+      `docs/design/evidence/discipline/transfer-${width}.png`,
+    )
     await page.goto(url)
     await expect(page.locator('article li')).toContainText('原則與理由')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('article').screenshot({ path: `docs/design/evidence/discipline/public-${width}.png` })
+    await evidenceScreenshot(page.locator('article'), `docs/design/evidence/discipline/public-${width}.png`)
   })

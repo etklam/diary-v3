@@ -1,4 +1,4 @@
-import { expect, test, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const adminEmail = 'etf-admin@example.test'
 const adminPassword = 'synthetic-etf-admin-password'
@@ -109,7 +109,7 @@ test('admin completes the synthetic research review and creates a protected memb
   await configureSyntheticResearch(page)
   await openResearch(page)
   await expect(page.getByRole('link', { name: 'New research run', exact: true })).toBeVisible()
-  await page.screenshot({ path: 'docs/design/evidence/research-studio/list-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/research-studio/list-1440.png', { fullPage: true })
 
   await page.getByRole('link', { name: 'New research run', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'New research run', exact: true })).toBeVisible()
@@ -137,7 +137,7 @@ test('admin completes the synthetic research review and creates a protected memb
   await expect(evidenceRights.getByText('Conditions:', { exact: false }).first()).toBeVisible()
   await expect(evidenceRights.getByText('Basis:', { exact: false }).first()).toBeVisible()
   await expect(evidenceRights.getByText('Checked on:', { exact: false }).first()).toBeVisible()
-  await page.screenshot({ path: 'docs/design/evidence/research-studio/evidence-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/research-studio/evidence-1440.png', { fullPage: true })
 
   await page.getByRole('tab', { name: 'QA', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'QA', exact: true })).toBeVisible()
@@ -231,10 +231,10 @@ test('admin completes the synthetic research review and creates a protected memb
   await page.setViewportSize({ width: 390, height: 844 })
   await selectTheme(page, 'dark')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: 'docs/design/evidence/research-studio/detail-390-dark.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/research-studio/detail-390-dark.png', { fullPage: true })
   await page.getByRole('tab', { name: 'Evidence', exact: true }).click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: 'docs/design/evidence/research-studio/evidence-390-dark.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/research-studio/evidence-390-dark.png', { fullPage: true })
 })
 
 test('settings mask the provider key, expose read-only source policy, and recover from role and conflict errors', async ({
@@ -322,5 +322,5 @@ test('settings mask the provider key, expose read-only source policy, and recove
   }
   expect(restored.runtime.generationEnabled).toBe(true)
   expect(restored.runtime.revision).toBeGreaterThan(afterRefresh.runtime.revision)
-  await page.screenshot({ path: 'docs/design/evidence/research-studio/settings-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/research-studio/settings-1440.png', { fullPage: true })
 })

@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectAccountLocale, selectLocale, selectTheme, signOut } from '../support/e2e'
+import {
+  test,
+  expect,
+  selectAccountLocale,
+  selectLocale,
+  selectTheme,
+  signOut,
+  evidenceScreenshot,
+} from '../support/e2e'
 const knownExposure = {
   exposure: {
     highBetaPct: 0,
@@ -138,7 +146,7 @@ for (const width of [1440, 390])
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     })
-    await panel.screenshot({ path: `docs/design/evidence/portfolio-exposure/${width}.png` })
+    await evidenceScreenshot(panel, `docs/design/evidence/portfolio-exposure/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     exposureMode = 'error'
     await page

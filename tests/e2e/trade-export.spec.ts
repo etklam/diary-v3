@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { test, expect, selectAccountLocale, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectAccountLocale, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 for (const width of [1440, 390])
   test(`Closed-trade CSV download at ${width}px`, async ({ page, context }) => {
@@ -69,5 +69,5 @@ for (const width of [1440, 390])
     }
     if (width === 390) await selectTheme(page, 'dark')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: `.impeccable/review/trade-export-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/trade-export-${width}.png`, { fullPage: true })
   })

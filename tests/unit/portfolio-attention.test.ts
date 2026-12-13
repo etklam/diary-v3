@@ -3,7 +3,7 @@ import {
   ATTENTION_PRIORITY,
   evaluatePortfolioAttention,
   type PortfolioAttentionInput,
-} from '../packages/domain/src/portfolio-attention'
+} from '@diary/domain/portfolio-attention'
 
 const AS_OF = new Date('2026-08-11T00:00:00.000Z')
 

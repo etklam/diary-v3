@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { computePerformanceStats } from '../packages/domain/src/performance-stats'
-import type { RawTransactionRecord } from '../packages/domain/src/performance-stats'
+import { computePerformanceStats } from '@diary/domain/performance-stats'
+import type { RawTransactionRecord } from '@diary/domain/performance-stats'
 
 // ─── Test helpers ────────────────────────────────────────────────────────────
 

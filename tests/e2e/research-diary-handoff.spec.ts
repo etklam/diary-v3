@@ -9,6 +9,7 @@ import {
   selectTheme,
   signOut,
   test,
+  evidenceScreenshot,
 } from '../support/e2e'
 
 const password = 'synthetic-research-handoff-password'
@@ -139,8 +140,7 @@ for (const viewport of [
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({
-      path: `docs/design/evidence/research-diary-handoff/company-cta-${viewport.width}.png`,
+    await evidenceScreenshot(page, `docs/design/evidence/research-diary-handoff/company-cta-${viewport.width}.png`, {
       fullPage: true,
     })
 
@@ -154,10 +154,11 @@ for (const viewport of [
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({
-      path: `docs/design/evidence/research-diary-handoff/contextual-quick-${viewport.width}.png`,
-      fullPage: true,
-    })
+    await evidenceScreenshot(
+      page,
+      `docs/design/evidence/research-diary-handoff/contextual-quick-${viewport.width}.png`,
+      { fullPage: true },
+    )
 
     const marker = `Company capture marker ${viewport.width} ${randomUUID()}`
     await openQuickDestination(page)
@@ -193,8 +194,7 @@ for (const viewport of [
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({
-      path: `docs/design/evidence/research-diary-handoff/saved-return-${viewport.width}.png`,
+    await evidenceScreenshot(page, `docs/design/evidence/research-diary-handoff/saved-return-${viewport.width}.png`, {
       fullPage: true,
     })
     await page.reload()
@@ -482,8 +482,7 @@ for (const viewport of [
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({
-      path: `docs/design/evidence/research-diary-handoff/draft-conflict-${viewport.width}.png`,
+    await evidenceScreenshot(page, `docs/design/evidence/research-diary-handoff/draft-conflict-${viewport.width}.png`, {
       fullPage: true,
     })
     await page.getByRole('button', { name: 'Restore unsaved draft', exact: true }).click()

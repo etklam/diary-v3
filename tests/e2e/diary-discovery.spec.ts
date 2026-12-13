@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { expect, test, selectAccountLocale, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectAccountLocale, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const password = 'synthetic-discovery-password'
 
@@ -77,8 +77,7 @@ test('diary reading separates empty, partial and complete original judgment stat
   await expect(page.getByRole('link', { name: 'Edit diary', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Reasoning at the time', exact: true })).toBeVisible()
   await expect(page.getByText('No original judgment was recorded.', { exact: true })).toBeVisible()
-  await page.screenshot({
-    path: 'docs/design/evidence/convenience-follow-up/diary-reading-empty-1440.png',
+  await evidenceScreenshot(page, 'docs/design/evidence/convenience-follow-up/diary-reading-empty-1440.png', {
     fullPage: true,
   })
 
@@ -100,8 +99,7 @@ test('diary reading separates empty, partial and complete original judgment stat
   await expect(page.getByText('Original risk assessment', { exact: true })).toBeVisible()
   await expect(page.getByText('Original execution plan', { exact: true })).toBeVisible()
   await expect(page.getByText('No original judgment was recorded.', { exact: true })).toHaveCount(0)
-  await page.screenshot({
-    path: 'docs/design/evidence/convenience-follow-up/diary-reading-filled-390.png',
+  await evidenceScreenshot(page, 'docs/design/evidence/convenience-follow-up/diary-reading-filled-390.png', {
     fullPage: true,
   })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -439,13 +437,12 @@ for (const width of [390, 768]) {
     await expect(libraryRow(page)).toHaveCount(3)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     await selectTheme(page, 'dark')
-    await page.screenshot({ path: `docs/design/evidence/diary-list/discovery-${width}-dark.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/diary-list/discovery-${width}-dark.png`, { fullPage: true })
     await selectTheme(page, 'light')
-    await page.screenshot({ path: `docs/design/evidence/diary-list/discovery-${width}-light.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/diary-list/discovery-${width}-light.png`, { fullPage: true })
     await page.goto('/timeline')
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
-    await page.screenshot({
-      path: `docs/design/evidence/convenience-follow-up/timeline-discovery-${width}-light.png`,
+    await evidenceScreenshot(page, `docs/design/evidence/convenience-follow-up/timeline-discovery-${width}-light.png`, {
       fullPage: true,
     })
   })

@@ -55,6 +55,22 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      # The shared/native packages are published artifacts consumed outside this
+      # workspace; verify their packed shape and the Expo consumer proof here,
+      # not only in the (slower, currently runner-gated) native release path.
+      - name: Native package verification
+        run: npm run native:packages:test
+
+      - name: Native shared proof tests
+        run: npm run native:proof:test
+
+      - name: Native proof typecheck
+        run: |
+          # proofs/native has its own lockfile and sits outside the root
+          # workspaces, so install it the same way the root install does.
+          npm --prefix proofs/native ci --ignore-scripts --no-audit --no-fund
+          npm run native:proof:typecheck
+
       # `tsc --noEmit` cannot catch bundling failures (client/server boundary,
       # Vite/React Router plugin, esbuild entry). Build before merge, not only
       # inside the deploy workflow.

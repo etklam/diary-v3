@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectAccountLocale, selectLocale, selectTheme, signOut } from '../support/e2e'
+import {
+  test,
+  expect,
+  selectAccountLocale,
+  selectLocale,
+  selectTheme,
+  signOut,
+  evidenceScreenshot,
+} from '../support/e2e'
 for (const width of [1440, 390])
   test(`Performance filters, tables and charts at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -86,7 +94,7 @@ for (const width of [1440, 390])
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     })
-    await page.locator('main').screenshot({ path: `docs/design/evidence/performance/${width}.png` })
+    await evidenceScreenshot(page.locator('main'), `docs/design/evidence/performance/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.getByRole('combobox', { name: 'Group by', exact: true }).selectOption('quarter')
     await page.getByRole('textbox', { name: 'Symbol filter', exact: true }).fill(' aapl ')
@@ -194,9 +202,10 @@ test('Performance keeps long names, large values and paged data readable on mobi
   await expect(curve.getByRole('row')).toHaveCount(2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await expect(page.locator('.performance-summary .ledger-row-total')).toContainText('Realized gain / loss')
-  await page
-    .locator('.performance-summary')
-    .screenshot({ path: 'docs/design/evidence/performance/long-summary-390.png' })
+  await evidenceScreenshot(
+    page.locator('.performance-summary'),
+    'docs/design/evidence/performance/long-summary-390.png',
+  )
 })
 
 test('Keyboard skip link reveals on focus and moves into main content', async ({ page }) => {

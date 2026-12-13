@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, openEditorSection, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, openEditorSection, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 for (const width of [1440, 390]) {
   test(`full diary authoring, safe Markdown and deletion at ${width}px`, async ({ page, context }) => {
@@ -47,7 +47,7 @@ for (const width of [1440, 390]) {
     await expect(page.locator('.safe-markdown a[href^="javascript:"],.safe-markdown a[href=""]')).toHaveCount(0)
     if (width === 390) await selectTheme(page, 'dark')
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-    await page.screenshot({ path: `docs/design/evidence/diary/reading-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/diary/reading-${width}.png`, { fullPage: true })
     await page.getByRole('link', { name: 'Edit diary' }).click()
     for (const [locale, heading] of [
       ['zh-TW', '編輯日記'],
@@ -81,7 +81,7 @@ for (const width of [1440, 390]) {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `docs/design/evidence/diary/editor-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/diary/editor-${width}.png`, { fullPage: true })
     await page.unroute('**/api/v2/diaries/*')
     await page
       .getByRole('textbox', { name: 'Content', exact: true })

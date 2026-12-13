@@ -1,6 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
-import { selectLocale } from '../support/e2e.js'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e.js'
 
 const slug = 'synthetic-guru'
 const caveatIds = [
@@ -152,7 +151,7 @@ test('reads the Guru AI analysis with separated facts, disclosures and generatio
   await expect(page.locator('.guru-analysis-provenance')).toContainText('guru.analysis')
   await expect(page.locator('.guru-analysis-provenance')).toContainText('fixture-model')
   await expect(page.locator('.guru-analysis-provenance code')).toContainText('aaaaaaaaaaaaaaaa')
-  await page.screenshot({ path: 'docs/design/evidence/guru-analysis/analysis-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-analysis/analysis-desktop.png', { fullPage: true })
 
   state = 'STALE'
   await page.reload()
@@ -175,5 +174,5 @@ test('reads the Guru AI analysis with separated facts, disclosures and generatio
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Executive summary' })).toBeVisible()
   await expect(page.locator('.guru-analysis-caveats li').first()).toBeVisible()
-  await page.screenshot({ path: 'docs/design/evidence/guru-analysis/analysis-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-analysis/analysis-mobile.png', { fullPage: true })
 })

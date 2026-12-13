@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 // Ticket 109. The authentication pages had narrow coverage of their behaviour
 // and none of their composition, which is why they scored lowest of any public
@@ -136,12 +136,12 @@ test('the authentication pages compose in every locale, light and dark', async (
     await page.setViewportSize({ width, height: 900 })
     for (const theme of ['light', 'dark'] as const) {
       await selectTheme(page, theme)
-      await page.screenshot({ path: `docs/design/evidence/auth/login-${width}-${theme}.png`, fullPage: true })
+      await evidenceScreenshot(page, `docs/design/evidence/auth/login-${width}-${theme}.png`, { fullPage: true })
     }
   }
   await page.goto('/register')
   await selectLocale(page, 'en')
-  await page.screenshot({ path: 'docs/design/evidence/auth/register-390-dark.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/auth/register-390-dark.png', { fullPage: true })
 })
 
 test.describe('without JavaScript', () => {

@@ -11,6 +11,7 @@ import {
   selectLocale,
   selectTheme,
   signOut,
+  evidenceScreenshot,
 } from '../support/e2e'
 
 test('Quick Diary saves and reads back on mobile @webkit-critical', async ({ page }) => {
@@ -192,7 +193,7 @@ for (const width of [1440, 390])
       if (d) d.scrollTop = 0
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     })
-    await page.screenshot({ path: `docs/design/evidence/quick/composer-${width}.png`, fullPage: false })
+    await evidenceScreenshot(page, `docs/design/evidence/quick/composer-${width}.png`, { fullPage: false })
     await dialog.getByRole('button', { name: 'Create diary', exact: true }).click()
     await expect(dialog.getByRole('heading', { name: 'Saved diary', exact: true })).toBeVisible()
     const firstSavedHref = await dialog.getByRole('link', { name: 'Open diary', exact: true }).getAttribute('href')
@@ -223,7 +224,7 @@ for (const width of [1440, 390])
     })
     await dialog.getByRole('button', { name: 'Append to date', exact: true }).click()
     await expect(dialog.getByTestId('request-id')).toHaveText('quick-retry')
-    await page.screenshot({ path: `docs/design/evidence/quick/retry-${width}.png`, fullPage: false })
+    await evidenceScreenshot(page, `docs/design/evidence/quick/retry-${width}.png`, { fullPage: false })
     await expect(dialog.getByRole('textbox', { name: 'Content', exact: true })).toHaveValue('A later observation.')
     await page.unroute('**/api/diaries')
     await dialog.getByRole('button', { name: 'Append to date', exact: true }).click()

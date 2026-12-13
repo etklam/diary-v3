@@ -1,5 +1,5 @@
 import type { Page, Route } from '@playwright/test'
-import { test, expect, selectLocale } from '../support/e2e'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 const adminEmail = 'etf-admin@example.test'
 const adminPassword = 'synthetic-etf-admin-password'
@@ -299,7 +299,7 @@ test('admin reviews, corrects, and traces a synthetic mapping on desktop and mob
   const queueRow = page.getByTestId('admin-mapping-row').filter({ hasText: 'Synthetic Filing Issuer' })
   await expect(queueRow).toContainText(accession)
   await expect(queueRow.getByRole('link', { name: 'SEC filing' })).toHaveAttribute('href', timestamps.source)
-  await page.screenshot({ path: 'docs/design/evidence/admin-institutional-mappings/1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-institutional-mappings/1440.png', { fullPage: true })
   await queueRow.getByRole('button', { name: 'Review mapping' }).click()
   await expect(page.getByTestId('admin-mapping-detail')).toBeVisible()
 
@@ -385,7 +385,7 @@ test('admin reviews, corrects, and traces a synthetic mapping on desktop and mob
   await expect(mobileRecord.getByRole('button', { name: 'Collapse' })).toBeVisible()
   await expect(mobileRecord.locator('.admin-mapping-override-history')).toContainText('Prior version · Version 1')
   await expect(mobileRecord).toContainText('Admin-verified source')
-  await page.screenshot({ path: 'docs/design/evidence/admin-institutional-mappings/390.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-institutional-mappings/390.png', { fullPage: true })
   await mobileRecord.getByRole('button', { name: 'Collapse' }).click()
   await expect(mobileRecord.getByRole('button', { name: 'Review mapping' })).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

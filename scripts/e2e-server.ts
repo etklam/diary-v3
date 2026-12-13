@@ -16,6 +16,8 @@ import { runAiReportOnce } from '../apps/api/src/ai-reports/worker'
 import type { AiTransport } from '../apps/api/src/ai-reports/outbound-policy'
 import { ResearchStudioService, runResearchOnce } from '../apps/api/src/research-studio/service'
 import { createSyntheticResearchFixture } from '../tests/support/research-fixtures'
+import { createMemoryRateLimitRuntime } from '../apps/api/src/rate-limit/index'
+import { ScenarioCache } from './e2e-scenario-cache'
 import { z } from 'zod'
 
 // This disposable browser harness never calls an external AI provider.
@@ -224,11 +226,13 @@ try {
         },
       },
     })
-    return createApp({
+    const rateLimiter = createMemoryRateLimitRuntime()
+    const app = createApp({
       db,
       databasePool: database.pool,
       aiTransport,
       marketData,
+      rateLimiter,
       secFilings: secFixtureService,
       researchEvidenceProvider: researchFixture.evidenceProvider,
       researchLatestCompletedSession: researchFixture.latestCompletedSession,
@@ -253,8 +257,14 @@ try {
         webOrigin: e2eBaseURL,
       },
     })
+    return {
+      app,
+      close: async () => {
+        await Promise.all([marketData.close(), rateLimiter.close()])
+      },
+    }
   }
-  const defaultApp = makeApp()
+  const defaultScenario = makeApp()
   const researchWorker = new ResearchStudioService({
     db,
     evidenceProvider: researchFixture.evidenceProvider,
@@ -263,17 +273,18 @@ try {
     allowSyntheticEvidence: true,
     workerId: 'synthetic-browser-research-worker',
   })
-  const scenarios = new Map<string, ReturnType<typeof createApp>>()
+  const MAX_SCENARIOS = 32
+  const scenarios = new ScenarioCache<ReturnType<typeof makeApp>>(MAX_SCENARIOS, scenario => scenario.close())
   const server = createServer(
     getRequestListener((request, env) => {
       const scenario = request.headers.get('x-e2e-test-id')
-      if (!scenario || !/^[0-9a-f-]{36}$/.test(scenario)) return defaultApp.fetch(request, env)
+      if (!scenario || !/^[0-9a-f-]{36}$/.test(scenario)) return defaultScenario.app.fetch(request, env)
       let app = scenarios.get(scenario)
       if (!app) {
         app = makeApp()
         scenarios.set(scenario, app)
       }
-      return app.fetch(request, env)
+      return app.app.fetch(request, env)
     }),
   )
   const auth = createAuthSessionService({
@@ -339,7 +350,14 @@ try {
       clearInterval(aiTicks)
       clearInterval(researchTicks)
       aiAbort.abort()
-      void Promise.all([pusher.stop(), priceChecker.stop(), aiTick, researchTick])
+      void Promise.all([
+        pusher.stop(),
+        priceChecker.stop(),
+        aiTick,
+        researchTick,
+        defaultScenario.close(),
+        ...scenarios.values().map(scenario => scenario.close()),
+      ])
         .then(() => sockets.close())
         .then(cleanup)
         .catch(error => {

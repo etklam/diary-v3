@@ -1,4 +1,4 @@
-import { expect, test } from '../support/e2e'
+import { expect, test, evidenceScreenshot } from '../support/e2e'
 
 test('guests can use public Tools and private endpoints stay protected', async ({ page }) => {
   const privateRequests: string[] = []
@@ -45,8 +45,8 @@ test('guests can use public Tools and private endpoints stay protected', async (
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/tools')
-  await page.screenshot({ path: 'docs/design/evidence/public-tools/desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/public-tools/desktop.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: 'docs/design/evidence/public-tools/mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/public-tools/mobile.png', { fullPage: true })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

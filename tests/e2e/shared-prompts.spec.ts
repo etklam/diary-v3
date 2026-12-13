@@ -1,4 +1,4 @@
-import { test, expect, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 import { configureSyntheticAi } from '../support/ai-e2e'
 
 test('admin manages immutable defaults, synthetic testing, activation and rollback at desktop and mobile widths', async ({
@@ -30,7 +30,7 @@ test('admin manages immutable defaults, synthetic testing, activation and rollba
     await expect(page.getByRole('button', { name: 'Save new version', exact: true })).toHaveCount(0)
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
     await expect(page.getByTestId('prompt-playground-result')).toContainText('Preview only')
-    await page.screenshot({ path: 'docs/design/evidence/shared-prompts/default-1440.png', fullPage: true })
+    await evidenceScreenshot(page, 'docs/design/evidence/shared-prompts/default-1440.png', { fullPage: true })
 
     await page.getByRole('button', { name: 'Create from default', exact: true }).click()
     await expect(page.getByLabel('Version name', { exact: true })).toHaveValue('Custom prompt')
@@ -61,14 +61,14 @@ test('admin manages immutable defaults, synthetic testing, activation and rollba
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Activate', exact: true })).toBeDisabled()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: 'docs/design/evidence/shared-prompts/override-1440.png', fullPage: true })
+    await evidenceScreenshot(page, 'docs/design/evidence/shared-prompts/override-1440.png', { fullPage: true })
 
     await page.setViewportSize({ width: 390, height: 844 })
     await page.evaluate(() => scrollTo(0, 0))
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: 'docs/design/evidence/shared-prompts/override-390.png', fullPage: true })
+    await evidenceScreenshot(page, 'docs/design/evidence/shared-prompts/override-390.png', { fullPage: true })
     await selectTheme(page, 'dark')
-    await page.screenshot({ path: 'docs/design/evidence/shared-prompts/override-390-dark.png', fullPage: true })
+    await evidenceScreenshot(page, 'docs/design/evidence/shared-prompts/override-390-dark.png', { fullPage: true })
     await page.getByRole('button', { name: 'Disable override', exact: true }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.getByRole('dialog').getByRole('button', { name: 'Confirm', exact: true }).click()

@@ -1,6 +1,15 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { acceptConfirmation, e2eBaseURL, expect, selectLocale, selectTheme, signOut, test } from '../support/e2e'
+import {
+  acceptConfirmation,
+  e2eBaseURL,
+  expect,
+  selectLocale,
+  selectTheme,
+  signOut,
+  test,
+  evidenceScreenshot,
+} from '../support/e2e'
 test('two independent accounts accept, share separately and remove a partnership', async ({
   page: a,
   browser,
@@ -64,7 +73,7 @@ test('two independent accounts accept, share separately and remove a partnership
       [b, 390],
     ] as const) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await page.locator('.plan-page').screenshot({ path: `docs/design/evidence/partners/${width}.png` })
+      await evidenceScreenshot(page.locator('.plan-page'), `docs/design/evidence/partners/${width}.png`)
     }
     const headers = { 'x-csrf-token': (await context.cookies()).find(cookie => cookie.name === 'csrf-token')!.value }
     expect(
@@ -93,7 +102,7 @@ test('two independent accounts accept, share separately and remove a partnership
     for (const width of [1440, 390]) {
       await a.setViewportSize({ width, height: 900 })
       expect(await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-      await a.locator('.pair-page').screenshot({ path: `docs/design/evidence/partners/compare-${width}.png` })
+      await evidenceScreenshot(a.locator('.pair-page'), `docs/design/evidence/partners/compare-${width}.png`)
     }
     for (const [locale, title] of [
       ['zh-TW', '日記對照'],

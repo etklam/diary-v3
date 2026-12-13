@@ -1,6 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
-import { selectLocale } from '../support/e2e.js'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e.js'
 
 const investors = [
   ['alpha', 'Alpha Investor', 'Alpha Capital'],
@@ -245,7 +244,7 @@ test('compares two, three, and five Gurus; reports shared holdings, opposing act
   await addInvestor('Epsilon', 'Epsilon Investor', 5)
   await expect(page.getByRole('heading', { name: 'Selected Gurus 5/5' })).toBeVisible()
   await expect(page.locator('.guru-comparison-position-list').first()).toContainText('Held by 5/5')
-  await page.screenshot({ path: 'docs/design/evidence/guru-comparison/compare-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-comparison/compare-desktop.png', { fullPage: true })
 
   await page.goto('/gurus/compare')
   await expect(page.getByText('Choose two to five investors to start a comparison.')).toBeVisible()
@@ -259,7 +258,7 @@ test('compares two, three, and five Gurus; reports shared holdings, opposing act
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/gurus/compare?gurus=alpha,beta')
   await expect(page.locator('.guru-comparison-position-list').first()).toContainText('Held by 2/2')
-  await page.screenshot({ path: 'docs/design/evidence/guru-comparison/compare-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-comparison/compare-mobile.png', { fullPage: true })
 })
 
 const guruProfile = profile('synthetic-manager', 'Synthetic Manager', 'Synthetic Fund')
@@ -373,10 +372,10 @@ test('shows prepared stock Guru holders and history, and hides partial or unmapp
   await expect(page.locator('.stock-guru-metrics')).toContainText('60.00%')
   await expect(page.getByRole('row', { name: /Synthetic Manager/ })).toContainText('ADD')
   await expect(page.getByRole('group', { name: /Guru holders/ })).toContainText('2026-03-31')
-  await page.screenshot({ path: 'docs/design/evidence/guru-comparison/stock-gurus-desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-comparison/stock-gurus-desktop.png', { fullPage: true })
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: 'docs/design/evidence/guru-comparison/stock-gurus-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-comparison/stock-gurus-mobile.png', { fullPage: true })
   await page.goto('/stocks/ZZZ/gurus')
   await expect(page.getByText('No verified security mapping is available for this symbol yet.')).toBeVisible()
   await expect(page.locator('.stock-guru-metrics')).toHaveCount(0)

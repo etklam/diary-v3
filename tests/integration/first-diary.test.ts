@@ -1,26 +1,13 @@
 import { randomUUID, createHash } from 'node:crypto'
-import { once } from 'node:events'
-import type { AddressInfo } from 'node:net'
-import { serve } from '@hono/node-server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { provisionTestDatabase } from '../support/database'
-import { BrowserSession } from '../support/browser-session'
+import { BrowserSession, createTestServer, registerAndLogin } from '../support/browser-session'
 import { createApp } from '../../apps/api/src/app'
 import { createApiClient } from '@diary/api-client'
 
 let database: Awaited<ReturnType<typeof provisionTestDatabase>>
-let server: ReturnType<typeof serve>
+let testServer: Awaited<ReturnType<typeof createTestServer>>
 let baseUrl: string
-
-async function registerAndLogin(browser: BrowserSession, email = `${randomUUID()}@example.test`) {
-  expect(
-    (await browser.post('/api/auth/register', { email, password: 'test-password-123', name: 'Test investor' })).status,
-  ).toBe(200)
-  const response = await browser.post('/api/auth/login', { email, password: 'test-password-123' })
-  expect(response.status).toBe(200)
-  expect((await browser.request('/api/auth/me')).status).toBe(200)
-  return response
-}
 
 beforeAll(async () => {
   database = await provisionTestDatabase()
@@ -36,13 +23,11 @@ beforeEach(async () => {
       webOrigin: 'http://127.0.0.1',
     },
   })
-  server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: 0 })
-  await once(server, 'listening')
-  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
+  testServer = await createTestServer(app)
+  baseUrl = testServer.baseUrl
 })
 afterEach(async () => {
-  server.close()
-  await once(server, 'close')
+  await testServer.close()
 })
 afterAll(async () => {
   await database?.dispose()

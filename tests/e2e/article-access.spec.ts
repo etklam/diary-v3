@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { test, expect, selectLocale, signOut } from '../support/e2e'
+import { test, expect, selectLocale, signOut, evidenceScreenshot } from '../support/e2e'
 
 async function fits(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
@@ -68,12 +68,12 @@ test('article access protects SSR, login returns, logout, editor transitions, an
     await page.setViewportSize({ width, height: 1000 })
     await fits(page)
     await page.evaluate(() => scrollTo(0, 0))
-    await page.screenshot({ path: `.impeccable/review/article-access-editor-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/article-access-editor-${width}.png`, { fullPage: true })
     if (width === 390) {
-      await page.screenshot({ path: '.impeccable/review/article-access-editor-mobile-top.png' })
+      await evidenceScreenshot(page, '.impeccable/review/article-access-editor-mobile-top.png')
       await page.locator('#article-access').scrollIntoViewIfNeeded()
       await page.locator('#article-access').focus()
-      await page.screenshot({ path: '.impeccable/review/article-access-editor-mobile-controls.png' })
+      await evidenceScreenshot(page, '.impeccable/review/article-access-editor-mobile-controls.png')
     }
   }
   const guestContext = await browser.newContext({
@@ -159,7 +159,7 @@ test('article access protects SSR, login returns, logout, editor transitions, an
     for (const width of [1440, 390]) {
       await reader.setViewportSize({ width, height: 900 })
       await fits(reader)
-      await reader.screenshot({ path: `.impeccable/review/article-access-reader-${width}.png`, fullPage: true })
+      await evidenceScreenshot(reader, `.impeccable/review/article-access-reader-${width}.png`, { fullPage: true })
     }
     await registerLink.click()
     await expect(reader).toHaveURL(`/register?returnTo=${expectedReturnTo}`)

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { BrowserContext, Page } from '@playwright/test'
-import { expect, openQuickOptions, selectLocale, selectTheme, test } from '../support/e2e'
+import { expect, openQuickOptions, selectLocale, selectTheme, test, evidenceScreenshot } from '../support/e2e'
 
 type CsrfHeaders = { 'x-csrf-token': string }
 
@@ -42,7 +42,7 @@ test('new users can capture, save, refind and review a first workspace record', 
     window.scrollTo({ top: 0, behavior: 'instant' })
   })
   await selectTheme(page, 'light')
-  await page.screenshot({ path: 'docs/design/evidence/daily-workspace/first-use-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/daily-workspace/first-use-1440.png', { fullPage: true })
 
   await page.setViewportSize({ width: 390, height: 844 })
   await selectTheme(page, 'dark')
@@ -51,7 +51,7 @@ test('new users can capture, save, refind and review a first workspace record', 
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     window.scrollTo({ top: 0, behavior: 'instant' })
   })
-  await page.screenshot({ path: 'docs/design/evidence/daily-workspace/first-use-390.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/daily-workspace/first-use-390.png', { fullPage: true })
 
   await page.getByRole('link', { name: 'Start recording', exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Quick diary', exact: true })).toBeVisible()

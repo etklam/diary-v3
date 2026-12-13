@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, clickNav, selectLocale, selectTheme } from '../support/e2e'
+import { test, expect, clickNav, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 for (const width of [1440, 390]) {
   test(`Diary library filtering, pagination and recovery at ${width}px`, async ({ page, context }) => {
@@ -62,7 +62,7 @@ for (const width of [1440, 390]) {
       window.scrollTo(0, 0)
     })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.screenshot({ path: `docs/design/evidence/diary-list/${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/diary-list/${width}.png`, { fullPage: true })
     // The advanced section is already open because limit=10 is an active filter.
     await page.getByLabel('From date', { exact: true }).fill('2026-08-02')
     await page.getByLabel('Through date', { exact: true }).fill('2026-08-02')

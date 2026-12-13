@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale } from '../support/e2e'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 test('article management reports automatic translation admission warnings', async ({ page }) => {
   const key = randomUUID()
@@ -228,7 +228,7 @@ test('article management rows stay quiet, single-line and confirmed', async ({ p
   await table.evaluate(node => {
     node.scrollLeft = 0
   })
-  await page.locator('.table-scroll').screenshot({ path: 'docs/design/evidence/admin-blog/rows-1440.png' })
+  await evidenceScreenshot(page.locator('.table-scroll'), 'docs/design/evidence/admin-blog/rows-1440.png')
 
   // Deleting one row names its consequence and can be cancelled.
   await row.getByRole('button', { name: 'Delete', exact: true }).click()

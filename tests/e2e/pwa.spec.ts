@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, clickNav, selectLocale } from '../support/e2e'
+import { expect, test, clickNav, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 test('installs static shell metadata without caching private API responses', async ({ page, context }) => {
   const manifest = await page.request.get('/manifest.webmanifest')
@@ -81,7 +81,7 @@ test('mobile menu keeps every route reachable and returns focus on close @webkit
   await expect(page).toHaveURL(/\/diaries\/new$/)
   await selectLocale(page, 'en')
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.screenshot({ path: 'docs/design/evidence/pwa/1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/pwa/1440.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
 
   await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }))
@@ -111,7 +111,7 @@ test('mobile menu keeps every route reachable and returns focus on close @webkit
   await dialog.getByTestId('mobile-locale-select').selectOption('zh-CN')
   await expect(dialog.getByRole('heading', { name: '日记与复盘', exact: true })).toHaveCount(1)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: 'docs/design/evidence/pwa/390.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/pwa/390.png', { fullPage: true })
 })
 
 test('public mobile menu closes when the desktop breakpoint is restored @webkit-critical', async ({ page }) => {

@@ -8,6 +8,7 @@ import {
   selectLocale,
   signOut,
   test,
+  evidenceScreenshot,
 } from '../support/e2e'
 
 const password = 'synthetic-quick-authoring-follow-up-password'
@@ -71,7 +72,7 @@ async function capture(page: Page, name: string, width: number) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     window.scrollTo({ top: 0, behavior: 'instant' })
   })
-  await page.screenshot({ path: `${evidenceDir}/${name}-${width}.png`, fullPage: true })
+  await evidenceScreenshot(page, `${evidenceDir}/${name}-${width}.png`, { fullPage: true })
 }
 
 test('Quick lookup ignores a stale date response and keeps the append target authoritative', async ({ page }) => {

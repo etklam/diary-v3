@@ -1,4 +1,4 @@
-import { expect, test, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 for (const width of [1440, 390]) {
   test(`FIRE assumptions, projection and copy work at ${width}px`, async ({ page, context }) => {
@@ -26,7 +26,7 @@ for (const width of [1440, 390]) {
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
-    await page.screenshot({ path: `docs/design/evidence/fire/fire-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/fire/fire-${width}.png`, { fullPage: true })
     await page.getByTestId('fire-preset').selectOption('conservative')
     await expect(page.getByTestId('fire-target')).toHaveText('20,000,000.00')
     await page.getByTestId('fire-preset').selectOption('aggressive')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { decideBetaAllocation } from '../packages/domain/src/beta-allocation'
-import type { BetaAllocationInput } from '../packages/domain/src/beta-allocation'
+import { decideBetaAllocation } from '@diary/domain/beta-allocation'
+import type { BetaAllocationInput } from '@diary/domain/beta-allocation'
 
 function makeInput(overrides: Partial<BetaAllocationInput> = {}): BetaAllocationInput {
   return {

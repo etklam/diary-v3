@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 for (const width of [1440, 390]) {
   test(`position sizing calculation and Diary/Trade Plan handoffs at ${width}px`, async ({ page, context }) => {
@@ -49,7 +49,7 @@ for (const width of [1440, 390]) {
       window.scrollTo({ top: 0, behavior: 'instant' })
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     })
-    await page.screenshot({ path: `docs/design/evidence/position-sizing/${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/position-sizing/${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 
     await page.getByTestId('position-sizing-copy').click()

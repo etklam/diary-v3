@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale, selectTheme, signOut } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, signOut, evidenceScreenshot } from '../support/e2e'
 for (const width of [1440, 390])
   test(`Company Hub connects position, original decision and review at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -105,7 +105,7 @@ for (const width of [1440, 390])
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     })
-    await page.screenshot({ path: `docs/design/evidence/company-hub/${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/company-hub/${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.route('**/api/stocks/AAPL/hub', route =>
       route.fulfill({
@@ -310,5 +310,5 @@ test('the company page lists its sections and keeps one filled action at rest', 
 
   await sections.getByRole('link', { name: 'Company notes', exact: true }).click()
   await expect(page.locator('#company-notes')).toBeInViewport()
-  await page.screenshot({ path: 'docs/design/evidence/company-hub/sections-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/company-hub/sections-1440.png', { fullPage: true })
 })

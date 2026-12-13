@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectAccountLocale, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectAccountLocale, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 const password = 'synthetic-workspace-navigation-password'
 
@@ -161,7 +161,9 @@ test('desktop workspace navigation keeps capture direct, keyboard capture indepe
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
     if (width === 1440)
-      await page.screenshot({ path: `docs/design/evidence/navigation/${selector.slice(1)}-1440.png`, fullPage: true })
+      await evidenceScreenshot(page, `docs/design/evidence/navigation/${selector.slice(1)}-1440.png`, {
+        fullPage: true,
+      })
   }
 
   // The capture-read-review loop stays open; the functions that support it sit
@@ -207,7 +209,7 @@ test('desktop workspace navigation keeps capture direct, keyboard capture indepe
 
   await page.goto('/')
   await page.setViewportSize({ width: 1440, height: 1200 })
-  await page.screenshot({ path: 'docs/design/evidence/navigation/user-sidebar-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/navigation/user-sidebar-1440.png', { fullPage: true })
 
   await page.setViewportSize({ width: 768, height: 900 })
   await expect(page.getByTestId('quick-entry')).toBeVisible()
@@ -371,9 +373,9 @@ test('mobile bottom navigation carries the whole diary loop without covering con
   }
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/diaries')
-  await page.screenshot({ path: 'docs/design/evidence/navigation/mobile-diary-shortcuts-390.png', fullPage: false })
+  await evidenceScreenshot(page, 'docs/design/evidence/navigation/mobile-diary-shortcuts-390.png', { fullPage: false })
   await selectTheme(page, 'dark')
-  await page.screenshot({ path: 'docs/design/evidence/navigation/mobile-bottom-nav-dark-390.png', fullPage: false })
+  await evidenceScreenshot(page, 'docs/design/evidence/navigation/mobile-bottom-nav-dark-390.png', { fullPage: false })
   await selectTheme(page, 'light')
 
   await page.goto('/')
@@ -387,7 +389,7 @@ test('mobile bottom navigation carries the whole diary loop without covering con
   await expect(diaryNavigation).toBeVisible()
   await trigger.click()
   await expect(dialog).toBeVisible()
-  await page.screenshot({ path: 'docs/design/evidence/navigation/mobile-drawer-390.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/navigation/mobile-drawer-390.png', { fullPage: true })
   await dialog.getByRole('link', { name: 'Tools', exact: true }).click()
   await expect(page).toHaveURL(/\/tools$/)
   await expect(dialog).toBeHidden()
@@ -428,7 +430,7 @@ test('admin navigation is role-gated and ordered with article management first',
   await expect(page.locator('.desktop-nav a[aria-current="page"]')).toHaveCount(1)
   await page.goto('/admin/blog/new')
   await page.setViewportSize({ width: 1440, height: 1200 })
-  await page.screenshot({ path: 'docs/design/evidence/navigation/admin-sidebar-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/navigation/admin-sidebar-1440.png', { fullPage: true })
 
   for (const width of [360, 768]) {
     await page.setViewportSize({ width, height: 720 })

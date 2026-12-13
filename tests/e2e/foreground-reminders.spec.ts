@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, acceptConfirmation, selectLocale, selectTheme, signOut } from '../support/e2e'
+import {
+  test,
+  expect,
+  acceptConfirmation,
+  selectLocale,
+  selectTheme,
+  signOut,
+  evidenceScreenshot,
+} from '../support/e2e'
 for (const width of [1440, 390])
   test(`foreground reminders recover and remain unique at ${width}px`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -37,7 +45,7 @@ for (const width of [1440, 390])
     await expect(notice.getByRole('status')).toHaveText('Due reminders: 1')
     await expect(notice).not.toContainText('Synthetic private content')
     if (width === 390) await selectTheme(page, 'dark')
-    await notice.screenshot({ path: `docs/design/evidence/alerts/foreground-${width}.png` })
+    await evidenceScreenshot(notice, `docs/design/evidence/alerts/foreground-${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await notice.getByRole('link', { name: 'View reminders', exact: true }).click()
     await expect(page).toHaveURL(/\/alerts$/)
@@ -109,7 +117,7 @@ for (const width of [1440, 390])
     await page.reload()
     await expect(notice.getByRole('status')).toHaveText('Triggered price alerts: 1')
     await expect(notice).not.toContainText('Synthetic private price message')
-    await notice.screenshot({ path: `docs/design/evidence/price-alerts/foreground-${width}.png` })
+    await evidenceScreenshot(notice, `docs/design/evidence/price-alerts/foreground-${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await notice.getByRole('link', { name: 'View price alerts', exact: true }).click()
     await expect(page).toHaveURL(/\/stocks\/alerts$/)

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { acceptConfirmation, expect, test } from '../support/e2e'
+import { acceptConfirmation, expect, test, evidenceScreenshot } from '../support/e2e'
 import { aiMutation, configureSyntheticAi, gotoAiPage, registerAiOwner } from '../support/ai-e2e'
 
 /**
@@ -110,7 +110,7 @@ test('AI reports separate the denied, first-run and out-of-quota states', async 
     await expect(page.getByRole('heading', { name: 'History', exact: true })).toHaveCount(0)
     await expect(page.locator('.ai-quota')).toHaveCount(0)
     await expect(page.locator('.lede')).toHaveText(lede)
-    await page.locator('.ai-page').screenshot({ path: 'docs/design/evidence/ai-reports/denied-en.png' })
+    await evidenceScreenshot(page.locator('.ai-page'), 'docs/design/evidence/ai-reports/denied-en.png')
 
     // Granted with nothing yet: one region, one filled action, no empty history column.
     const owner = await registerAiOwner(page, admin)
@@ -124,7 +124,7 @@ test('AI reports separate the denied, first-run and out-of-quota states', async 
     await expect(page.locator('.ai-workspace')).toHaveCount(0)
     await expect(page.getByText('Select a report from the history, or generate a new one.')).toHaveCount(0)
     await expect(page.getByTestId('ai-generate')).toBeVisible()
-    await page.locator('.ai-page').screenshot({ path: 'docs/design/evidence/ai-reports/first-run-en.png' })
+    await evidenceScreenshot(page.locator('.ai-page'), 'docs/design/evidence/ai-reports/first-run-en.png')
     await page.getByTestId('ai-first-run').getByRole('link', { name: 'Pick a period', exact: true }).click()
     await expect(page.getByTestId('ai-period-select')).toBeVisible()
 
@@ -201,7 +201,7 @@ test('AI report UI requires explicit consent and generation, survives refresh, a
     const report = page.getByTestId('ai-report')
     await expect(report.locator('a.ai-source-chip').first()).toHaveAttribute('href', /^\/diaries\/\d+$/)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('.ai-page').screenshot({ path: 'docs/design/evidence/ai-reports/desktop-en.png' })
+    await evidenceScreenshot(page.locator('.ai-page'), 'docs/design/evidence/ai-reports/desktop-en.png')
     await selectLocale(page, 'zh-CN')
     await expect(page.getByRole('heading', { name: 'AI 报告', exact: true })).toBeVisible()
     await expect(report).toContainText('The saved synthetic record describes a decision')
@@ -213,7 +213,7 @@ test('AI report UI requires explicit consent and generation, survives refresh, a
     await expect(report.locator('.ai-notes').first()).toContainText('所選期間內沒有已記錄的交易。')
     await expect(report.locator('.ai-coverage-list dd')).toHaveText(['1', '0', '0', '0'])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('.ai-page').screenshot({ path: 'docs/design/evidence/ai-reports/mobile-zh-tw-dark.png' })
+    await evidenceScreenshot(page.locator('.ai-page'), 'docs/design/evidence/ai-reports/mobile-zh-tw-dark.png')
     await page.reload()
     await page.getByTestId('ai-history-item').first().click()
     await expect(report).toContainText('The saved synthetic record describes a decision')
@@ -371,23 +371,24 @@ test('AI admin UI saves, tests and publishes current revisions without reading b
     // Ten columns stay inside their scroll region instead of widening the page.
     await page.setViewportSize({ width: 768, height: 1000 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page.locator('.admin-ai-page').screenshot({ path: 'docs/design/evidence/ai-reports/admin-usage-768-en.png' })
+    await evidenceScreenshot(page.locator('.admin-ai-page'), 'docs/design/evidence/ai-reports/admin-usage-768-en.png')
 
     await gotoAiPage(page, '/admin/ai')
     await page.setViewportSize({ width: 1440, height: 1000 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     // The live state is readable without scrolling, in every view.
     await expect(page.getByTestId('admin-ai-live')).toBeInViewport()
-    await page.locator('.admin-ai-page').screenshot({ path: 'docs/design/evidence/ai-reports/admin-desktop-en.png' })
+    await evidenceScreenshot(page.locator('.admin-ai-page'), 'docs/design/evidence/ai-reports/admin-desktop-en.png')
     await selectLocale(page, 'zh-CN')
     await expect(page.getByRole('heading', { name: 'AI 数据接收方', exact: true })).toBeVisible()
     await selectLocale(page, 'zh-TW')
     await selectTheme(page, 'dark')
     await page.setViewportSize({ width: 390, height: 844 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-    await page
-      .locator('.admin-ai-page')
-      .screenshot({ path: 'docs/design/evidence/ai-reports/admin-mobile-zh-tw-dark.png' })
+    await evidenceScreenshot(
+      page.locator('.admin-ai-page'),
+      'docs/design/evidence/ai-reports/admin-mobile-zh-tw-dark.png',
+    )
     expect(await page.locator('body').textContent()).not.toContain('synthetic-replacement-key')
   } finally {
     await admin.close()

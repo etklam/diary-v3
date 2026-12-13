@@ -10,6 +10,7 @@ import {
   selectTheme,
   signOut,
   test,
+  evidenceScreenshot,
 } from '../support/e2e'
 for (const width of [1440, 390])
   test(`trade plan exact decimals, lifecycle and diary link at ${width}px`, async ({ page, context }) => {
@@ -102,7 +103,7 @@ for (const width of [1440, 390])
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `docs/design/evidence/trade-plans/form-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/trade-plans/form-${width}.png`, { fullPage: true })
     await page.unroute(`**/api/trade-plans/${id}`)
     await page.getByRole('button', { name: 'Save trade plan', exact: true }).click()
     await expect(page.getByText('Trade plan saved.', { exact: true })).toBeVisible()
@@ -123,7 +124,7 @@ for (const width of [1440, 390])
     await page.getByRole('button', { name: 'Apply filters', exact: true }).click()
     await expect(page.getByRole('link', { name: 'AAPL · Independent demand confirmation' })).toBeVisible()
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
-    await page.screenshot({ path: `docs/design/evidence/trade-plans/list-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `docs/design/evidence/trade-plans/list-${width}.png`, { fullPage: true })
     for (const [locale, title] of [
       ['zh-TW', '交易計劃'],
       ['zh-CN', '交易计划'],
@@ -611,7 +612,7 @@ test('Trade Plan execution states its next action before a selection and reads a
   ).resolves.not.toBe('0px')
 
   await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
-  await page.screenshot({ path: 'docs/design/evidence/trade-plans/execution-ledger-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/trade-plans/execution-ledger-1440.png', { fullPage: true })
 })
 
 // A plan with no recorded entry price still compares what it can: the figures

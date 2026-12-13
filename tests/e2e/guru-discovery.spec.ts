@@ -1,6 +1,5 @@
 import { mkdir } from 'node:fs/promises'
-import { expect, test } from '@playwright/test'
-import { selectLocale } from '../support/e2e.js'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e.js'
 
 const timestamp = '2026-08-14T20:00:00.000Z'
 const periodEnd = '2026-06-30'
@@ -196,21 +195,21 @@ test('discovers and opens a prepared Guru overview in all supported locales', as
     await expect(page.getByRole('note')).toContainText('13F')
     await expect(page.getByTestId('guru-card')).toContainText('Warren Buffett')
     if (locale === 'zh-TW')
-      await page.screenshot({ path: 'docs/design/evidence/guru-discovery/directory-desktop.png', fullPage: true })
+      await evidenceScreenshot(page, 'docs/design/evidence/guru-discovery/directory-desktop.png', { fullPage: true })
     await page.getByTestId('guru-card').getByRole('link', { name: 'Warren Buffett', exact: true }).click()
     await expect(page).toHaveURL(/\/gurus\/warren-buffett$/)
     await expect(page.getByRole('heading', { name: 'Warren Buffett', exact: true })).toBeVisible()
     await expect(page.getByText('0001067983')).toBeVisible()
     await expect(page.getByText('Synthetic Systems').first()).toBeVisible()
     if (locale === 'zh-TW')
-      await page.screenshot({ path: 'docs/design/evidence/guru-discovery/overview-desktop.png', fullPage: true })
+      await evidenceScreenshot(page, 'docs/design/evidence/guru-discovery/overview-desktop.png', { fullPage: true })
   }
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/gurus')
   await expect(page.getByRole('heading', { name: 'Tracked investors', exact: true })).toBeVisible()
   await expect(page.getByTestId('guru-card')).toBeVisible()
-  await page.screenshot({ path: 'docs/design/evidence/guru-discovery/directory-mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/guru-discovery/directory-mobile.png', { fullPage: true })
 
   directoryState = 'empty'
   await page.reload()

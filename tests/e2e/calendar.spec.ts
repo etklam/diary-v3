@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 
 for (const width of [1440, 390])
   test(`Calendar uses US market closures for both account timezones at ${width}px`, async ({ page }) => {
@@ -126,7 +126,7 @@ for (const width of [1440, 390])
     await expect(page.getByTestId('coverage')).toHaveText('5%')
 
     if (width === 390) await selectTheme(page, 'dark')
-    await page.screenshot({ path: `.impeccable/review/calendar-market-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/calendar-market-${width}.png`, { fullPage: true })
     await page.clock.setFixedTime(new Date('2025-06-10T15:00:00Z'))
     await page.reload()
     await expect(page.locator('.calendar-grid')).toHaveAttribute('aria-label', /June 2025/)
@@ -181,7 +181,7 @@ for (const width of [1440, 390])
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `.impeccable/review/calendar-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/calendar-${width}.png`, { fullPage: true })
     expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false)
     for (const [locale, heading] of [
       ['zh-TW', '日記月曆'],

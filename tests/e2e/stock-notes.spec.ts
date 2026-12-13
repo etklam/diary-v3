@@ -8,6 +8,7 @@ import {
   selectTheme,
   signOut,
   test,
+  evidenceScreenshot,
 } from '../support/e2e'
 for (const width of [1440, 390])
   test(`Company notes edit and recover at ${width}px`, async ({ page }) => {
@@ -55,7 +56,7 @@ for (const width of [1440, 390])
     await expect(notes.getByTestId('stock-note')).toContainText('Updated view')
     await expect(notes.getByTestId('stock-note')).toHaveCount(1)
     if (width === 390) await selectTheme(page, 'dark')
-    await notes.screenshot({ path: `docs/design/evidence/stock-notes/${width}.png` })
+    await evidenceScreenshot(notes, `docs/design/evidence/stock-notes/${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await notes.getByLabel('Note source').selectOption('AGENT')
     await expect(notes.getByText('No notes yet.', { exact: true })).toBeVisible()
@@ -113,7 +114,7 @@ test('Company note pagination, exact instant preservation and unsaved navigation
   await cancelConfirmation(page)
   await expect(page).toHaveURL(/\/stocks\/AAPL$/)
   await expect(notes.getByLabel('Note title', { exact: true })).toHaveValue('Preserve precise time')
-  await notes.locator('.plan-form').screenshot({ path: '.impeccable/review/stock-notes-editor.png' })
+  await evidenceScreenshot(notes.locator('.plan-form'), '.impeccable/review/stock-notes-editor.png')
   await notes.getByRole('button', { name: 'Save note', exact: true }).click()
   await expect(notes.getByTestId('stock-note')).toContainText('Preserve precise time')
   const listed = await (await page.request.get('/api/stocks/AAPL/notes?page=2&limit=20')).json()

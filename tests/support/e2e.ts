@@ -1,6 +1,31 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test as base, type Page } from '@playwright/test'
+import {
+  expect,
+  test as base,
+  type Locator,
+  type LocatorScreenshotOptions,
+  type Page,
+  type PageScreenshotOptions,
+} from '@playwright/test'
 export { e2eBaseURL } from './e2e-origin'
+
+/**
+ * Design evidence screenshots are opt-in. Ordinary runs skip them so the
+ * tracked evidence images under docs/design/evidence and .impeccable/review are
+ * not rewritten (and dirtied) on every local or CI execution. Refresh them with
+ * E2E_CAPTURE_EVIDENCE=1.
+ */
+export function evidenceScreenshot(target: Page, path: string, options?: PageScreenshotOptions): Promise<void>
+export function evidenceScreenshot(target: Locator, path: string, options?: LocatorScreenshotOptions): Promise<void>
+export async function evidenceScreenshot(
+  target: Page | Locator,
+  path: string,
+  options: PageScreenshotOptions | LocatorScreenshotOptions = {},
+) {
+  if (process.env.E2E_CAPTURE_EVIDENCE !== '1') return
+  if ('goto' in target) await target.screenshot({ ...options, path })
+  else await target.screenshot({ ...(options as LocatorScreenshotOptions), path })
+}
 
 // Each scenario exercises the real limiter without sharing another test's quota.
 // This header is interpreted only by the disposable E2E server.

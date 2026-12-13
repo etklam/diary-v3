@@ -1,7 +1,7 @@
 import { mkdir } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import type { Page } from '@playwright/test'
-import { expect, test } from '../support/e2e'
+import { expect, test, evidenceScreenshot } from '../support/e2e'
 
 const evidenceDir = resolve(process.cwd(), 'docs/design/evidence/email-account-lifecycle')
 const syntheticToken = 'synthetic-acceptance-token-abcdefghijklmnopqrstuvwxyz123456'
@@ -19,7 +19,7 @@ async function preferences(page: Page, locale: 'zh-TW' | 'zh-CN' | 'en', theme: 
 async function capture(page: Page, name: string) {
   const path = resolve(evidenceDir, name)
   await mkdir(dirname(path), { recursive: true })
-  await page.screenshot({ path, fullPage: true, animations: 'disabled' })
+  await evidenceScreenshot(page, path, { fullPage: true, animations: 'disabled' })
 }
 
 function capabilityRoute(page: Page, passwordRecoveryAvailable = true) {

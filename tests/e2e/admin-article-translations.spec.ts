@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale } from '../support/e2e'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 test('admin can configure and switch translation providers on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
@@ -117,7 +117,9 @@ test('admin batch-translates selected articles from article management', async (
   await expect(results).toContainText('Queued')
   await expect(results).toContainText('Not allowed for this article')
   expect(dispatches).toBe(1)
-  await page.screenshot({ path: 'docs/design/evidence/article-publishing/translation-batch-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/article-publishing/translation-batch-1440.png', {
+    fullPage: true,
+  })
 
   for (const article of articles) {
     expect((await page.request.delete(`/api/blog/${article.id}`, { headers: { 'x-csrf-token': csrf } })).status()).toBe(

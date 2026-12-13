@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { test, expect, selectLocale } from '../support/e2e'
+import { test, expect, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 const adminEmail = 'etf-admin@example.test'
 const adminPassword = 'synthetic-etf-admin-password'
@@ -36,7 +36,7 @@ test('admin creates, edits, filters, and inspects a synthetic Guru profile at de
   await page.getByRole('button', { name: 'Add Guru', exact: true }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByRole('heading', { name: 'Add a Guru profile' })).toBeVisible()
-  await page.locator('.admin-guru-dialog').screenshot({ path: 'docs/design/evidence/admin-gurus/create-1440.png' })
+  await evidenceScreenshot(page.locator('.admin-guru-dialog'), 'docs/design/evidence/admin-gurus/create-1440.png')
   await dialog.getByRole('button', { name: 'Add Guru', exact: true }).click()
   await expect(dialog.getByRole('alert')).toContainText('Check the highlighted fields')
   await expect(dialog.getByLabel('Public name')).toHaveAttribute('aria-invalid', 'true')
@@ -63,11 +63,11 @@ test('admin creates, edits, filters, and inspects a synthetic Guru profile at de
   await expect(page.getByRole('status')).toContainText('Guru profile saved.')
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: 'docs/design/evidence/admin-gurus/detail-1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-gurus/detail-1440.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.screenshot({ path: 'docs/design/evidence/admin-gurus/detail-390.png' })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-gurus/detail-390.png')
 
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/admin/gurus')
@@ -80,21 +80,21 @@ test('admin creates, edits, filters, and inspects a synthetic Guru profile at de
   await expect(row).toContainText('Synthetic Guru North')
   await expect(row).toContainText(cik)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: 'docs/design/evidence/admin-gurus/1440.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-gurus/1440.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
   await page.evaluate(() => window.scrollTo(0, 0))
-  await page.screenshot({ path: 'docs/design/evidence/admin-gurus/390.png' })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-gurus/390.png')
   const mobileCard = page.getByTestId('admin-guru-mobile-row').filter({ hasText: slug })
   await expect(mobileCard).toBeVisible()
   await mobileCard.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: 'docs/design/evidence/admin-gurus/390-result.png' })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-gurus/390-result.png')
   await page.getByRole('button', { name: 'Add Guru', exact: true }).click()
   const mobileDialog = page.getByRole('dialog')
   await expect(mobileDialog).toBeVisible()
   await expect(mobileDialog).toHaveCSS('opacity', '1')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-  await page.screenshot({ path: 'docs/design/evidence/admin-gurus/create-390.png' })
+  await evidenceScreenshot(page, 'docs/design/evidence/admin-gurus/create-390.png')
   await page.getByRole('button', { name: 'Close', exact: true }).click()
 })
 

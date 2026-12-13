@@ -1,6 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { expect, openQuick, openQuickOptions, selectAccountLocale, selectLocale, test } from '../support/e2e'
+import {
+  expect,
+  openQuick,
+  openQuickOptions,
+  selectAccountLocale,
+  selectLocale,
+  test,
+  evidenceScreenshot,
+} from '../support/e2e'
 
 const password = 'synthetic-quick-layout-follow-up-password'
 const evidenceDir = 'docs/design/evidence/convenience-follow-up'
@@ -42,7 +50,7 @@ async function capture(page: Page, name: string, width: number) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
   })
-  await page.screenshot({ path: `${evidenceDir}/${name}-${width}.png`, fullPage: true })
+  await evidenceScreenshot(page, `${evidenceDir}/${name}-${width}.png`, { fullPage: true })
 }
 
 async function openCapture(page: Page) {

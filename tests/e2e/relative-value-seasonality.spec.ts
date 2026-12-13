@@ -1,4 +1,4 @@
-import { expect, test, selectLocale } from '../support/e2e'
+import { expect, test, selectLocale, evidenceScreenshot } from '../support/e2e'
 
 test('relative value and seasonality preserve scoped history and real capture destinations', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
@@ -53,10 +53,10 @@ test('relative value and seasonality preserve scoped history and real capture de
     page.locator('section[aria-labelledby="relative-scenario-title"]').getByText('Current ratio', { exact: true }),
   ).toHaveCount(0)
 
-  await page.screenshot({ path: 'docs/design/evidence/relative-value/desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/relative-value/desktop.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await expect(historyRegion.locator('.market-history-chart, .market-empty')).toHaveCount(1)
-  await page.screenshot({ path: 'docs/design/evidence/relative-value/mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/relative-value/mobile.png', { fullPage: true })
   await page.setViewportSize({ width: 1440, height: 900 })
 
   const capture = page.getByRole('region', { name: 'Research capture', exact: true })
@@ -131,9 +131,9 @@ test('relative value and seasonality preserve scoped history and real capture de
     return faults
   })
   expect(labelFaults).toEqual([])
-  await page.screenshot({ path: 'docs/design/evidence/seasonality/desktop.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/seasonality/desktop.png', { fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.screenshot({ path: 'docs/design/evidence/seasonality/mobile.png', fullPage: true })
+  await evidenceScreenshot(page, 'docs/design/evidence/seasonality/mobile.png', { fullPage: true })
   await page.setViewportSize({ width: 1440, height: 900 })
 
   const seasonalityCapture = page.getByRole('region', { name: 'Research capture', exact: true })

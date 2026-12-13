@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Page } from '@playwright/test'
-import { expect, test, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 import { markdownFixture } from '../../apps/web/app/markdown-fixture'
 
 const evidence = 'docs/design/evidence/markdown'
@@ -21,7 +21,7 @@ async function cleanShot(page: Page, path: string) {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     window.scrollTo({ top: 0, behavior: 'instant' })
   })
-  await page.screenshot({ path, fullPage: true })
+  await evidenceScreenshot(page, path, { fullPage: true })
 }
 
 function expectNoPageOverflow(page: Page) {

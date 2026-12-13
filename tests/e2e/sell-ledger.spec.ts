@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, selectLocale, selectTheme, openEditorSection } from '../support/e2e'
+import { expect, test, selectLocale, selectTheme, openEditorSection, evidenceScreenshot } from '../support/e2e'
 test.use({ timezoneId: 'UTC' })
 for (const width of [1440, 390])
   test(`SELL partial close, oversell rollback and full close at ${width}px`, async ({ page }) => {
@@ -61,7 +61,7 @@ for (const width of [1440, 390])
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `.impeccable/review/sell-editor-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/sell-editor-${width}.png`, { fullPage: true })
     await page.getByRole('button', { name: 'Save diary', exact: true }).click()
     await expect(page).toHaveURL(/\/diaries\/\d+$/)
     await page.getByRole('link', { name: 'View holdings', exact: true }).click()
@@ -71,7 +71,7 @@ for (const width of [1440, 390])
     await page.getByText('Risk, exposure and realized trades', { exact: true }).click()
     await expect(page.locator('.realized-results')).toContainText('4.54')
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }))
-    await page.screenshot({ path: `.impeccable/review/sell-holdings-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/sell-holdings-${width}.png`, { fullPage: true })
     await sale(closeAt, '1.5', '8')
     await page.getByRole('button', { name: 'Save diary', exact: true }).click()
     await expect(page).toHaveURL(/\/diaries\/\d+$/)

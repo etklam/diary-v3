@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { expect, test, openQuickOptions, selectLocale, selectTheme } from '../support/e2e'
+import { expect, test, openQuickOptions, selectLocale, selectTheme, evidenceScreenshot } from '../support/e2e'
 for (const width of [1440, 390])
   test(`reflection selects real closed trades and restores decimals at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -88,7 +88,7 @@ for (const width of [1440, 390])
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
       window.scrollTo({ top: 0, behavior: 'instant' })
     })
-    await page.screenshot({ path: `.impeccable/review/quick-related-${width}.png`, fullPage: true })
+    await evidenceScreenshot(page, `.impeccable/review/quick-related-${width}.png`, { fullPage: true })
     await page.getByRole('button', { name: 'Create diary', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Saved diary', exact: true })).toBeVisible()
     const savedHref = await page.getByRole('link', { name: 'Open diary', exact: true }).getAttribute('href')

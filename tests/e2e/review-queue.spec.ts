@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, selectLocale, selectTheme, signOut } from '../support/e2e'
+import { test, expect, selectLocale, selectTheme, signOut, evidenceScreenshot } from '../support/e2e'
 
 for (const width of [1440, 390])
   test(`Review queue navigation, completion and recovery at ${width}px`, async ({ page, context }) => {
@@ -94,17 +94,17 @@ for (const width of [1440, 390])
     await page.evaluate(() => {
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
     })
-    await page.locator('main').screenshot({ path: shots[0] })
+    await evidenceScreenshot(page.locator('main'), shots[0]!)
     if (width === 1440) {
       await selectTheme(page, 'dark')
-      await page.locator('main').screenshot({ path: 'docs/design/evidence/review-queue/queue-1440-dark.png' })
+      await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/review-queue/queue-1440-dark.png')
       await selectTheme(page, 'light')
     }
     if (width === 390) {
       await selectTheme(page, 'light')
-      await page.locator('main').screenshot({ path: 'docs/design/evidence/review-queue/390-light.png' })
+      await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/review-queue/390-light.png')
       await selectTheme(page, 'dark')
-      await page.locator('main').screenshot({ path: 'docs/design/evidence/review-queue/queue-390-dark.png' })
+      await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/review-queue/queue-390-dark.png')
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await page.route('**/api/reviews?*', route =>
@@ -181,7 +181,7 @@ test('Review queue keeps all open diaries reachable across pages', async ({ page
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
-  await page.locator('main').screenshot({ path: 'docs/design/evidence/review-queue/1440-populated.png' })
+  await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/review-queue/1440-populated.png')
   await overdue
     .getByRole('navigation', { name: 'Overdue Pagination', exact: true })
     .getByRole('button', { name: 'Next page', exact: true })
@@ -285,7 +285,7 @@ test('Review queue filters by type and keeps its context across a completed revi
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
-  await page.locator('main').screenshot({ path: 'docs/design/evidence/review-queue/return-from-review.png' })
+  await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/review-queue/return-from-review.png')
 })
 
 test('Review queue keyword search is scoped by the API and clears with the input', async ({ page, context }) => {
@@ -365,6 +365,6 @@ test('Review queue welcomes a fresh account with an entry point', async ({ page 
   await page.evaluate(() => {
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   })
-  await page.locator('main').screenshot({ path: 'docs/design/evidence/review-queue/1440-empty.png' })
+  await evidenceScreenshot(page.locator('main'), 'docs/design/evidence/review-queue/1440-empty.png')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })

@@ -1,5 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import { cancelConfirmation, expect, selectLocale, selectTheme, signOut, test } from '../support/e2e'
+import {
+  cancelConfirmation,
+  expect,
+  selectLocale,
+  selectTheme,
+  signOut,
+  test,
+  evidenceScreenshot,
+} from '../support/e2e'
 for (const width of [1440, 390])
   test(`Thesis activation review and snapshot at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 })
@@ -36,8 +44,8 @@ for (const width of [1440, 390])
     await expect(page.getByTestId('thesis-review')).toContainText('Original investment view')
     await expect(page.getByTestId('thesis-review')).not.toContainText('Revised investment view')
     if (width === 390) await selectTheme(page, 'dark')
-    await page.getByTestId('thesis-review').screenshot({ path: `docs/design/evidence/thesis/review-${width}.png` })
-    await current.screenshot({ path: `docs/design/evidence/thesis/editor-${width}.png` })
+    await evidenceScreenshot(page.getByTestId('thesis-review'), `docs/design/evidence/thesis/review-${width}.png`)
+    await evidenceScreenshot(current, `docs/design/evidence/thesis/editor-${width}.png`)
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
     await current.getByRole('combobox', { name: 'Status', exact: true }).selectOption('ARCHIVED')
     await current.getByRole('button', { name: 'Save thesis', exact: true }).click()
