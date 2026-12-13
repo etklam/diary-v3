@@ -463,6 +463,13 @@
       "when": 1796356522760,
       "tag": "0065_cultured_moira_mactaggert",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797159217917,
+      "tag": "0066_sweet_deathstrike",
+      "breakpoints": true
     }
   ]
 }

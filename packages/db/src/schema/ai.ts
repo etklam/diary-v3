@@ -234,6 +234,9 @@ export const aiReports = pgTable(
     index('ai_reports_user_period_idx').on(table.userId, table.reportType, table.periodStart.desc(), table.id.desc()),
     index('ai_reports_job_claim_idx').on(table.status, table.leaseExpiresAt, table.queuedAt, table.id),
     index('ai_reports_input_hash_idx').on(table.userId, table.inputSnapshotHash),
+    index('ai_reports_regenerated_from_idx').on(table.regeneratedFromReportId),
+    index('ai_reports_provider_config_idx').on(table.providerConfigVersionId),
+    index('ai_reports_prompt_version_idx').on(table.promptVersionId),
     index('ai_reports_body_purge_idx')
       .on(table.finishedAt)
       .where(sql`input_snapshot_encrypted is not null and status not in ('queued', 'running')`),
@@ -378,6 +381,7 @@ export const aiUsageBuckets = pgTable(
   },
   table => [
     unique('ai_usage_bucket_scope_month_key').on(table.scope, table.userId, table.bucketMonth),
+    index('ai_usage_bucket_user_idx').on(table.userId),
     uniqueIndex('ai_usage_global_month_key')
       .on(table.bucketMonth)
       .where(sql`${table.scope} = 'global'`),

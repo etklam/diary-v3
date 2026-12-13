@@ -63,6 +63,7 @@ export const investmentTheses = pgTable(
   table => [
     unique('investment_theses_user_stock_key').on(table.userId, table.stockId),
     unique('investment_theses_id_user_id_key').on(table.id, table.userId),
+    index('investment_theses_stock_idx').on(table.stockId),
     index('investment_theses_user_status_due_idx').on(table.userId, table.status, table.reviewDueAt),
     check(
       'investment_theses_active_content_check',

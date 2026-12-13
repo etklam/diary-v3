@@ -145,6 +145,8 @@ export const researchRuns = pgTable(
   },
   table => [
     unique('research_run_linked_post_key').on(table.linkedPostId),
+    index('research_run_requester_idx').on(table.requesterId),
+    index('research_run_method_profile_idx').on(table.methodProfileId),
     index('research_run_status_updated_idx').on(table.executionStatus, table.updatedAt.desc(), table.id.desc()),
     index('research_run_instrument_session_idx').on(
       table.instrumentProfileId,

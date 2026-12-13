@@ -144,29 +144,34 @@ it('reads canonical snapshots, qualified trends and sector-only summary in one c
   expect(coreResult?.payload.currentMarketSummary).not.toContain('Leading sectors')
 })
 
-it('returns a null summary date when no sector snapshot exists', async () => {
-  const isolated = await provisionTestDatabase('rotation_monitor_empty')
-  try {
-    const indexes = getIndexesUniverse()
-    await isolated.db.insert(marketRotationSnapshots).values(
-      indexes.map(entry => ({
-        symbol: entry.symbol,
-        date: '2026-08-11',
-        rankScope: 'indexes',
-        groupType: 'index',
-        lastPrice: '100',
-        adjustedClose: '100',
-        rsi14: '50',
-        above20d: true,
-        above50d: true,
-        maStatus: 'bullish_stack',
-        signalStatus: 'insufficient_data',
-      })),
-    )
-    const result = await readRotationMonitor(isolated.db, 'indexes', '2026-09-05')
-    expect(result?.payload.summaryAsOfDate).toBeNull()
-    expect(result?.payload.summary.above50d).toEqual({ count: 0, total: 0, ratio: null })
-  } finally {
-    await isolated.dispose()
-  }
-})
+it(
+  'returns a null summary date when no sector snapshot exists',
+  async () => {
+    const isolated = await provisionTestDatabase('rotation_monitor_empty')
+    try {
+      const indexes = getIndexesUniverse()
+      await isolated.db.insert(marketRotationSnapshots).values(
+        indexes.map(entry => ({
+          symbol: entry.symbol,
+          date: '2026-08-11',
+          rankScope: 'indexes',
+          groupType: 'index',
+          lastPrice: '100',
+          adjustedClose: '100',
+          rsi14: '50',
+          above20d: true,
+          above50d: true,
+          maStatus: 'bullish_stack',
+          signalStatus: 'insufficient_data',
+        })),
+      )
+      const result = await readRotationMonitor(isolated.db, 'indexes', '2026-09-05')
+      expect(result?.payload.summaryAsOfDate).toBeNull()
+      expect(result?.payload.summary.above50d).toEqual({ count: 0, total: 0, ratio: null })
+    } finally {
+      await isolated.dispose()
+    }
+  },
+  // Provisions an isolated DB mid-test, so give local parallel runs headroom beyond default 20s.
+  process.env.REMOTE_TEST_DB === '1' ? 240_000 : 45_000,
+)

@@ -95,6 +95,8 @@ export const guruNotifications = pgTable(
   },
   table => [
     unique('guru_notifications_user_dedupe_unique').on(table.userId, table.dedupeKey),
+    index('guru_notifications_guru_idx').on(table.guruId),
+    index('guru_notifications_security_idx').on(table.securityId),
     index('guru_notifications_inbox_idx').on(table.userId, table.createdAt.desc(), table.id.desc()),
     index('guru_notifications_unread_idx')
       .on(table.userId, table.id.desc())
@@ -215,6 +217,10 @@ export const guruAnalysisRuns = pgTable(
     index('guru_analysis_runs_latest_idx').on(table.managerId, table.periodEnd.desc(), table.id.desc()),
     index('guru_analysis_runs_reuse_idx').on(table.managerId, table.periodEnd, table.inputHash, table.promptKey),
     index('guru_analysis_runs_queue_idx').on(table.status, table.queuedAt, table.id),
+    index('guru_analysis_runs_analytics_idx').on(table.analyticsId),
+    index('guru_analysis_runs_consensus_idx').on(table.consensusSnapshotId),
+    index('guru_analysis_runs_attempt_idx').on(table.attemptId),
+    index('guru_analysis_runs_requester_idx').on(table.requestedByUserId),
     check(
       'guru_analysis_runs_hash_valid',
       sql`${table.inputHash} ~ '^[a-f0-9]{64}$' and ${table.analyticsContextHash} ~ '^[a-f0-9]{64}$' and ${table.promptTemplateHash} ~ '^[a-f0-9]{64}$'`,

@@ -266,6 +266,8 @@ export const articleTranslationJobs = pgTable(
       .where(sql`${table.status} in ('queued', 'running')`),
     index('article_translation_job_claim_idx').on(table.status, table.queuedAt, table.id),
     index('article_translation_job_post_created_idx').on(table.postId, table.createdAt.desc()),
+    index('article_translation_job_profile_idx').on(table.aiProfileId),
+    index('article_translation_job_requester_idx').on(table.requestedBy),
     check(
       'article_translation_job_locales_valid',
       sql`${table.targetLocale} in ('zh-TW', 'zh-CN', 'en') and ${table.sourceLocale} in ('zh-TW', 'zh-CN', 'en') and ${table.targetLocale} <> ${table.sourceLocale}`,

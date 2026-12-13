@@ -267,6 +267,7 @@ export const institutional13fHoldings = pgTable(
     unique('institutional_13f_holdings_document_row_unique').on(table.documentId, table.rowNumber),
     index('institutional_13f_holdings_filing_idx').on(table.filingId, table.rowNumber),
     index('institutional_13f_holdings_cusip_idx').on(table.cusip),
+    index('institutional_13f_holdings_artifact_idx').on(table.artifactId),
     check('institutional_13f_holdings_row_positive', sql`${table.rowNumber} > 0`),
     check('institutional_13f_holdings_quantity_type_valid', sql`${table.quantityType} in ('SH', 'PRN')`),
     check(

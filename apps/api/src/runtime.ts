@@ -2,6 +2,7 @@ import { createPriceAlertChecker } from './price-alert-checker.js'
 import { createMarketData, createYahooUpstream } from './market-data/index.js'
 import { createServer } from 'node:http'
 import { getRequestListener } from '@hono/node-server'
+import { fail } from './app-context.js'
 import { createApp, type AppDependencies } from './app.js'
 import { createAuthSessionService, purgeExpiredRefreshTokens } from './auth-session.js'
 import { dismissDiaryAlert } from './alerts.js'
@@ -11,14 +12,17 @@ import { createMemoryRateLimitRuntime } from './rate-limit/index.js'
 /** One HTTP listener and foreground reminder timer per API process. */
 export function createApiRuntime(dependencies: Omit<AppDependencies, 'onAccountRevoked'>) {
   const { db, config } = dependencies
-  const auth = createAuthSessionService({
-    db,
-    jwtSecret: config.jwtSecret,
-    now: dependencies.now,
-    fail: (_status, _code, message) => {
-      throw new Error(message)
-    },
-  })
+  // Shared with `createApp`, so credential/session errors must throw `ApiError`
+  // via `fail` rather than bare `Error` (which HTTP error mapping turns into 500).
+  const auth =
+    dependencies.auth ??
+    createAuthSessionService({
+      db,
+      jwtSecret: config.jwtSecret,
+      now: dependencies.now,
+      randomUUID: dependencies.randomUUID,
+      fail,
+    })
   const marketData =
     dependencies.marketData ?? createMarketData({ upstream: createYahooUpstream(), now: dependencies.now })
   const rateLimiter = dependencies.rateLimiter ?? createMemoryRateLimitRuntime()

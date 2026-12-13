@@ -68,6 +68,7 @@ export const stockWatchlists = pgTable(
   },
   table => [
     unique('stock_watchlists_user_stock_key').on(table.userId, table.stockId),
+    index('stock_watchlists_stock_idx').on(table.stockId),
     check('stock_watchlists_sort_nonnegative', sql`${table.sortOrder} >= 0`),
     index('stock_watchlists_user_status_sort_idx').on(
       table.userId,
@@ -132,6 +133,7 @@ export const stockTimelineRecords = pgTable(
     index('stock_timeline_records_user_time_idx').on(table.userId, table.occurredAt.desc(), table.id.desc()),
     index('stock_timeline_records_source_external_idx').on(table.sourceType, table.sourceExternalId),
     index('stock_timeline_records_source_diary_idx').on(table.sourceDiaryId),
+    index('stock_timeline_records_stock_idx').on(table.stockId),
   ],
 )
 export const stockNoteCreatedVia = pgEnum('stock_note_created_via', ['USER', 'AGENT'])

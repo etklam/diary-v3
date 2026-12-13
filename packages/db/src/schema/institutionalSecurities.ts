@@ -194,6 +194,7 @@ export const institutionalSecurityMappingOverrides = pgTable(
       table.createdAt.desc(),
       table.id.desc(),
     ),
+    index('institutional_security_mapping_overrides_security_idx').on(table.securityId),
     check('institutional_security_mapping_overrides_version_positive', sql`${table.version} > 0`),
     check('institutional_security_mapping_overrides_reason_nonempty', sql`length(btrim(${table.reason})) > 0`),
     check('institutional_security_mapping_overrides_source_https', sql`${table.evidenceUrl} like 'https://%'`),
@@ -270,6 +271,7 @@ export const institutionalSecurityMappingRefreshJobs = pgTable(
   },
   table => [
     index('institutional_security_mapping_refresh_jobs_queue_idx').on(table.status, table.id),
+    index('institutional_security_mapping_refresh_jobs_security_idx').on(table.securityId),
     check(
       'institutional_security_mapping_refresh_jobs_cursor_nonnegative',
       sql`${table.lastFilingId} >= 0 and ${table.processedFilingCount} >= 0`,

@@ -124,6 +124,8 @@ export const diaryGuruSnapshots = pgTable(
   table => [
     unique('diary_guru_snapshots_diary_security_period_unique').on(table.diaryId, table.securityId, table.periodEnd),
     index('diary_guru_snapshots_owner_idx').on(table.userId, table.diaryId, table.id.desc()),
+    index('diary_guru_snapshots_security_idx').on(table.securityId),
+    index('diary_guru_snapshots_consensus_idx').on(table.consensusSnapshotId),
     check('diary_guru_snapshots_holder_count_nonnegative', sql`${table.holderCount} >= 0`),
   ],
 )

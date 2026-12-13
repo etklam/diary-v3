@@ -13,6 +13,7 @@ const remoteDb = process.env.REMOTE_TEST_DB === '1'
 // Baseline method: docs/audits/coverage-baseline-2026-10-25.md.
 export default defineConfig({
   test: {
+    globalSetup: ['tests/support/vitest-global-teardown.ts'],
     include: ['tests/integration/**/*.test.ts'],
     exclude: ['tests/e2e/**', 'node_modules/**'],
     testTimeout: remoteDb ? 240_000 : 20_000,
@@ -21,14 +22,24 @@ export default defineConfig({
     // provisioning; two workers keep remote runs stable.
     maxWorkers: remoteDb ? 2 : undefined,
     coverage: {
+      enabled: true,
       provider: 'v8',
       reporter: ['text', 'json-summary', 'html'],
       reportsDirectory: 'coverage-integration',
       include: ['apps/api/src/**/*.ts', 'packages/db/src/**/*.ts'],
       exclude: ['apps/api/src/*-cli.ts', '**/*.d.ts'],
-      // No thresholds yet. The first green run on the CI runner is the
-      // baseline; set floors from that measurement rather than guessing.
-      thresholds: {},
+      // Every threshold below is the measured PostgreSQL-only integration baseline
+      // rounded down by 3-5 points so ordinary refactoring does not trip the gate
+      // while regressions in security- and ledger-critical persistence paths fail.
+      // Baseline and method: docs/audits/integration-coverage-baseline-2026-12-13.md
+      thresholds: {
+        lines: 75,
+        branches: 60,
+        functions: 75,
+        statements: 70,
+        'apps/api/src/auth-session.ts': { lines: 91, branches: 81, functions: 92, statements: 86 },
+        'apps/api/src/ledger.ts': { lines: 88, branches: 84, functions: 89, statements: 87 },
+      },
     },
   },
 })

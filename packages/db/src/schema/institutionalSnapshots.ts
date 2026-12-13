@@ -77,6 +77,7 @@ export const institutionalEffectiveSnapshotSources = pgTable(
   table => [
     primaryKey({ columns: [table.snapshotId, table.ordinal] }),
     unique('institutional_effective_snapshot_sources_filing_unique').on(table.snapshotId, table.filingId),
+    index('institutional_effective_snapshot_sources_filing_idx').on(table.filingId),
     check(
       'institutional_effective_snapshot_sources_operation_valid',
       sql`(${table.operation} = 'ORIGINAL' and ${table.amendmentNumber} is null) or (${table.operation} in ('RESTATEMENT', 'ADD_NEW_HOLDINGS') and ${table.amendmentNumber} > 0)`,
@@ -123,6 +124,10 @@ export const institutionalEffectiveHoldings = pgTable(
   table => [
     unique('institutional_effective_holdings_ordinal_unique').on(table.snapshotId, table.ordinal),
     unique('institutional_effective_holdings_source_row_unique').on(table.snapshotId, table.sourceRowKey),
+    index('institutional_effective_holdings_security_idx').on(table.securityId),
+    index('institutional_effective_holdings_filing_idx').on(table.sourceFilingId),
+    index('institutional_effective_holdings_document_idx').on(table.sourceDocumentId),
+    index('institutional_effective_holdings_artifact_idx').on(table.sourceArtifactId),
     check(
       'institutional_effective_holdings_row_valid',
       sql`${table.ordinal} >= 0 and ${table.sourceRowNumber} > 0 and ${table.sourceRowKey} ~ '^[a-f0-9]{64}$'`,

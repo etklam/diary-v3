@@ -157,6 +157,7 @@ export const tradePlanExecutions = pgTable(
   table => [
     unique('trade_plan_execution_plan_key').on(table.tradePlanId),
     index('trade_plan_execution_owner_idx').on(table.userId, table.tradePlanId),
+    index('trade_plan_executions_baseline_idx').on(table.baselineId),
     check('trade_plan_execution_revision_positive', sql`${table.revision} > 0`),
   ],
 )

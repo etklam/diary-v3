@@ -7,6 +7,7 @@ const remoteDb = process.env.REMOTE_TEST_DB === '1'
 
 export default defineConfig({
   test: {
+    globalSetup: ['tests/support/vitest-global-teardown.ts'],
     include: ['tests/**/*.test.ts'],
     exclude: ['tests/e2e/**', 'node_modules/**'],
     testTimeout: remoteDb ? 240_000 : 20_000,

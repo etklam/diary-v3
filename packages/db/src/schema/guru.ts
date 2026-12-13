@@ -135,6 +135,8 @@ export const guruQuarterAnalytics = pgTable(
       table.analyticsVersion,
     ),
     index('guru_quarter_analytics_period_idx').on(table.periodEnd, table.managerId),
+    index('guru_quarter_analytics_snapshot_idx').on(table.snapshotId),
+    index('guru_quarter_analytics_prev_snapshot_idx').on(table.previousSnapshotId),
     check(
       'guru_quarter_analytics_hash_valid',
       sql`${table.inputHash} ~ '^[a-f0-9]{64}$' and ${table.contextHash} ~ '^[a-f0-9]{64}$'`,

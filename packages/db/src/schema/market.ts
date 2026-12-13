@@ -112,6 +112,7 @@ export const etfWatchlists = pgTable(
   },
   table => [
     unique('etf_watchlists_user_etf_key').on(table.userId, table.etfId),
+    index('etf_watchlists_etf_idx').on(table.etfId),
     index('etf_watchlists_user_order_idx').on(table.userId, table.sortOrder, table.id),
   ],
 )

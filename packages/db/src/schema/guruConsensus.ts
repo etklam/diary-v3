@@ -111,6 +111,7 @@ export const guruStockConsensus = pgTable(
     ),
     index('guru_stock_consensus_weight_idx').on(table.snapshotId, table.aggregateWeightPercent.desc()),
     index('guru_stock_consensus_holder_change_idx').on(table.snapshotId, table.holderCountChange.desc()),
+    index('guru_stock_consensus_security_idx').on(table.securityId),
     check(
       'guru_stock_consensus_counts_valid',
       sql`${table.currentHolderCount} >= 0 and ${table.comparableCurrentHolderCount} >= 0 and ${table.previousHolderCount} >= 0 and ${table.newBuyerCount} >= 0 and ${table.addCount} >= 0 and ${table.unchangedCount} >= 0 and ${table.reduceCount} >= 0 and ${table.exitCount} >= 0 and ${table.actionManagerCount} >= 0 and ${table.quantityChangeSampleCount} >= 0`,
