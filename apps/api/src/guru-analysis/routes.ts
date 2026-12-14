@@ -23,7 +23,7 @@ import {
   type Database,
 } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
-import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { requireAdminFresh } from '../infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { buildGuruAnalysisInput } from './context.js'
 import {
@@ -110,7 +110,7 @@ export function registerGuruAnalysisRoutes(app: Hono<AppEnv>, dependencies: Depe
 
   const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    return requireAdminUserId(context)
+    return requireAdminFresh(context, db)
   }
 
   async function latestReadyPeriod(managerId: bigint) {

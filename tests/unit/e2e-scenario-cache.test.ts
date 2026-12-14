@@ -35,6 +35,20 @@ describe('ScenarioCache', () => {
     expect(cache.get('c')).toBe('C')
   })
 
+  it('disposes the instance it replaces when a key is set again', () => {
+    const disposed: string[] = []
+    const cache = new ScenarioCache<string>(2, value => {
+      disposed.push(value)
+    })
+
+    cache.set('a', 'A1')
+    cache.set('a', 'A2')
+
+    expect(disposed).toEqual(['A1'])
+    expect(cache.size).toBe(1)
+    expect(cache.get('a')).toBe('A2')
+  })
+
   it('tolerates a synchronous throwing disposer and keeps the cache bounded', () => {
     const cache = new ScenarioCache<string>(1, () => {
       throw new Error('disposal failed')

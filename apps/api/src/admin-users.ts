@@ -16,7 +16,7 @@ import {
 import { alerts, diaries, transactions, users, type Database } from '@diary/db'
 import { count, desc, eq, ilike, or, sql } from 'drizzle-orm'
 import { isForeignKeyViolation, type AppEnv } from './app-context.js'
-import { requireAdminId as requireAdminUserId } from './infra/auth-guards.js'
+import { requireAdminFresh } from './infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { userSessionLock } from './auth-session.js'
 import { lockAiOwner } from './ai-reports/job-store.js'
@@ -159,7 +159,7 @@ export function registerAdminUserRoutes(app: Hono<AppEnv>, dependencies: AdminDe
 
   const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    return requireAdminUserId(context)
+    return requireAdminFresh(context, db)
   }
 
   const parseId = (context: Context<AppEnv>) => {

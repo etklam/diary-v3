@@ -1,6 +1,36 @@
 import pg from 'pg'
 
-const TEMPLATE_NAME_RE = /^diary_v3_tmpl_[0-9]+_[a-f0-9]+$/
+const TEMPLATE_NAME_RE = /^diary_v3_tmpl_([0-9]+)_[a-f0-9]+$/
+
+/** A process exists when `kill(pid, 0)` succeeds or fails with `EPERM`. */
+function ownerAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM'
+  }
+}
+
+/**
+ * A leftover template is safe to drop only when its owning process is gone.
+ *
+ * Template names embed the creating process id. A concurrently running vitest
+ * process keeps its templates idle between clones, so dropping every
+ * connection-less template would delete another run's clone source. Templates
+ * owned by this process are always ours and may be dropped.
+ */
+export function shouldDropTemplate(
+  name: string,
+  isAlive: (pid: number) => boolean = ownerAlive,
+  selfPid = process.pid,
+): boolean {
+  const match = TEMPLATE_NAME_RE.exec(name)
+  if (!match) return false
+  const pid = Number(match[1])
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false
+  return pid === selfPid || !isAlive(pid)
+}
 
 /**
  * Vitest global teardown fallback that drops any leftover `diary_v3_tmpl_*`
@@ -35,7 +65,7 @@ export async function teardown() {
        ORDER BY datname`,
     )
     for (const row of result.rows) {
-      if (!TEMPLATE_NAME_RE.test(row.datname)) continue
+      if (!shouldDropTemplate(row.datname)) continue
       await admin.query(`DROP DATABASE IF EXISTS "${row.datname}"`).catch(() => {})
     }
   } catch {

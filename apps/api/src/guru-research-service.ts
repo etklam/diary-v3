@@ -812,8 +812,12 @@ export function createGuruResearchService({ db }: { db: Database }) {
 
   async function positionHistoryCsv(slug: string, positionKey: string) {
     const result = await positionHistory(slug, positionKey)
-    if (!result || !result.row) return undefined
+    // Distinguish the two misses: the CSV route reports a guru that does not
+    // exist differently from a valid guru whose position has no history.
+    if (!result) return { status: 'guru-missing' as const }
+    if (!result.row) return { status: 'position-missing' as const }
     return {
+      status: 'ok' as const,
       filename: `${result.profile.slug}-position-history.csv`,
       rows: [
         [

@@ -4,6 +4,7 @@ import { ApiError, type AppEnv } from '../../apps/api/src/app-context.js'
 import {
   assertAdminInTx,
   requireAdmin,
+  requireAdminFresh,
   requireOwnerAndId,
   requireUser,
   requireUserId,
@@ -77,4 +78,44 @@ describe('infra auth guards', () => {
     await expect(assertAdminInTx(txWith('ADMIN'), 1n)).resolves.toBeUndefined()
     await expect(assertAdminInTx(txWith('USER'), 1n)).rejects.toMatchObject({ code: 'AUTH_FORBIDDEN' })
   })
+
+  it('re-reads the role at the admin boundary', async () => {
+    const app = appWithUser(admin)
+    app.get('/api/admin/fresh', async context =>
+      context.json({ id: String(await requireAdminFresh(context, dbReturning({ id: 42n, role: 'ADMIN' }))) }),
+    )
+    expect(await (await app.request('/api/admin/fresh')).json()).toEqual({ id: '42' })
+  })
+
+  it('rejects a session downgraded after authentication', async () => {
+    const app = appWithUser(admin)
+    app.get('/api/admin/fresh', async context => {
+      await requireAdminFresh(context, dbReturning({ id: 42n, role: 'USER' }))
+      return context.json({ ok: true })
+    })
+    const response = await app.request('/api/admin/fresh')
+    expect(response.status).toBe(403)
+    expect(await response.json()).toEqual({ code: 'AUTH_FORBIDDEN' })
+  })
+
+  it('rejects a boundary check when the account row is gone', async () => {
+    const app = appWithUser(admin)
+    app.get('/api/admin/fresh', async context => {
+      await requireAdminFresh(context, dbReturning(undefined))
+      return context.json({ ok: true })
+    })
+    const response = await app.request('/api/admin/fresh')
+    expect(response.status).toBe(401)
+    expect(await response.json()).toEqual({ code: 'AUTH_UNAUTHORIZED' })
+  })
 })
+
+function dbReturning(row?: { id: bigint; role: 'USER' | 'ADMIN' }) {
+  return {
+    select: () => ({
+      from: () => ({
+        where: () => ({ limit: async () => (row ? [row] : []) }),
+      }),
+    }),
+  } as never
+}

@@ -22,7 +22,7 @@ import {
 } from '@diary/contracts'
 import type { Database } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
-import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { requireAdminFresh } from '../infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { RATE_LIMIT_POLICIES } from '../rate-limit/policies.js'
 import type { RateLimitPolicy } from '../rate-limit/types.js'
@@ -77,7 +77,7 @@ export function registerArticleTranslationRoutes(
   } = dependencies
   const admin = (c: Context<AppEnv>) => {
     c.header('Cache-Control', 'no-store')
-    return requireAdminUserId(c)
+    return requireAdminFresh(c, db)
   }
   const service = createArticleTranslationAdminService({
     db,
@@ -88,7 +88,7 @@ export function registerArticleTranslationRoutes(
   const providerService = createArticleTranslationProviderService({ db, now, fail })
 
   app.get('/api/blog/admin/:id/translations', async c => {
-    admin(c)
+    await admin(c)
     const id = postId(c.req.param('id'), validationError)
     const data = await service.overview(id)
     if (!data) return fail(404, 'BLOG_NOT_FOUND', 'Post not found')
@@ -96,7 +96,7 @@ export function registerArticleTranslationRoutes(
   })
 
   app.post('/api/blog/admin/:id/translations/jobs', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const id = postId(c.req.param('id'), validationError)
     const input = await parseJson(c, articleTranslationJobRequestSchema)
     await consume(c, RATE_LIMIT_POLICIES.articleTranslationQueue, 'user', actorId.toString())
@@ -118,7 +118,7 @@ export function registerArticleTranslationRoutes(
   }
 
   app.put('/api/blog/admin/:id/translations/:locale', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const id = postId(c.req.param('id'), validationError)
     const targetLocale = locale(c.req.param('locale'), validationError)
     const input = await parseJson(c, articleTranslationEditRequestSchema)
@@ -127,7 +127,7 @@ export function registerArticleTranslationRoutes(
   })
 
   app.post('/api/blog/admin/:id/translations/:locale/review', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const id = postId(c.req.param('id'), validationError)
     const targetLocale = locale(c.req.param('locale'), validationError)
     await service.review({ actorId, postId: id, targetLocale })
@@ -135,7 +135,7 @@ export function registerArticleTranslationRoutes(
   })
 
   app.post('/api/blog/admin/:id/translations/:locale/publish', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const id = postId(c.req.param('id'), validationError)
     const targetLocale = locale(c.req.param('locale'), validationError)
     await service.publish({ actorId, postId: id, targetLocale })
@@ -143,7 +143,7 @@ export function registerArticleTranslationRoutes(
   })
 
   app.post('/api/blog/admin/:id/translations/:locale/unpublish', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const id = postId(c.req.param('id'), validationError)
     const targetLocale = locale(c.req.param('locale'), validationError)
     await service.unpublish({ actorId, postId: id, targetLocale })
@@ -151,7 +151,7 @@ export function registerArticleTranslationRoutes(
   })
 
   app.post('/api/blog/admin/:id/translations/:locale/retranslate', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const id = postId(c.req.param('id'), validationError)
     const targetLocale = locale(c.req.param('locale'), validationError)
     const input = await parseJson(c, articleTranslationJobRequestSchema.pick({ provider: true }))
@@ -170,7 +170,7 @@ export function registerArticleTranslationRoutes(
    * without opening each one.
    */
   app.get('/api/admin/article-translations/states', async c => {
-    admin(c)
+    await admin(c)
     const query = articleTranslationStatesQuerySchema.safeParse(c.req.query())
     if (!query.success) validationError(query.error)
     const ids = [
@@ -196,7 +196,7 @@ export function registerArticleTranslationRoutes(
    * per-article route enqueues.
    */
   app.post('/api/admin/article-translations/jobs', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const input = await parseJson(c, articleTranslationBatchRequestSchema)
     await consume(c, RATE_LIMIT_POLICIES.articleTranslationQueue, 'user', actorId.toString())
     const data = await service.batchJobs({
@@ -209,24 +209,24 @@ export function registerArticleTranslationRoutes(
   })
 
   app.get('/api/admin/article-translations/ai-providers', async c => {
-    admin(c)
+    await admin(c)
     return c.json(articleTranslationAiProvidersResponseSchema.parse(await providerService.readAiProviders()))
   })
 
   app.post('/api/admin/article-translations/ai-providers', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const input = await parseJson(c, articleTranslationAiProviderSaveSchema)
     return c.json(await providerService.create(input, actorId))
   })
 
   app.put('/api/admin/article-translations/ai-providers/default', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const input = await parseJson(c, articleTranslationAiDefaultUpdateSchema)
     return c.json(articleTranslationAiProvidersResponseSchema.parse(await providerService.setDefault(input, actorId)))
   })
 
   app.put('/api/admin/article-translations/ai-providers/:id', async c => {
-    const actorId = admin(c)
+    const actorId = await admin(c)
     const id = aiProfileId(c.req.param('id'), validationError)
     const input = await parseJson(c, articleTranslationAiProviderUpdateSchema)
     return c.json(await providerService.update(id, input, actorId))

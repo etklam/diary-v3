@@ -32,7 +32,7 @@ import {
 import { aiAnalysisSchema, aiReportTypeSchema } from '@diary/contracts/ai-reports'
 import { serializedIdSchema, type ErrorCode } from '@diary/contracts'
 import type { AppEnv } from '../app-context.js'
-import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { requireAdminFresh } from '../infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { listAiModels } from './deepseek-provider.js'
 import { AiProviderError, type AiTransport } from './outbound-policy.js'
@@ -145,7 +145,7 @@ export function registerAiAdminRoutes(app: Hono<AppEnv>, dependencies: AdminDepe
 
   const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    return requireAdminUserId(context)
+    return requireAdminFresh(context, db)
   }
 
   const safely = async <T>(context: Context<AppEnv>, operation: () => Promise<T>, serialize: (value: T) => unknown) => {

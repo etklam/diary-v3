@@ -13,7 +13,7 @@ import {
   sharedPromptVersionSchema,
 } from '@diary/contracts/shared-prompts'
 import type { AppEnv } from '../app-context.js'
-import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { requireAdminFresh } from '../infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import type { AiTransport } from '../ai-reports/outbound-policy.js'
 import {
@@ -53,7 +53,7 @@ export function registerSharedPromptRoutes(app: Hono<AppEnv>, dependencies: Depe
   } = dependencies
   const admin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    return requireAdminUserId(context)
+    return requireAdminFresh(context, db)
   }
   const keyFor = (context: Context<AppEnv>) => {
     const key = sharedPromptKeySchema.safeParse(context.req.param('key'))

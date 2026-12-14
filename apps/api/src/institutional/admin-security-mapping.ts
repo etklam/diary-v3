@@ -20,7 +20,7 @@ import {
 } from '@diary/contracts'
 import type { Database } from '@diary/db'
 import type { AppEnv } from '../app-context.js'
-import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { requireAdminFresh } from '../infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from '../app-context.js'
 import { createAdminSecurityMappingService } from './admin-security-mapping-service.js'
 
@@ -37,7 +37,7 @@ export function registerAdminSecurityMappingRoutes(app: Hono<AppEnv>, dependenci
   const service = createAdminSecurityMappingService({ db, now, fail })
   const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    return requireAdminUserId(context)
+    return requireAdminFresh(context, db)
   }
   const parseParamId = (context: Context<AppEnv>, name: string) => {
     const parsed = serializedIdSchema.safeParse(context.req.param(name))

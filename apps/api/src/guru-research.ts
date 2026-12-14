@@ -16,6 +16,7 @@ import type { AppEnv } from './app-context.js'
 import { fail as apiFail, validationError as apiValidationError } from './app-context.js'
 import { createGuruResearchService } from './guru-research-service.js'
 import { assertCsvWithinLimit, toCsv } from './infra/csv.js'
+import { ExportTooLargeError } from './export-guard.js'
 
 type Dependencies = {
   db: Database
@@ -29,6 +30,22 @@ function guruCsv(rows: readonly (readonly unknown[])[]): string {
   const body = toCsv(rows, GURU_CSV_OPTIONS)
   assertCsvWithinLimit(body)
   return body
+}
+
+/**
+ * Serialize a Guru export, mapping the shared size guard to the 413 the trade
+ * and portfolio exports already return instead of an unhandled 500.
+ */
+export function guruCsvBody(
+  rows: readonly (readonly unknown[])[],
+  fail: (status: number, code: ErrorCode, message: string) => never,
+): string {
+  try {
+    return guruCsv(rows)
+  } catch (error) {
+    if (error instanceof ExportTooLargeError) return fail(413, 'SYS_VALIDATION_ERROR', error.message)
+    throw error
+  }
 }
 
 function csvResponse(context: Context<AppEnv>, filename: string, body: string) {
@@ -159,7 +176,7 @@ export function registerGuruResearchRoutes(
     if (!parsed.success) return validationError(parsed.error)
     const result = await service.portfolioCsv(context.req.param('slug'), parsed.data)
     if (!result) return fail(404, 'GURU_NOT_FOUND', 'Guru not found')
-    return csvResponse(context, result.filename, guruCsv(result.rows))
+    return csvResponse(context, result.filename, guruCsvBody(result.rows, fail))
   })
 
   app.get('/api/gurus/:slug/changes.csv', async context => {
@@ -167,14 +184,15 @@ export function registerGuruResearchRoutes(
     if (!parsed.success) return validationError(parsed.error)
     const result = await service.changesCsv(context.req.param('slug'), parsed.data)
     if (!result) return fail(404, 'GURU_NOT_FOUND', 'Guru not found')
-    return csvResponse(context, result.filename, guruCsv(result.rows))
+    return csvResponse(context, result.filename, guruCsvBody(result.rows, fail))
   })
 
   app.get('/api/gurus/:slug/position-history.csv', async context => {
     const parsed = guruPositionHistoryQuerySchema.safeParse(context.req.query())
     if (!parsed.success) return validationError(parsed.error)
     const result = await service.positionHistoryCsv(context.req.param('slug'), parsed.data.positionKey)
-    if (!result) return fail(404, 'GURU_NOT_FOUND', 'Guru not found')
-    return csvResponse(context, result.filename, guruCsv(result.rows))
+    if (result.status === 'guru-missing') return fail(404, 'GURU_NOT_FOUND', 'Guru not found')
+    if (result.status === 'position-missing') return fail(404, 'GURU_NOT_FOUND', 'Position history not found')
+    return csvResponse(context, result.filename, guruCsvBody(result.rows, fail))
   })
 }

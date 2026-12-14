@@ -12,7 +12,7 @@ import {
 import { gurus, institutionalManagers, type Database } from '@diary/db'
 import { and, count, desc, eq, ilike, or } from 'drizzle-orm'
 import { instant, isUniqueViolation, type AppEnv } from './app-context.js'
-import { requireAdminId as requireAdminUserId } from './infra/auth-guards.js'
+import { requireAdminFresh } from './infra/auth-guards.js'
 import { fail as apiFail, validationError as apiValidationError, parseJson as apiParseJson } from './app-context.js'
 import { canonicalizeCik } from './sec-edgar/validation.js'
 
@@ -62,7 +62,7 @@ export function registerAdminGuruRoutes(app: Hono<AppEnv>, dependencies: AdminGu
   const { db, now, fail = apiFail, validationError = apiValidationError, parseJson = apiParseJson } = dependencies
   const requireAdmin = (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    requireAdminUserId(context)
+    return requireAdminFresh(context, db)
   }
   const parseId = (context: Context<AppEnv>) => {
     const parsed = serializedIdSchema.safeParse(context.req.param('id'))

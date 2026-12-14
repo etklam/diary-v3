@@ -611,6 +611,15 @@ it('serves prepared Guru portfolio, moves, history, activity, filing lineage and
   expect(positionExport).toContain('"period_end","ticker","company","action","shares"')
   expect(positionExport).toContain(current.filing.accession)
 
+  const missingPositionExport = await fetch(
+    `${baseUrl}/api/gurus/${guru!.slug}/position-history.csv?positionKey=missing-position`,
+  )
+  expect(missingPositionExport.status).toBe(404)
+  expect(await missingPositionExport.json()).toMatchObject({
+    statusMessage: 'Position history not found',
+    data: { code: 'GURU_NOT_FOUND' },
+  })
+
   await database.db
     .update(guruHoldingChanges)
     .set({ ticker: '=SYN' })

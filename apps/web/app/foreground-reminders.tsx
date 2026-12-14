@@ -87,8 +87,8 @@ export function ForegroundReminders() {
       reconnectionDelay: 1000,
       reconnectionDelayMax: 10_000,
     })
-    async function restore() {
-      if (!active || document.visibilityState === 'hidden') return
+    async function restore(): Promise<boolean> {
+      if (!active || document.visibilityState === 'hidden') return false
       request?.abort()
       const current = new AbortController()
       request = current
@@ -99,7 +99,7 @@ export function ForegroundReminders() {
           api.GET('/api/alerts', { signal: current.signal }),
           api.GET('/api/stocks/alerts', { signal: current.signal }),
         ])
-        if (!active || current.signal.aborted) return
+        if (!active || current.signal.aborted) return false
         const priceResponse = priceResult.status === 'fulfilled' ? priceResult.value : undefined
         const prices = priceAlertListResponseSchema.safeParse(priceResponse?.data)
         if (priceResponse?.response.ok && prices.success) {
@@ -122,8 +122,12 @@ export function ForegroundReminders() {
           // A server disconnect requires explicit reconnection after REST refreshes cookies.
           if (!socket.connected && !socket.active) socket.connect()
         }
+        // Reaching the API at all means the paired read did its job even if a
+        // particular endpoint returned an error status.
+        return diaryResult.status === 'fulfilled' || priceResult.status === 'fulfilled'
       } catch {
         /* REST retry remains scheduled; a transport hint is not delivery proof. */
+        return false
       } finally {
         if (active && !current.signal.aborted) {
           const base = socket.connected ? LIVE_POLL_MS : FALLBACK_POLL_MS
@@ -145,7 +149,13 @@ export function ForegroundReminders() {
       }
       skipNextConnectRefresh = true
       socket.connect()
-      refresh()
+      const paired = restore()
+      // The paired `connect` event owns this refresh only while the immediate
+      // read reaches the API. If it failed (API down), the next automatic
+      // reconnect must refresh instead of consuming a stale skip flag.
+      void paired.then(reached => {
+        if (!reached && !socket.connected) skipNextConnectRefresh = false
+      })
     }
     const connected = () => {
       if (skipNextConnectRefresh) {

@@ -24,20 +24,26 @@ export class ScenarioCache<T> {
   }
 
   set(key: string, value: T) {
+    const previous = this.entries.get(key)
     this.entries.delete(key)
     this.entries.set(key, value)
+    // Replacing a key must dispose the instance it replaces: every cached app
+    // owns timers, and only this path previously forgot to release them.
+    if (previous !== undefined) this.disposeValue(previous)
     while (this.entries.size > this.max) {
       const oldest = this.entries.keys().next().value
       if (oldest === undefined) break
       const evicted = this.entries.get(oldest)
       this.entries.delete(oldest)
-      if (evicted !== undefined) {
-        try {
-          void Promise.resolve(this.dispose(evicted)).catch(() => {})
-        } catch {
-          // Disposal is best effort; a failed close must not break the cache.
-        }
-      }
+      if (evicted !== undefined) this.disposeValue(evicted)
+    }
+  }
+
+  private disposeValue(value: T) {
+    try {
+      void Promise.resolve(this.dispose(value)).catch(() => {})
+    } catch {
+      // Disposal is best effort; a failed close must not break the cache.
     }
   }
 

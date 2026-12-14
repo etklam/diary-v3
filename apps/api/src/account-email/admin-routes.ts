@@ -12,7 +12,7 @@ import type { z } from 'zod'
 import type { AppEnv } from '../app-context.js'
 import { fail as apiFail, parseJson as apiParseJson } from '../app-context.js'
 import type { SmtpKeyring } from './secrets.js'
-import { requireAdminId as requireAdminUserId } from '../infra/auth-guards.js'
+import { requireUserId } from '../infra/auth-guards.js'
 import type { SmtpTransportFactory } from './smtp.js'
 import type { MailDispatchPool } from './dispatch-fence.js'
 import {
@@ -69,14 +69,16 @@ export function registerAccountEmailAdminRoutes(app: Hono<AppEnv>, dependencies:
 
   const requireAdmin = async (context: Context<AppEnv>) => {
     context.header('Cache-Control', 'no-store')
-    // The session already carries the fresh role; only the locale is extra.
-    const actorId = requireAdminUserId(context)
+    // Re-read the role at the admin boundary so a downgrade committed after
+    // authentication cannot race with this request; the locale rides along.
+    const actorId = requireUserId(context)
     const [current] = await db
-      .select({ id: users.id, locale: users.locale })
+      .select({ id: users.id, role: users.role, locale: users.locale })
       .from(users)
       .where(eq(users.id, actorId))
       .limit(1)
     if (!current) return fail(401, 'AUTH_UNAUTHORIZED', 'Authentication required')
+    if (current.role !== 'ADMIN') return fail(403, 'AUTH_FORBIDDEN', 'Admin access required')
     return current
   }
 
