@@ -64,6 +64,8 @@
   align-items: center;
   gap: var(--space-2);
   min-height: 36px;
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--rule);
 }
 
 /* The voice control is a toolbar item, not a block: `contents` lets its button
@@ -143,7 +145,7 @@
 
 .authoring-preview {
   min-height: clamp(220px, 32dvh, 420px);
-  padding: var(--space-4);
+  padding: var(--space-5);
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
   background: var(--surface);

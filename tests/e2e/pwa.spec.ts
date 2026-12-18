@@ -134,7 +134,7 @@ test('public mobile menu closes when the desktop breakpoint is restored @webkit-
   await expect(page.locator('.public-nav a').first()).toBeFocused()
 })
 
-test('applies a waiting worker update without losing an unsaved editor', async ({ page }) => {
+test('activates a worker update silently without losing an unsaved editor', async ({ page }) => {
   const email = `pwa-update-${randomUUID()}@example.test`
   const password = 'synthetic-pwa-update-password'
   await page.request.post('/api/auth/register', { data: { email, password } })
@@ -150,25 +150,17 @@ test('applies a waiting worker update without losing an unsaved editor', async (
   const controllerBefore = await page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null)
   expect(controllerBefore).toContain('/sw.js')
 
-  const waiting = await page.evaluate(async () => {
+  await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.register('/sw-update-v2.js', {
       scope: '/',
       updateViaCache: 'none',
     })
     await registration.update()
-    const deadline = Date.now() + 8_000
-    while (!registration.waiting && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 50))
-    return Boolean(registration.waiting)
   })
-  expect(waiting).toBe(true)
-  await expect(page.getByTestId('pwa-update')).toBeVisible()
-  await page.getByTestId('pwa-update').click()
   await expect
     .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? null))
     .toContain('/sw-update-v2.js')
   await expect(title).toHaveValue('Unsaved title survives update')
-  await expect(page.getByText(/Update ready|更新已準備|更新已准备/)).toBeVisible()
   await expect(page.getByTestId('pwa-update')).toHaveCount(0)
-  await page.getByRole('button', { name: /Later|稍後|稍后/, exact: true }).click()
   await expect(page.getByText(/Update ready|更新已準備|更新已准备/)).toHaveCount(0)
 })

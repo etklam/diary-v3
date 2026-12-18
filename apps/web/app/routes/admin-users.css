@@ -157,8 +157,11 @@
   }
 
   .admin-users-mobile-row {
-    padding: var(--space-5) 0;
+    padding: var(--space-5) var(--space-2);
+    margin-inline: calc(-1 * var(--space-2));
     border-bottom: 1px solid var(--border);
+    border-radius: var(--radius-inset);
+    transition: background-color var(--dur-1) var(--ease-out);
   }
 
   .admin-users-mobile-row h3 {

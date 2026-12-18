@@ -39,6 +39,16 @@
   border-radius: var(--radius-control);
   color: var(--muted);
   text-decoration: none;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+.guru-research-tabs a:hover {
+  border-color: var(--control);
+  background: var(--action-tint);
+  color: var(--text);
 }
 
 .guru-research-tabs a[aria-current='page'] {
@@ -120,10 +130,21 @@
   white-space: nowrap;
 }
 
-.guru-research-table th {
+.guru-research-table thead th {
+  border-bottom: 1.5px solid var(--rule-strong);
+  background: var(--surface-sunken);
   color: var(--muted);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.guru-research-table tbody tr {
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.guru-research-table tbody tr:hover {
+  background: var(--action-tint);
 }
 
 .guru-research-table tbody tr:last-child > * {

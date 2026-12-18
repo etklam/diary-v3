@@ -138,8 +138,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 1rem 0;
+  padding: 1rem var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.article-translation-provider-row:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 .article-translation-provider-details {
   display: grid;
@@ -163,11 +173,11 @@
   align-items: center;
   min-height: 1.5rem;
   padding: 0.1rem 0.5rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--tint-neutral);
   color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 650;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-bold);
 }
 .article-translation-provider-badge.is-current {
   background: var(--tint-info);

@@ -16,18 +16,23 @@
 
 .etf-metrics div {
   min-width: 0;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--rule);
 }
 
 .etf-metrics dt {
   color: var(--muted);
+  font-size: var(--text-xs);
 }
 
 .etf-metrics dd {
   margin: var(--space-2) 0 0;
   overflow-wrap: anywhere;
-  font-size: 1.15rem;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-figure);
 }
 
 .etf-section ~ p,

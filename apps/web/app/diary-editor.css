@@ -33,6 +33,8 @@
   width: 100%;
   box-sizing: border-box;
   min-height: clamp(360px, 55dvh, 720px);
+  padding: var(--space-4);
+  font-size: var(--text-base);
   line-height: 1.75;
 }
 
@@ -121,9 +123,10 @@
 
 .diary-tags li {
   padding: var(--space-1) 10px;
-  border-radius: var(--radius-control);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
   background: var(--selected);
-  font-size: 0.875rem;
+  font-size: var(--text-xs);
 }
 
 .original-reasoning {
@@ -198,6 +201,7 @@
     bottom: var(--mobile-diary-navigation-space, 76px);
     background: var(--surface);
     padding-block: var(--space-3);
+    border-top: 1px solid var(--rule);
     z-index: var(--z-sticky);
   }
 }

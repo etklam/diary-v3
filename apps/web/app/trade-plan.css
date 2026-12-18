@@ -186,14 +186,15 @@
 }
 
 .execution-snapshot > div {
-  padding: var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
+  background: var(--surface-sunken);
 }
 
 .execution-snapshot dt {
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-xs);
 }
 
 .execution-snapshot dd {

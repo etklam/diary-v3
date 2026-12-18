@@ -11,6 +11,7 @@
 .pair-day > h2 {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-figure);
 }
 
 .pair-columns {
@@ -39,7 +40,7 @@
 .pair-meta {
   margin: var(--space-2) 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
 }
 
 .pair-actions {

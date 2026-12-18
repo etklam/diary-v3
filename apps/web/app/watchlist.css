@@ -147,6 +147,14 @@
   gap: var(--space-3) var(--space-5);
   padding: var(--space-4) var(--space-6);
   border-top: 0;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.watch-page .plan-list li.watch-row:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 
 .watch-page .plan-list li.watch-row + li.watch-row {
@@ -169,6 +177,7 @@
 
 .watch-identity h3 a:hover {
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .watch-identity p {
@@ -196,7 +205,9 @@
 
 .watch-count {
   color: var(--text);
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--weight-semibold);
 }
 
 .watch-summary {

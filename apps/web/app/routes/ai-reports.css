@@ -280,15 +280,21 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
   box-shadow: none;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
 }
 
 .ai-history-item:hover {
-  border-color: var(--border-strong);
+  border-color: var(--control);
+  background: var(--action-tint);
 }
 
 .ai-history-item[aria-current='true'] {
   background: var(--selected);
-  border-color: var(--border-strong);
+  border-color: var(--action);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 
 /* Global inputs stretch to full width for form fields; keep the small

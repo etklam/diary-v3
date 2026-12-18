@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import { defineCopy } from './locale-copy'
 import { useUi } from './ui'
 
 type InstallPrompt = Event & {
@@ -6,23 +7,13 @@ type InstallPrompt = Event & {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
 }
 
-type RegistrationState = {
-  registration: ServiceWorkerRegistration | null
-  installPrompt: InstallPrompt | null
-  updateReady: boolean
-  updated: boolean
-}
-
-const copy = {
-  'zh-TW': { install: '安裝 Diary', update: '套用更新', updated: '更新已準備，重新載入時套用。', later: '稍後' },
-  'zh-CN': { install: '安装 Diary', update: '应用更新', updated: '更新已准备，重新加载时应用。', later: '稍后' },
-  en: {
-    install: 'Install Diary',
-    update: 'Apply update',
-    updated: 'Update ready; it will apply on the next reload.',
-    later: 'Later',
+const copy = defineCopy(
+  { install: '安裝 Diary', later: '稍後' },
+  {
+    'zh-CN': { install: '安装 Diary', later: '稍后' },
+    en: { install: 'Install Diary', later: 'Later' },
   },
-} as const
+)
 
 // A dismissed install prompt stays hidden for a week; the browser re-offers it after that.
 const INSTALL_DISMISS_MS = 7 * 24 * 60 * 60 * 1000
@@ -39,43 +30,37 @@ function installDismissed() {
 export function PwaStatus() {
   const { locale } = useUi()
   const text = copy[locale]
-  const [state, setState] = useState<RegistrationState>({
-    registration: null,
-    installPrompt: null,
-    updateReady: false,
-    updated: false,
-  })
-  const updateRequested = useRef(false)
+  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null)
 
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return
     let active = true
     const onInstallPrompt = (event: Event) => {
       event.preventDefault()
-      if (active && !installDismissed()) setState(current => ({ ...current, installPrompt: event as InstallPrompt }))
+      if (active && !installDismissed()) setInstallPrompt(event as InstallPrompt)
     }
     window.addEventListener('beforeinstallprompt', onInstallPrompt)
-    const onControllerChange = () => {
-      if (active && updateRequested.current) setState(current => ({ ...current, updateReady: false, updated: true }))
-    }
     let serviceWorker: ServiceWorkerContainer | null = null
+    let registration: ServiceWorkerRegistration | null = null
+    const onUpdateFound = () => {
+      const worker = registration?.installing
+      if (!worker) return
+      worker.addEventListener('statechange', () => {
+        // Silently promote any worker that still waits behind an active controller.
+        if (worker.state === 'installed' && serviceWorker?.controller && active) {
+          worker.postMessage({ type: 'SKIP_WAITING' })
+        }
+      })
+    }
     try {
       serviceWorker = navigator.serviceWorker
-      serviceWorker.addEventListener('controllerchange', onControllerChange)
       void Promise.resolve()
         .then(() => serviceWorker?.register('/sw.js', { updateViaCache: 'none' }))
-        .then(registration => {
-          if (!active || !registration) return
-          setState(current => ({ ...current, registration, updateReady: Boolean(registration.waiting) }))
-          registration.addEventListener('updatefound', () => {
-            const worker = registration.installing
-            if (!worker) return
-            worker.addEventListener('statechange', () => {
-              if (worker.state === 'installed' && serviceWorker?.controller && active) {
-                setState(current => ({ ...current, updateReady: true }))
-              }
-            })
-          })
+        .then(reg => {
+          if (!active || !reg) return
+          registration = reg
+          reg.waiting?.postMessage({ type: 'SKIP_WAITING' })
+          reg.addEventListener('updatefound', onUpdateFound)
         })
         .catch(() => undefined)
     } catch {
@@ -84,16 +69,16 @@ export function PwaStatus() {
     return () => {
       active = false
       window.removeEventListener('beforeinstallprompt', onInstallPrompt)
-      serviceWorker?.removeEventListener('controllerchange', onControllerChange)
+      registration?.removeEventListener('updatefound', onUpdateFound)
     }
   }, [])
 
   async function install() {
-    const prompt = state.installPrompt
+    const prompt = installPrompt
     if (!prompt) return
     try {
       await prompt.prompt()
-      setState(current => ({ ...current, installPrompt: null }))
+      setInstallPrompt(null)
     } catch {
       /* The browser may withdraw the prompt; keep the control for a retry. */
     }
@@ -105,46 +90,18 @@ export function PwaStatus() {
     } catch {
       // Private mode: hiding for this visit only is fine.
     }
-    setState(current => ({ ...current, installPrompt: null }))
+    setInstallPrompt(null)
   }
 
-  function update() {
-    const waiting = state.registration?.waiting
-    if (!waiting) return
-    updateRequested.current = true
-    waiting.postMessage({ type: 'SKIP_WAITING' })
-  }
-
-  if (!state.installPrompt && !state.updateReady && !state.updated) return null
+  if (!installPrompt) return null
   return (
     <aside className="pwa-status" aria-label="PWA status" role="status">
-      {state.installPrompt && (
-        <>
-          <button type="button" className="secondary" data-testid="pwa-install" onClick={() => void install()}>
-            {text.install}
-          </button>
-          <button type="button" className="secondary" onClick={dismissInstall}>
-            {text.later}
-          </button>
-        </>
-      )}
-      {state.updateReady && (
-        <button type="button" className="secondary" data-testid="pwa-update" onClick={update}>
-          {text.update}
-        </button>
-      )}
-      {state.updated && (
-        <>
-          <span>{text.updated}</span>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => setState(current => ({ ...current, updated: false }))}
-          >
-            {text.later}
-          </button>
-        </>
-      )}
+      <button type="button" className="secondary" data-testid="pwa-install" onClick={() => void install()}>
+        {text.install}
+      </button>
+      <button type="button" className="secondary" onClick={dismissInstall}>
+        {text.later}
+      </button>
     </aside>
   )
 }

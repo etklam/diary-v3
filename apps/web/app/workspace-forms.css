@@ -134,12 +134,13 @@
   align-items: center;
   gap: var(--space-2);
   max-width: 100%;
-  padding: 4px 6px 4px 10px;
-  border: 1px solid var(--border-strong);
+  padding: 4px 6px 4px 12px;
+  border: 1px solid var(--rule-strong);
   border-radius: var(--radius-pill);
-  background: var(--surface);
+  background: var(--surface-sunken);
   color: var(--text);
-  font-size: 0.875rem;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
 }
 
 .plan-filter-chip button {
@@ -186,9 +187,16 @@
   margin: 0;
 }
 
+.plan-dialog-header {
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--rule);
+}
+
 .plan-dialog-footer {
   justify-content: flex-end;
   margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
 }
 
 .picker-filters {
@@ -227,6 +235,14 @@
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out);
+}
+
+.picker-list li:hover {
+  border-color: var(--control);
+  background: var(--action-tint);
 }
 
 .picker-list li > div,

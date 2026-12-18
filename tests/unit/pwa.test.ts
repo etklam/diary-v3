@@ -39,7 +39,12 @@ describe('web PWA boundary', () => {
     expect(worker).toContain("if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/socket.io/')) return")
     expect(worker).toContain("event.data?.type === 'CLEAR_PRIVATE_CACHE'")
     expect(worker).toContain("event.data?.type === 'SKIP_WAITING'")
-    expect(worker).toContain('if (!self.registration.active) return self.skipWaiting()')
+    const installListener = worker.slice(
+      worker.indexOf("self.addEventListener('install'"),
+      worker.indexOf("self.addEventListener('activate'"),
+    )
+    expect(installListener).toContain('self.skipWaiting()')
+    expect(installListener).not.toContain('self.registration.active')
     expect(worker).toContain("!cacheControl.includes('no-store') && !cacheControl.includes('private')")
     expect(worker).toContain(
       "url.pathname.startsWith('/assets/') && /\\.(?:js|css|woff2?|png|svg|webp|ico)$/i.test(url.pathname)",
@@ -87,5 +92,13 @@ describe('web PWA boundary', () => {
     expect(offline).not.toContain('/assets/')
     expect(offline).not.toMatch(/<script\s+src=/i)
     expect(offline).not.toMatch(/<link[^>]+rel="stylesheet"/i)
+  })
+
+  it('activates worker updates silently without rendering update UI or reloading', async () => {
+    const status = await readFile(resolve(webRoot, 'app/pwa.tsx'), 'utf8')
+    expect(status).toContain("register('/sw.js'")
+    expect(status).toContain("postMessage({ type: 'SKIP_WAITING' })")
+    expect(status).not.toContain('pwa-update')
+    expect(status).not.toContain('location.reload')
   })
 })

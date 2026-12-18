@@ -46,9 +46,11 @@
   place-items: center;
   border: 1px solid var(--rule-strong);
   border-radius: var(--radius-card);
+  background: var(--surface-sunken);
   color: var(--action);
-  font-family: var(--font-serif);
-  font-size: 3.5rem;
+  font-family: var(--font-sans);
+  font-weight: var(--weight-semibold);
+  font-size: 3rem;
   line-height: 1;
 }
 
@@ -225,8 +227,9 @@
   border-radius: 50%;
   background: var(--surface-sunken);
   color: var(--action);
-  font-family: var(--font-serif);
-  font-size: var(--text-xl);
+  font-family: var(--font-sans);
+  font-weight: var(--weight-semibold);
+  font-size: var(--text-lg);
 }
 
 .guru-card-title {

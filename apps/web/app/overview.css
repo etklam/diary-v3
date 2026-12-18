@@ -192,13 +192,22 @@
   grid-template-columns: 110px minmax(0, 1fr);
   gap: var(--space-5);
   min-width: 0;
-  padding: var(--space-4) 0;
+  padding: var(--space-4) var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.overview-recent-list > li:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 
 .overview-recent-list > li:last-child {
   border-bottom: 0;
-  padding-bottom: 0;
 }
 
 .overview-recent-list > li > div {
@@ -255,9 +264,10 @@
 .overview-metrics dd {
   margin: var(--space-1) 0 0;
   font-family: var(--font-mono);
-  font-size: 1.125rem;
+  font-size: var(--text-xl);
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-figure);
   overflow-wrap: anywhere;
 }
 
@@ -268,13 +278,22 @@
 
 .overview-watchlist > li {
   min-width: 0;
-  padding: var(--space-4) 0;
+  padding: var(--space-4) var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.overview-watchlist > li:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 
 .overview-watchlist > li:last-child {
   border-bottom: 0;
-  padding-bottom: 0;
 }
 
 .overview-watchlist a {
@@ -351,11 +370,33 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 44px;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    border-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+
+.overview-destinations a:hover {
+  border-color: var(--action);
+  background: var(--action-tint);
+  color: var(--action-strong);
 }
 
 .overview-destinations svg {
   color: var(--muted);
+  transition: color var(--dur-1) var(--ease-out);
+}
+
+.overview-destinations a:hover svg {
+  color: var(--action);
 }
 
 @media (max-width: 767px) {

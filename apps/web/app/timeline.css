@@ -62,7 +62,8 @@
 .timeline-modes a[aria-current='page'],
 .timeline-kinds a[aria-current='true'] {
   background: var(--surface-raised);
-  color: var(--text);
+  box-shadow: 0 0 0 1px var(--rule);
+  color: var(--action-strong);
 }
 
 /* The partner view carries this switch on its own, outside the toolbar row. */
@@ -232,10 +233,11 @@
 .timeline-day-number {
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: var(--text-xl);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
   letter-spacing: var(--tracking-figure);
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 /* The weekday is information — whether a decision was made on a Monday or a
@@ -257,6 +259,17 @@
   grid-template-columns: 24px minmax(0, 1fr);
   gap: var(--space-3);
   min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.timeline-record:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 
 .timeline-mark {

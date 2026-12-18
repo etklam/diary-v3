@@ -52,6 +52,8 @@
   align-items: baseline;
   gap: var(--space-2) var(--space-4);
   margin-bottom: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--rule);
   font-family: var(--font-mono);
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;

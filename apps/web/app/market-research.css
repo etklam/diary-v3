@@ -146,6 +146,26 @@
 .market-history-table tbody td {
   font-family: var(--font-mono);
 }
+
+.market-scenario-table thead th,
+.market-history-table thead th {
+  border-bottom: 1.5px solid var(--rule-strong);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.market-scenario-table tbody tr,
+.market-history-table tbody tr {
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.market-scenario-table tbody tr:hover,
+.market-history-table tbody tr:hover {
+  background: var(--action-tint);
+}
 .market-scenario-table th:first-child,
 .market-scenario-table td:first-child,
 .market-history-table th:first-child,
@@ -274,8 +294,26 @@ section.market-capture .market-heading {
 .seasonality-table tbody td:nth-child(2) {
   font-family: var(--font-mono);
 }
+.seasonality-table thead th {
+  border-bottom: 1.5px solid var(--rule-strong);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.seasonality-table tbody tr {
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.seasonality-table tbody tr:hover {
+  background: var(--action-tint);
+}
+
 .seasonality-table .current {
   background: var(--muted-surface);
+  font-weight: var(--weight-medium);
 }
 /* A note about the table above, separated by a rule rather than stripped
    down one side. */

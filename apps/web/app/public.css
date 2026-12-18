@@ -19,7 +19,9 @@
   min-height: 64px;
   padding: var(--space-3) var(--page-gutter);
   border-bottom: 1px solid var(--border);
-  background: var(--surface);
+  background: color-mix(in oklab, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: var(--shadow-sticky);
 }
 
 .public-header .brand {
@@ -634,11 +636,14 @@
   border-bottom: 1px solid var(--rule);
   color: var(--text);
   text-decoration: none;
-  transition: background-color var(--dur-1) var(--ease-out);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
 }
 
 .tool-card:hover {
-  background: var(--tint-neutral);
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
   color: var(--text);
 }
 
@@ -684,6 +689,11 @@
   font-size: var(--text-sm);
   font-weight: var(--weight-medium);
   white-space: nowrap;
+  transition: transform var(--dur-1) var(--ease-out);
+}
+
+.tool-card:hover .tool-card-go {
+  transform: translateX(2px);
 }
 
 /* ---- Public home ---- */
@@ -746,9 +756,9 @@
 .home-preview-window {
   display: grid;
   gap: var(--space-5);
-  padding: var(--space-5) var(--space-6);
+  padding: var(--space-6) var(--space-7);
   border: 1px solid var(--rule);
-  border-top: 2px solid var(--action);
+  border-top: 3px solid var(--action);
   border-radius: var(--radius-card);
   background: var(--surface);
 }
@@ -758,7 +768,7 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-3);
+  padding-bottom: var(--space-4);
   border-bottom: 1px solid var(--rule-strong);
 }
 
@@ -889,9 +899,10 @@
   grid-row: span 2;
   color: var(--action);
   font-family: var(--font-mono);
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
   font-weight: var(--weight-medium);
   font-variant-numeric: tabular-nums;
+  line-height: var(--leading-tight);
 }
 
 .public-steps h3 {

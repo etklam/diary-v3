@@ -33,8 +33,18 @@
 }
 
 .diary-guru-snapshot-list > li {
-  padding: var(--space-3) 0;
+  padding: var(--space-3) var(--space-2);
+  margin-inline: calc(-1 * var(--space-2));
   border-top: 1px solid var(--rule);
+  border-radius: var(--radius-inset);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.diary-guru-snapshot-list > li:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 
 .diary-guru-snapshot-list dl {

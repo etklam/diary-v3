@@ -23,14 +23,17 @@
 .portfolio-exposure meter {
   grid-column: 1 / -1;
   width: 100%;
-  height: 12px;
+  height: 10px;
   appearance: none;
   border: 0;
+  border-radius: var(--radius-pill);
+  overflow: hidden;
   background: var(--muted-surface);
 }
 
 .portfolio-exposure meter::-webkit-meter-bar {
   border: 0;
+  border-radius: var(--radius-pill);
   background: var(--muted-surface);
 }
 
@@ -115,6 +118,23 @@
 .portfolio-exposure-table-scroll th:not(:first-child),
 .portfolio-exposure-table-scroll td:not(:first-child) {
   text-align: right;
+}
+
+.portfolio-exposure-table-scroll thead th {
+  border-bottom: 1.5px solid var(--rule-strong);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.portfolio-exposure-table-scroll tbody tr {
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.portfolio-exposure-table-scroll tbody tr:hover {
+  background: var(--action-tint);
 }
 
 .portfolio-exposure-table-scroll th[scope='row'] {

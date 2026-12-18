@@ -125,8 +125,18 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: var(--space-4);
   align-items: center;
-  padding: var(--space-4) 0;
+  padding: var(--space-4) var(--space-3);
+  margin-inline: calc(-1 * var(--space-3));
   border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.article-language-row:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 
 .article-language-row.is-original {

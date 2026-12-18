@@ -152,6 +152,8 @@
 }
 .stock-guru-bar-track {
   height: 10px;
+  border-radius: var(--radius-inset);
+  overflow: hidden;
   background: var(--surface-sunken);
 }
 .stock-guru-bar-track span {
@@ -177,8 +179,20 @@
   vertical-align: top;
 }
 .stock-guru-table-wrap thead th {
+  border-bottom: 1.5px solid var(--rule-strong);
   background: var(--surface-sunken);
-  font-size: var(--text-sm);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.stock-guru-table-wrap tbody tr {
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.stock-guru-table-wrap tbody tr:hover {
+  background: var(--action-tint);
 }
 .stock-guru-table-wrap tbody th {
   font-weight: var(--weight-medium);
@@ -206,8 +220,18 @@
   grid-template-columns: 1fr 160px 120px;
   gap: var(--space-4);
   align-items: center;
-  padding: var(--space-3) 0;
+  padding: var(--space-3) var(--space-2);
+  margin-inline: calc(-1 * var(--space-2));
   border-bottom: 1px solid var(--rule);
+  border-radius: var(--radius-inset);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out);
+}
+
+.stock-guru-moves li:hover {
+  background: var(--action-tint);
+  box-shadow: inset 2px 0 0 var(--action);
 }
 .stock-guru-moves li a {
   color: var(--text);
@@ -241,7 +265,7 @@
   .stock-guru-chart-head {
     grid-template-columns: 80px minmax(45px, 1fr) 32px 74px 48px;
     gap: var(--space-2);
-    font-size: 0.6875rem;
+    font-size: var(--text-2xs);
   }
   .stock-guru-moves li {
     grid-template-columns: 1fr auto;

@@ -29,7 +29,7 @@
   flex: 0 0 auto;
   padding: 1px 5px;
   border: 1px solid var(--control);
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   color: var(--faint);
   font-size: var(--text-2xs);
 }
@@ -57,7 +57,7 @@
 }
 
 .palette-dialog::backdrop {
-  background: oklch(0 0 0 / 0.32);
+  background: var(--backdrop);
 }
 
 .palette-panel {
@@ -72,6 +72,11 @@
   gap: var(--space-2);
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--rule);
+  transition: border-color var(--dur-1) var(--ease-out);
+}
+
+.palette-search:focus-within {
+  border-bottom-color: var(--action);
 }
 
 .palette-search > svg {
@@ -145,15 +150,21 @@
   font-size: var(--text-sm);
   text-align: start;
   cursor: pointer;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
 }
 
 .palette-option > svg {
   flex: 0 0 auto;
   color: var(--faint);
+  transition: color var(--dur-1) var(--ease-out);
 }
 
 .palette-option.is-active {
   background: var(--selected);
+  box-shadow: inset 2px 0 0 var(--action);
   color: var(--action-strong);
 }
 
@@ -183,7 +194,7 @@
 
 .palette-snippet mark {
   padding: 0 1px;
-  border-radius: 2px;
+  border-radius: var(--radius-inset);
   background: var(--tint-warn);
   color: var(--tint-warn-text);
 }

@@ -17,17 +17,14 @@ const STATIC_PATHS = new Set([
   OFFLINE_DOCUMENT,
 ])
 
+// Static-shell workers activate silently without manual confirmation because SSR
+// documents and API responses are never cached and /assets/* files are content-hashed.
 self.addEventListener('install', event => {
   event.waitUntil(
     caches
       .open(STATIC_CACHE)
       .then(cache => cache.addAll([...STATIC_PATHS]))
-      .then(() => {
-        // The first install may take control immediately. A later version waits
-        // until the user explicitly chooses the update action below.
-        if (!self.registration.active) return self.skipWaiting()
-        return undefined
-      }),
+      .then(() => self.skipWaiting()),
   )
 })
 

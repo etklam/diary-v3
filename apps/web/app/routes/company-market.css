@@ -74,10 +74,11 @@
 .market-metrics dd {
   margin: var(--space-2) 0 0;
   overflow-wrap: anywhere;
-  font-size: 1.125rem;
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
+  letter-spacing: var(--tracking-figure);
 }
 
 .market-timestamp {
@@ -108,6 +109,23 @@
   padding: var(--space-3);
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+}
+
+.market-table thead th {
+  border-bottom: 1.5px solid var(--rule-strong);
+  background: var(--surface-sunken);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+}
+
+.market-table tbody tr {
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+
+.market-table tbody tr:hover {
+  background: var(--action-tint);
 }
 
 .market-table td {
