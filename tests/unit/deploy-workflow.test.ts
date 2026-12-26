@@ -99,7 +99,9 @@ describe('production delivery safety', () => {
     expect(workflow).toContain('test "$(docker image inspect --format')
     expect(workflow).toContain('API_IMAGE="$REGISTRY/$OWNER/diary-v3-api:$GITHUB_SHA"')
     expect(workflow).toContain('WEB_IMAGE="$REGISTRY/$OWNER/diary-v3-web:$GITHUB_SHA"')
-    expect(workflow).toContain('ssh $SSH_OPTS "$REMOTE" "podman pull \'$RELEASE_API_IMAGE\' && podman pull \'$RELEASE_WEB_IMAGE\'"')
+    expect(workflow).toContain(
+      'ssh $SSH_OPTS "$REMOTE" "podman pull \'$RELEASE_API_IMAGE\' && podman pull \'$RELEASE_WEB_IMAGE\'"',
+    )
     expect(stepIndex(deploySteps, 'Blocking release smoke')).toBeLessThan(stepIndex(deploySteps, 'Push images'))
     expect(workflow).not.toContain('cut -c1-7')
     expect(workflow).not.toContain('playwright install --with-deps chromium webkit')
@@ -111,12 +113,7 @@ describe('production delivery safety', () => {
     expect(workflow).toContain('WEB_MUTATED=true')
     expect(workflow).toContain('CRON_MUTATED=true')
     expect(workflow).toContain('MAIL_WORKER_MUTATED=true')
-    for (const before of [
-      'API_IMAGE_BEFORE',
-      'MAIL_WORKER_IMAGE_BEFORE',
-      'WEB_IMAGE_BEFORE',
-      'CRON_IMAGE_BEFORE',
-    ]) {
+    for (const before of ['API_IMAGE_BEFORE', 'MAIL_WORKER_IMAGE_BEFORE', 'WEB_IMAGE_BEFORE', 'CRON_IMAGE_BEFORE']) {
       expect(workflow).toContain(before)
     }
     expect(workflow).not.toContain('MAIL_WORKER_EXISTS_BEFORE')
