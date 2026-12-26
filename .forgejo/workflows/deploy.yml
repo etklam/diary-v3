@@ -9,6 +9,7 @@ concurrency:
 
 env:
   REGISTRY: git.913555.xyz
+  REGISTRY_USER: etklam
   OWNER: etklam
   DEPLOY_HOST: 82.22.63.196
   DEPLOY_SSH_PORT: 14500
@@ -167,138 +168,234 @@ jobs:
           docker push "$RELEASE_API_IMAGE"
           docker push "$RELEASE_WEB_IMAGE"
 
-      - name: Resolve digests and render manifests
-        run: |
-          set -euo pipefail
-          API_IMAGE="$RELEASE_API_IMAGE"; WEB_IMAGE="$RELEASE_WEB_IMAGE"
-          API_DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$API_IMAGE" | sed 's/.*@//')
-          WEB_DIGEST=$(docker inspect --format '{{index .RepoDigests 0}}' "$WEB_IMAGE" | sed 's/.*@//')
-          [[ "$API_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]; [[ "$WEB_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          echo "API_DIGEST=$API_DIGEST" >> "$GITHUB_ENV"; echo "WEB_DIGEST=$WEB_DIGEST" >> "$GITHUB_ENV"
-          API_IMAGE_REF="$REGISTRY/$OWNER/diary-v3-api@$API_DIGEST"
-          WEB_IMAGE_REF="$REGISTRY/$OWNER/diary-v3-web@$WEB_DIGEST"
-          RELEASE_MANIFEST_DIR=$(mktemp -d /tmp/diary-v3-release.XXXXXX)
-          echo "RELEASE_MANIFEST_DIR=$RELEASE_MANIFEST_DIR" >> "$GITHUB_ENV"
-          node --import tsx scripts/render-release-manifests.ts \
-            --target=production --api-image="$API_IMAGE_REF" --web-image="$WEB_IMAGE_REF" \
-            --output-dir="$RELEASE_MANIFEST_DIR"
-          node --import tsx scripts/validate-production-manifests.ts --namespace=diary-v3 --require-digests \
-            "$RELEASE_MANIFEST_DIR"/*.yaml
-          echo "Release source commit: ${{ github.sha }}"
-          echo "Release API image: $API_IMAGE_REF"
-          echo "Release Web image: $WEB_IMAGE_REF"
-          echo 'Copy these exact digest references into the manual staging workflow inputs.'
-
-      - name: Record current production workloads
+      - name: Record current production Quadlet image references
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          SSH_KEY=$(mktemp); KNOWN_HOSTS=$(mktemp); trap 'rm -f "$SSH_KEY" "$KNOWN_HOSTS"' EXIT
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$SSH_KEY"; printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$KNOWN_HOSTS"; chmod 600 "$SSH_KEY" "$KNOWN_HOSTS"
-          SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o UserKnownHostsFile=$KNOWN_HOSTS -i $SSH_KEY"; REMOTE="$DEPLOY_USER@$DEPLOY_HOST"
-          API_IMAGE_BEFORE=$(ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get deployment/diary-v3-api -o jsonpath='{.spec.template.spec.containers[?(@.name==\"api\")].image}'") || true
-          WEB_IMAGE_BEFORE=$(ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get deployment/diary-v3-web -o jsonpath='{.spec.template.spec.containers[?(@.name==\"web\")].image}'") || true
-          CRON_IMAGE_BEFORE=$(ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get cronjob/diary-v3-market -o jsonpath='{.spec.jobTemplate.spec.template.spec.containers[?(@.name==\"market\")].image}'") || true
-          MAIL_WORKER_EXISTS_BEFORE=false
-          MAIL_WORKER_IMAGE_BEFORE=''
-          MAIL_WORKER_REPLICAS_BEFORE=''
-          if ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get deployment/diary-v3-mail-worker >/dev/null 2>&1"; then
-            MAIL_WORKER_EXISTS_BEFORE=true
-            MAIL_WORKER_IMAGE_BEFORE=$(ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get deployment/diary-v3-mail-worker -o jsonpath='{.spec.template.spec.containers[?(@.name==\"mail-worker\")].image}'")
-            MAIL_WORKER_REPLICAS_BEFORE=$(ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get deployment/diary-v3-mail-worker -o jsonpath='{.spec.replicas}'")
+          source scripts/ci-ssh-setup.sh
+          BEFORE_ENV=$(mktemp)
+          trap 'rm -f "$BEFORE_ENV"' EXIT
+          ssh $SSH_OPTS "$REMOTE" 'bash -se' <<'REMOTE' > "$BEFORE_ENV"
+          set -euo pipefail
+          units_dir=/etc/containers/systemd
+          image_of() {
+            sed -n 's/^Image=//p' "$1" 2>/dev/null | head -n1 || true
+          }
+          echo "API_IMAGE_BEFORE=$(image_of "$units_dir/diary-v3-api.container")"
+          echo "MAIL_WORKER_IMAGE_BEFORE=$(image_of "$units_dir/diary-v3-mail-worker.container")"
+          echo "WEB_IMAGE_BEFORE=$(image_of "$units_dir/diary-v3-web.container")"
+          market_unit=/etc/systemd/system/diary-v3-market.service
+          [ -f "$market_unit" ] || market_unit=/etc/containers/systemd/diary-v3-market.service
+          CRON_IMAGE_BEFORE=''
+          if [ -f "$market_unit" ]; then
+            CRON_IMAGE_BEFORE=$(awk -F'[= ]' '/^(Image|ExecStart)=/ { for (i = 1; i <= NF; i++) if ($i ~ /^git\.913555\.xyz\/etklam\/diary-v3-api[:@]/) { print $i; exit } }' "$market_unit")
           fi
-          API_REPLICAS_BEFORE=$(ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get deployment/diary-v3-api -o jsonpath='{.spec.replicas}'") || true
-          WEB_REPLICAS_BEFORE=$(ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE get deployment/diary-v3-web -o jsonpath='{.spec.replicas}'") || true
-          for value in API_IMAGE_BEFORE WEB_IMAGE_BEFORE CRON_IMAGE_BEFORE MAIL_WORKER_EXISTS_BEFORE MAIL_WORKER_IMAGE_BEFORE MAIL_WORKER_REPLICAS_BEFORE API_REPLICAS_BEFORE WEB_REPLICAS_BEFORE; do echo "$value=${!value}" >> "$GITHUB_ENV"; done
+          echo "CRON_IMAGE_BEFORE=$CRON_IMAGE_BEFORE"
+          REMOTE
+          for value in API_IMAGE_BEFORE MAIL_WORKER_IMAGE_BEFORE WEB_IMAGE_BEFORE CRON_IMAGE_BEFORE; do
+            grep -q "^$value=" "$BEFORE_ENV" || echo "$value=" >> "$BEFORE_ENV"
+            grep "^$value=" "$BEFORE_ENV" >> "$GITHUB_ENV"
+          done
 
-      - name: Apply production foundation and run migrations
-        env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
+      - name: Pull images and update Quadlet units on g2
+        env:
+          DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}"
+          DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}"
+          FORGEJO_TOKEN: "${{ secrets.REGISTRY_TOKEN }}"
         run: |
           set -euo pipefail
           source scripts/ci-ssh-setup.sh
-          ssh $SSH_OPTS "$REMOTE" "mkdir -p /tmp/diary-v3-release"
-          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/00-namespace.yaml" "$RELEASE_MANIFEST_DIR/01-postgres.yaml" "$RELEASE_MANIFEST_DIR/04-ingress.yaml" "$REMOTE:/tmp/diary-v3-release/"
-          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/07-migrate-job.yaml" "$RELEASE_MANIFEST_DIR/06-seed-job.yaml" "$REMOTE:/tmp/diary-v3-release/"
-          ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/00-namespace.yaml && kubectl apply -f /tmp/diary-v3-release/01-postgres.yaml && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-postgres --timeout=300s"
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE delete job diary-v3-migrate --ignore-not-found && kubectl apply -f /tmp/diary-v3-release/07-migrate-job.yaml && kubectl -n $DEPLOY_NAMESPACE wait --for=condition=complete job/diary-v3-migrate --timeout=600s"
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE delete job diary-v3-system-seed --ignore-not-found && kubectl apply -f /tmp/diary-v3-release/06-seed-job.yaml && kubectl -n $DEPLOY_NAMESPACE wait --for=condition=complete job/diary-v3-system-seed --timeout=300s"
-
-      - name: Deploy API
-        env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
-        run: |
-          set -euo pipefail
-          source scripts/ci-ssh-setup.sh
-          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/02-api.yaml" "$REMOTE:/tmp/diary-v3-release/"
-          echo 'DEPLOYMENT_MUTATED=true' >> "$GITHUB_ENV"; echo 'API_MUTATED=true' >> "$GITHUB_ENV"
-          ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/02-api.yaml && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-api --timeout=300s"
-
-      - name: Deploy account email worker
-        env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
-        run: |
-          set -euo pipefail
-          source scripts/ci-ssh-setup.sh
-          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/11-mail-worker.yaml" "$REMOTE:/tmp/diary-v3-release/"
-          echo 'DEPLOYMENT_MUTATED=true' >> "$GITHUB_ENV"; echo 'MAIL_WORKER_MUTATED=true' >> "$GITHUB_ENV"
-          ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/11-mail-worker.yaml && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-mail-worker --timeout=300s"
-
-      - name: Deploy Web
-        env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
-        run: |
-          set -euo pipefail
-          source scripts/ci-ssh-setup.sh
-          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/03-web.yaml" "$REMOTE:/tmp/diary-v3-release/"
+          printf '%s' "$FORGEJO_TOKEN" | ssh $SSH_OPTS "$REMOTE" "podman login -u '$REGISTRY_USER' --password-stdin '$REGISTRY'"
+          ssh $SSH_OPTS "$REMOTE" "podman pull '$RELEASE_API_IMAGE' && podman pull '$RELEASE_WEB_IMAGE'"
+          echo 'DEPLOYMENT_MUTATED=true' >> "$GITHUB_ENV"
+          echo 'API_MUTATED=true' >> "$GITHUB_ENV"
+          echo 'MAIL_WORKER_MUTATED=true' >> "$GITHUB_ENV"
           echo 'WEB_MUTATED=true' >> "$GITHUB_ENV"
-          ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/03-web.yaml && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-web --timeout=300s"
+          echo 'CRON_MUTATED=true' >> "$GITHUB_ENV"
+          ssh $SSH_OPTS "$REMOTE" "API_REF='$RELEASE_API_IMAGE' WEB_REF='$RELEASE_WEB_IMAGE' bash -se" <<'REMOTE'
+          set -euo pipefail
+          units_dir=/etc/containers/systemd
+          sed -i "s|^Image=.*|Image=$API_REF|" \
+            "$units_dir/diary-v3-api.container" \
+            "$units_dir/diary-v3-mail-worker.container"
+          sed -i "s|^Image=.*|Image=$WEB_REF|" \
+            "$units_dir/diary-v3-web.container"
+          market_unit=/etc/systemd/system/diary-v3-market.service
+          [ -f "$market_unit" ] || market_unit=/etc/containers/systemd/diary-v3-market.service
+          if [ -f "$market_unit" ]; then
+            if grep -q '^ExecStart=.*diary-v3-api' "$market_unit"; then
+              sed -i -E "/^ExecStart=/ s|git\.913555\.xyz/etklam/diary-v3-api[:@][A-Za-z0-9._:-]+|$API_REF|g" "$market_unit"
+            fi
+            if grep -q '^Image=' "$market_unit"; then
+              sed -i "s|^Image=.*|Image=$API_REF|" "$market_unit"
+            fi
+            grep -nE '^(Image=|ExecStart=)' "$market_unit" || true
+          else
+            echo "diary-v3-market.service not found; skipping market image update" >&2
+          fi
+          systemctl daemon-reload
+          grep -H '^Image=' \
+            "$units_dir/diary-v3-api.container" \
+            "$units_dir/diary-v3-mail-worker.container" \
+            "$units_dir/diary-v3-web.container"
+          REMOTE
 
-      - name: Deploy ingress and market CronJob
+      - name: Run database migrations and system seed
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
           source scripts/ci-ssh-setup.sh
-          scp $SCP_OPTS "$RELEASE_MANIFEST_DIR/05-market-cron.yaml" "$RELEASE_MANIFEST_DIR/12-postgres-backup-cron.yaml" "$REMOTE:/tmp/diary-v3-release/"
-          echo 'CRON_MUTATED=true' >> "$GITHUB_ENV"
-          ssh $SSH_OPTS "$REMOTE" "kubectl apply -f /tmp/diary-v3-release/04-ingress.yaml && kubectl apply -f /tmp/diary-v3-release/05-market-cron.yaml && kubectl apply -f /tmp/diary-v3-release/12-postgres-backup-cron.yaml"
+          ssh $SSH_OPTS "$REMOTE" "API_REF='$RELEASE_API_IMAGE' bash -se" <<'REMOTE'
+          set -euo pipefail
+          if ! podman run --rm --network systemd-diary \
+            --env-file /etc/diary-v3-app.env \
+            "$API_REF" node dist/api/migrate.js; then
+            echo "Database migration failed" >&2
+            exit 1
+          fi
+          if ! podman run --rm --network systemd-diary \
+            --env-file /etc/diary-v3-app.env \
+            "$API_REF" node dist/api/seed-system.js; then
+            echo "System seed failed" >&2
+            exit 1
+          fi
+          REMOTE
+
+      - name: Restart diary-v3 units and verify health
+        env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
+        run: |
+          set -euo pipefail
+          source scripts/ci-ssh-setup.sh
+          ssh $SSH_OPTS "$REMOTE" "systemctl restart diary-v3-api diary-v3-mail-worker diary-v3-web"
+          ssh $SSH_OPTS "$REMOTE" 'bash -se' <<'REMOTE'
+          set -euo pipefail
+          deadline=$((SECONDS + 300))
+          while true; do
+            healthy=1
+            for unit in diary-v3-api diary-v3-mail-worker diary-v3-web; do
+              if ! systemctl is-active --quiet "$unit"; then
+                healthy=0
+                echo "waiting: $unit is not active"
+              fi
+            done
+            if ! curl -fsS --max-time 5 http://127.0.0.1:3101/healthz >/dev/null; then
+              healthy=0
+              echo "waiting: api /healthz"
+            fi
+            if ! curl -fsS --max-time 5 http://127.0.0.1:3101/readyz >/dev/null; then
+              healthy=0
+              echo "waiting: api /readyz"
+            fi
+            if ! curl -fsS --max-time 5 http://127.0.0.1:3001/ >/dev/null; then
+              healthy=0
+              echo "waiting: web /"
+            fi
+            if [ "$healthy" -eq 1 ]; then
+              echo "All diary-v3 services healthy"
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "Health check timed out" >&2
+              for unit in diary-v3-api diary-v3-mail-worker diary-v3-web; do
+                echo "--- journalctl -u $unit ---"
+                journalctl -u "$unit" -n 100 --no-pager || true
+              done
+              for name in diary-v3-api diary-v3-mail-worker diary-v3-web; do
+                echo "--- podman logs $name ---"
+                podman logs "$name" --tail 100 || true
+              done
+              exit 1
+            fi
+            sleep 5
+          done
+          REMOTE
 
       - name: Smoke test production
-        env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
-          source scripts/ci-ssh-setup.sh
-          # A fresh `kubectl run` pod is refused until the NetworkPolicy controller
-          # syncs its IP into the ingress ipsets, so probe from the web pod the
-          # policy already admits instead of weakening diary-v3-api-ingress.
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/healthz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
-          # Same sync latency applies to readiness; use the admitted web pod.
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/readyz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE wait --for=condition=Ready certificate/trade-basic-com-tls --timeout=300s"
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/)" = 200
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/articles)" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/api/diaries)" = 401
           # The www alias must stay a redirect, never a second origin that
           # issues its own cookies and self-canonicalizes.
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://www.trade-basic.com/articles)" = 301
           test "$(curl -sS -o /dev/null -w '%{redirect_url}' --max-time 20 https://www.trade-basic.com/articles)" = "https://trade-basic.com/articles"
 
-      - name: Rollback affected workloads and Rollback smoke test
+      - name: Rollback affected units and Rollback smoke test
         if: failure() && env.DEPLOYMENT_MUTATED == 'true'
         env: { DEPLOY_SSH_KEY: "${{ secrets.DEPLOY_SSH_KEY }}", DEPLOY_KNOWN_HOSTS: "${{ secrets.DEPLOY_KNOWN_HOSTS }}" }
         run: |
           set -euo pipefail
           source scripts/ci-ssh-setup.sh
-          if [ "${CRON_MUTATED:-false}" = true ] && [ -n "${CRON_IMAGE_BEFORE:-}" ]; then ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE set image cronjob/diary-v3-market market='$CRON_IMAGE_BEFORE'"; fi
-          if [ "${MAIL_WORKER_MUTATED:-false}" = true ]; then
-            if [ "$MAIL_WORKER_EXISTS_BEFORE" = true ]; then
-              ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE set image deployment/diary-v3-mail-worker mail-worker='$MAIL_WORKER_IMAGE_BEFORE' && kubectl -n $DEPLOY_NAMESPACE scale deployment/diary-v3-mail-worker --replicas='$MAIL_WORKER_REPLICAS_BEFORE' && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-mail-worker --timeout=300s"
-            else
-              ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE delete deployment/diary-v3-mail-worker networkpolicy/diary-v3-mail-worker-egress --ignore-not-found"
-            fi
+          ssh $SSH_OPTS "$REMOTE" \
+            "API_IMAGE_BEFORE='${API_IMAGE_BEFORE:-}' MAIL_WORKER_IMAGE_BEFORE='${MAIL_WORKER_IMAGE_BEFORE:-}' WEB_IMAGE_BEFORE='${WEB_IMAGE_BEFORE:-}' CRON_IMAGE_BEFORE='${CRON_IMAGE_BEFORE:-}' API_MUTATED='${API_MUTATED:-false}' MAIL_WORKER_MUTATED='${MAIL_WORKER_MUTATED:-false}' WEB_MUTATED='${WEB_MUTATED:-false}' CRON_MUTATED='${CRON_MUTATED:-false}' bash -se" <<'REMOTE'
+          set -euo pipefail
+          units_dir=/etc/containers/systemd
+          changed=0
+          if [ "${API_MUTATED:-false}" = true ] && [ -n "${API_IMAGE_BEFORE:-}" ]; then
+            sed -i "s|^Image=.*|Image=$API_IMAGE_BEFORE|" "$units_dir/diary-v3-api.container"
+            changed=1
           fi
-          if [ "${WEB_MUTATED:-false}" = true ] && [ -n "${WEB_IMAGE_BEFORE:-}" ]; then ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE set image deployment/diary-v3-web web='$WEB_IMAGE_BEFORE' && kubectl -n $DEPLOY_NAMESPACE scale deployment/diary-v3-web --replicas='$WEB_REPLICAS_BEFORE' && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-web --timeout=300s"; fi
-          if [ "${API_MUTATED:-false}" = true ] && [ -n "${API_IMAGE_BEFORE:-}" ]; then ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE set image deployment/diary-v3-api api='$API_IMAGE_BEFORE' migrate='$API_IMAGE_BEFORE' && kubectl -n $DEPLOY_NAMESPACE scale deployment/diary-v3-api --replicas='$API_REPLICAS_BEFORE' && kubectl -n $DEPLOY_NAMESPACE rollout status deployment/diary-v3-api --timeout=300s"; fi
-          # A fresh `kubectl run` pod is refused until the NetworkPolicy controller
-          # syncs its IP into the ingress ipsets, so probe from the web pod the
-          # policy already admits instead of weakening diary-v3-api-ingress.
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/healthz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
-          # Same sync latency applies to readiness; use the admitted web pod.
-          ssh $SSH_OPTS "$REMOTE" "kubectl -n $DEPLOY_NAMESPACE exec deploy/diary-v3-web -- node -e 'fetch(\"http://diary-v3-api:3101/readyz\").then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))'"
+          if [ "${MAIL_WORKER_MUTATED:-false}" = true ] && [ -n "${MAIL_WORKER_IMAGE_BEFORE:-}" ]; then
+            sed -i "s|^Image=.*|Image=$MAIL_WORKER_IMAGE_BEFORE|" "$units_dir/diary-v3-mail-worker.container"
+            changed=1
+          fi
+          if [ "${WEB_MUTATED:-false}" = true ] && [ -n "${WEB_IMAGE_BEFORE:-}" ]; then
+            sed -i "s|^Image=.*|Image=$WEB_IMAGE_BEFORE|" "$units_dir/diary-v3-web.container"
+            changed=1
+          fi
+          if [ "${CRON_MUTATED:-false}" = true ] && [ -n "${CRON_IMAGE_BEFORE:-}" ]; then
+            market_unit=/etc/systemd/system/diary-v3-market.service
+            [ -f "$market_unit" ] || market_unit=/etc/containers/systemd/diary-v3-market.service
+            if [ -f "$market_unit" ]; then
+              if grep -q '^ExecStart=.*diary-v3-api' "$market_unit"; then
+                sed -i -E "/^ExecStart=/ s|git\.913555\.xyz/etklam/diary-v3-api[:@][A-Za-z0-9._:-]+|$CRON_IMAGE_BEFORE|g" "$market_unit"
+              fi
+              if grep -q '^Image=' "$market_unit"; then
+                sed -i "s|^Image=.*|Image=$CRON_IMAGE_BEFORE|" "$market_unit"
+              fi
+            fi
+            changed=1
+          fi
+          if [ "$changed" -eq 1 ]; then
+            systemctl daemon-reload
+          fi
+          systemctl restart diary-v3-api diary-v3-mail-worker diary-v3-web
+          deadline=$((SECONDS + 300))
+          while true; do
+            healthy=1
+            for unit in diary-v3-api diary-v3-mail-worker diary-v3-web; do
+              if ! systemctl is-active --quiet "$unit"; then
+                healthy=0
+                echo "waiting: $unit is not active"
+              fi
+            done
+            if ! curl -fsS --max-time 5 http://127.0.0.1:3101/healthz >/dev/null; then
+              healthy=0
+              echo "waiting: api /healthz"
+            fi
+            if ! curl -fsS --max-time 5 http://127.0.0.1:3101/readyz >/dev/null; then
+              healthy=0
+              echo "waiting: api /readyz"
+            fi
+            if ! curl -fsS --max-time 5 http://127.0.0.1:3001/ >/dev/null; then
+              healthy=0
+              echo "waiting: web /"
+            fi
+            if [ "$healthy" -eq 1 ]; then
+              break
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "Rollback health check timed out" >&2
+              for unit in diary-v3-api diary-v3-mail-worker diary-v3-web; do
+                echo "--- journalctl -u $unit ---"
+                journalctl -u "$unit" -n 100 --no-pager || true
+              done
+              exit 1
+            fi
+            sleep 5
+          done
+          REMOTE
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/)" = 200
           test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/articles)" = 200
+          test "$(curl -sS -o /dev/null -w '%{http_code}' --max-time 20 https://trade-basic.com/api/diaries)" = 401
