@@ -12,6 +12,7 @@ const regressionSteps = (parse(regressionWorkflow) as WorkflowDocument).jobs.reg
 const stagingWorkflow = readFileSync('.forgejo/workflows/staging.yml', 'utf8')
 const ciWorkflow = readFileSync('.forgejo/workflows/ci.yml', 'utf8')
 const ciJobs = (parse(ciWorkflow) as WorkflowDocument).jobs
+const ciSshSetup = readFileSync('scripts/ci-ssh-setup.sh', 'utf8')
 
 const stepIndex = (steps: WorkflowStep[], name: string) => steps.findIndex(step => step.name === name)
 const findStep = (steps: WorkflowStep[], name: string) => steps.find(step => step.name === name)
@@ -26,12 +27,14 @@ describe('production delivery safety', () => {
 
   it('uses the fleet SSH port for production deployment and rollback', () => {
     expect(workflow).toContain('DEPLOY_SSH_PORT: 14500')
-    expect(workflow).toContain('SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes')
-    expect(workflow).toContain('SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes')
+    expect(workflow).toContain('source scripts/ci-ssh-setup.sh')
+    expect(ciSshSetup).toContain('SSH_OPTS="-p $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes')
+    expect(ciSshSetup).toContain('SCP_OPTS="-P $DEPLOY_SSH_PORT -o StrictHostKeyChecking=yes')
+    expect(ciSshSetup).toContain('REMOTE="$DEPLOY_USER@$DEPLOY_HOST"')
   })
 
   it('runs blocking source and image gates before production mutation', () => {
-    const mutation = stepIndex(deploySteps, 'Apply production foundation and run migrations')
+    const mutation = stepIndex(deploySteps, 'Pull images and update Quadlet units on g2')
     const gates = [
       'Tracked secret scan',
       'Install deps',
@@ -45,7 +48,7 @@ describe('production delivery safety', () => {
       'Blocking release smoke',
       'Verify tested Docker images unchanged',
       'Push images',
-      'Resolve digests and render manifests',
+      'Record current production Quadlet image references',
     ]
     expect(mutation).toBeGreaterThan(-1)
     for (const gate of gates) {
@@ -94,9 +97,9 @@ describe('production delivery safety', () => {
     expect(workflow).toContain('diary-v3-api:$GITHUB_SHA')
     expect(workflow).toContain('diary-v3-web:$GITHUB_SHA')
     expect(workflow).toContain('test "$(docker image inspect --format')
-    expect(workflow).toContain('API_IMAGE_REF="$REGISTRY/$OWNER/diary-v3-api@$API_DIGEST"')
-    expect(workflow).toContain('WEB_IMAGE_REF="$REGISTRY/$OWNER/diary-v3-web@$WEB_DIGEST"')
-    expect(workflow).toContain('--require-digests')
+    expect(workflow).toContain('API_IMAGE="$REGISTRY/$OWNER/diary-v3-api:$GITHUB_SHA"')
+    expect(workflow).toContain('WEB_IMAGE="$REGISTRY/$OWNER/diary-v3-web:$GITHUB_SHA"')
+    expect(workflow).toContain('ssh $SSH_OPTS "$REMOTE" "podman pull \'$RELEASE_API_IMAGE\' && podman pull \'$RELEASE_WEB_IMAGE\'"')
     expect(stepIndex(deploySteps, 'Blocking release smoke')).toBeLessThan(stepIndex(deploySteps, 'Push images'))
     expect(workflow).not.toContain('cut -c1-7')
     expect(workflow).not.toContain('playwright install --with-deps chromium webkit')
@@ -108,11 +111,22 @@ describe('production delivery safety', () => {
     expect(workflow).toContain('WEB_MUTATED=true')
     expect(workflow).toContain('CRON_MUTATED=true')
     expect(workflow).toContain('MAIL_WORKER_MUTATED=true')
-    expect(workflow).toContain('MAIL_WORKER_EXISTS_BEFORE')
+    for (const before of [
+      'API_IMAGE_BEFORE',
+      'MAIL_WORKER_IMAGE_BEFORE',
+      'WEB_IMAGE_BEFORE',
+      'CRON_IMAGE_BEFORE',
+    ]) {
+      expect(workflow).toContain(before)
+    }
+    expect(workflow).not.toContain('MAIL_WORKER_EXISTS_BEFORE')
     expect(workflow.indexOf('DEPLOYMENT_MUTATED=true')).toBeGreaterThan(
-      stepIndex(deploySteps, 'Apply production foundation and run migrations'),
+      stepIndex(deploySteps, 'Pull images and update Quadlet units on g2'),
     )
-    expect(workflow).toContain('wait --for=condition=complete job/diary-v3-migrate --timeout=600s')
+    expect(workflow).toContain('podman run --rm --network systemd-diary')
+    expect(workflow).toContain('node dist/api/migrate.js')
+    expect(workflow).toContain('node dist/api/seed-system.js')
+    expect(findStep(deploySteps, 'Rollback affected units and Rollback smoke test')).toBeTruthy()
     expect(workflow).toContain('Rollback smoke test')
     expect(workflow).toContain('Smoke test production')
     expect(workflow).not.toContain('rollout undo')
@@ -236,7 +250,7 @@ describe('pre-merge gate', () => {
   it('keeps design:check on the direct-push path too, where no pull request exists', () => {
     expect(findStep(deploySteps, 'Design checks')).toBeTruthy()
     expect(stepIndex(deploySteps, 'Design checks')).toBeLessThan(
-      stepIndex(deploySteps, 'Apply production foundation and run migrations'),
+      stepIndex(deploySteps, 'Pull images and update Quadlet units on g2'),
     )
   })
 
